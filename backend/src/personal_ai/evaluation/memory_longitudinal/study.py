@@ -37,13 +37,14 @@ HISTORICAL_V3_SOURCE_LOCK_SHA256 = "10b46a3a08ef8123e882673b710e44e8d65580ab4bb1
 HISTORICAL_V4_SOURCE_LOCK_SHA256 = "5a9169b9a71209f20533f9ddcb25d702c85eaf6da9045ef06fa84cc222de989d"
 PREVIOUS_SOURCE_LOCK_SHA256 = "80c75c3e727a4f5439e11becfb4d278d7e0721882669865d34b93d5a1efc0641"
 
-SOURCE_LOCK_FILENAME = "source-lock-v7.json"
+SOURCE_LOCK_FILENAME = "source-lock-v8.json"
+HISTORICAL_V7_SOURCE_LOCK_SHA256 = "2bc9d9c66aa76256476f085175c45a62fdb14f4de7134c140faf7b8f73366cfe"
 HISTORICAL_V6_SOURCE_LOCK_SHA256 = "43b0513127c3d4c2af5fb26b5b3040b8a3e9c74a6d95f48efe538b78ef3004b4"
-SOURCE_LOCK_VERSION = "memory-longitudinal-source-lock-v5"
+SOURCE_LOCK_VERSION = "memory-longitudinal-source-lock-v6"
 SOURCE_LOCK_FROZEN_AT = "2026-11-26"
 SOURCE_LOCK_CHANGE_SUMMARY = (
-    "Binds the private application source and authority changes, settings validation, and "
-    "locked developer tooling. Corpus, protocol, scoring, and prior measurements are preserved."
+    "Binds patched locked dependencies. Corpus, protocol, scoring and prior measurements "
+    "are preserved."
 )
 
 
@@ -114,7 +115,9 @@ def source_lock():
     ):
         raise ValueError("study_lock_schema")
     if (
-        data["supersedes_sha256"] != HISTORICAL_V6_SOURCE_LOCK_SHA256
+        data["supersedes_sha256"] != HISTORICAL_V7_SOURCE_LOCK_SHA256
+        or sha256(path.with_name("source-lock-v7.json").read_bytes()).hexdigest()
+        != HISTORICAL_V7_SOURCE_LOCK_SHA256
         or sha256(path.with_name("source-lock-v6.json").read_bytes()).hexdigest()
         != HISTORICAL_V6_SOURCE_LOCK_SHA256
         or sha256(path.with_name("source-lock-v5.json").read_bytes()).hexdigest()
@@ -181,6 +184,10 @@ def make_run():
             path=str(anchor.relative_to(ROOT)), sha256=sha256(anchor.read_bytes()).hexdigest()
         ),
         SourceHash(path=str(lock.relative_to(ROOT)), sha256=sha256(lock.read_bytes()).hexdigest()),
+        SourceHash(
+            path=str(lock.with_name("source-lock-v7.json").relative_to(ROOT)),
+            sha256=HISTORICAL_V7_SOURCE_LOCK_SHA256,
+        ),
         SourceHash(
             path=str(lock.with_name("source-lock-v6.json").relative_to(ROOT)),
             sha256=HISTORICAL_V6_SOURCE_LOCK_SHA256,

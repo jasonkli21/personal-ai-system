@@ -268,13 +268,14 @@ def test_predecessor_fixture_bytes():
                 if path.name not in {
                     "source-manifest-v2-generation-13.json",
                     "source-manifest-v2-generation-14.json",
+                    "source-manifest-v2-generation-15.json",
                 }
             ),
             *(evaluation / "fixtures/real_tasks").glob("*.json"),
             *(
                 path
                 for path in longitudinal.glob("source-lock-*.json")
-                if path.name not in {"source-lock-v6.json", "source-lock-v7.json"}
+                if path.name not in {"source-lock-v6.json", "source-lock-v7.json", "source-lock-v8.json"}
             ),
         ]
 

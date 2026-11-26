@@ -29,6 +29,7 @@ from personal_ai.applications.contracts import ApplicationContextRequest
 from personal_ai.applications.registry import default_application_registry
 from personal_ai.auth.scope import RequestScope
 from personal_ai.context import ContextAssembler
+from personal_ai.context.providers import ContextPreparationError
 from personal_ai.context.tokens import EstimatedTokenCounter
 from personal_ai.contracts.context_references import (
     ContextPermissionDependency,
@@ -538,6 +539,21 @@ def test_streaming_request_conflict_does_not_append_another_turn() -> None:
         assert [item.id for item in after] == [item.id for item in before]
         asyncio.run(original.aclose())
         assert _active_assistant(messages, conversation.id).status is MessageStatus.FAILED
+    finally:
+        app.dependency_overrides = previous
+
+
+@pytest.mark.parametrize("required", [True, None, "false"])
+def test_chat_requires_explicit_source_free_generation_before_preparing_turn(required):
+    llm = ControlledLLM()
+    llm.requires_inference_context = required
+    previous, _, messages, conversation = _install_dependencies(llm)
+    try:
+        service = app.dependency_overrides[get_chat_turn_service]()
+        with pytest.raises(ContextPreparationError, match="application_context_required"):
+            service.send(conversation.id, "synthetic", request_id="inference-context-policy")
+        assert messages.list_active(owner_id="local", conversation_id=conversation.id) == []
+        assert not llm.started
     finally:
         app.dependency_overrides = previous
 

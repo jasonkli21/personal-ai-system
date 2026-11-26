@@ -107,7 +107,7 @@ def _gemini_profile(settings: Settings) -> EndpointProfile:
             )
         ),
         serializer_id="gemini-content-v1",
-        runtime_id="litellm-1.102.1",
+        runtime_id="litellm-1.102.2",
         structured_schema_ids=(
             settings.gemini_structured_schema_ids if structured_approved else ()
         ),
@@ -159,7 +159,7 @@ def _gemini_embedding_profile(settings: Settings) -> EndpointProfile:
         embedding_dimensions=settings.memory_embedding_dimensions,
         data_use_policy=DataUsePolicy(),
         serializer_id="gemini-embedding-v1",
-        runtime_id="litellm-1.102.1",
+        runtime_id="litellm-1.102.2",
         quota_membership="unknown",
         quota_buckets=(),
     )
@@ -212,7 +212,7 @@ def _groq_profile(settings: Settings) -> EndpointProfile:
             verified=verified_free,
         ),
         serializer_id="groq-chat-completions-v1",
-        runtime_id="litellm-1.102.1",
+        runtime_id="litellm-1.102.2",
         quota_membership=(
             "verified" if settings.groq_quota_membership_verified else "unknown"
         ),
@@ -269,7 +269,7 @@ def _cloudflare_profile(settings: Settings) -> EndpointProfile:
             verified=verified_free,
         ),
         serializer_id="cloudflare-workers-ai-chat-v1",
-        runtime_id="litellm-1.102.1",
+        runtime_id="litellm-1.102.2",
         quota_membership=(
             "verified" if settings.cloudflare_quota_membership_verified else "unknown"
         ),

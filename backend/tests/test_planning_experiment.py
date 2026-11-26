@@ -1092,10 +1092,12 @@ def test_v30_is_preserved_and_v31_binds_review_remediation_source():
 
 def test_current_planning_lock_binds_portable_source_contract_without_promoting():
     current = json.loads(planning.FREEZE_PATH.read_text())
-    previous = json.loads(planning.HISTORICAL_V38_FREEZE_PATH.read_text())
+    historical = json.loads(planning.FREEZE_PATH.with_name("planning-baseline-v39.json").read_text())
+    previous = json.loads(planning.FREEZE_PATH.with_name("planning-baseline-v40.json").read_text())
+    assert historical["source_revision"] == "31813dd394e9adeed29f9dae608fb9bdae863aeb"
     assert current["supersedes"] == previous["baseline_lock_version"]
-    assert current["baseline_lock_version"] == "planning-baseline-lock-v39"
-    assert current["source_revision"] == "31813dd394e9adeed29f9dae608fb9bdae863aeb"
+    assert current["baseline_lock_version"] == "planning-baseline-lock-v41"
+    assert current["source_revision"] != previous["source_revision"]
     assert current["source_contract_version"] == "planning-source-closure-v1"
     assert current["runtime_identity_scope"].startswith("strict planning replay only;")
     assert current["source_identity_files"] == planning.freeze_identity()["source_identity_files"]

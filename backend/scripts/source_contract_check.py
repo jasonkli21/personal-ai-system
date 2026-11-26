@@ -9,7 +9,7 @@ import json
 import re
 import subprocess
 import sys
-from datetime import date
+from datetime import UTC, date, datetime, time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -100,17 +100,16 @@ FROZEN_CASE_SHA256 = {
 FROZEN_FIXTURE_SHA256 = dict(HISTORICAL_FIXTURES)
 VERSIONED_MIGRATION_SHA256 = dict(HISTORICAL_MIGRATIONS)
 PLANNING_SOURCE_CHANGE_SUMMARY = (
-    "Binds source changes for private application plans and dispatch, consistent inference "
-    "admission and sealed replay clocks, and ordered settings validation. Frozen cases, "
-    "scoring, and non-promotion are preserved."
+    "Binds patched Python dependencies and the matching LiteLLM runtime identity. "
+    "Frozen inputs, scoring, historical runtime identity and non-promotion are preserved."
 )
-PLANNING_FROZEN_AT = "2026-11-26"
+PLANNING_FROZEN_AT = "2026-11-26T12:53:04Z"
 OFFLINE_PREREGISTRATION = (
     "Frozen case bytes and scoring rules remain unchanged. "
-    f"Source generation {OFFLINE_BENCHMARK_SOURCE_GENERATION} binds private application "
-    "dispatch, inference metadata validation, consistent sealed replay timing, and the "
-    "additive longitudinal source identity. earlier measurements do not validate this "
-    "generation; no new measurements are claimed; synthetic E1 only; non-promotion."
+    f"Source generation {OFFLINE_BENCHMARK_SOURCE_GENERATION} binds dependency security "
+    "updates, the matching LiteLLM runtime identity, and the additive longitudinal source "
+    "identity. earlier measurements do not validate this generation; no new measurements "
+    "are claimed; synthetic E1 only; non-promotion."
 )
 # Deliberately retained so future additive proposals cannot recycle the obsolete
 # W0 restoration narrative or freeze date.
@@ -514,6 +513,40 @@ def _write_proposal(previous_path: Path, target_path: Path, candidate: dict, out
     print(diff, end="")
 
 
+def _freeze_timestamp(value: str) -> tuple[datetime, bool]:
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        return datetime.combine(date.fromisoformat(value), time.min, UTC), False
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", value):
+        return datetime.fromisoformat(value), True
+    raise ValueError("invalid freeze time")
+
+
+def _require_newer_freeze(root: Path, previous_file: Path, previous_value: str, proposed_value: str):
+    try:
+        proposed, proposed_has_time = _freeze_timestamp(proposed_value)
+        previous, previous_has_time = _freeze_timestamp(previous_value)
+        legacy, _ = _freeze_timestamp(LEGACY_PLANNING_FROZEN_AT)
+    except (TypeError, ValueError):
+        raise VerificationError(
+            "planning proposal frozen_at must be a valid YYYY-MM-DD date or UTC timestamp"
+        ) from None
+    if proposed.date() == previous.date() and proposed_has_time and not previous_has_time:
+        # Historical date-only locks predate the timestamp format. Use the
+        # committed predecessor file as a lower bound for a same-day successor.
+        committed_at = subprocess.check_output(
+            ["git", "log", "-1", "--format=%ct", "--", previous_file.relative_to(root).as_posix()],
+            cwd=root,
+            text=True,
+        ).strip()
+        if not committed_at.isdigit():
+            raise VerificationError("same-day planning proposal requires a committed predecessor")
+        previous = max(previous, datetime.fromtimestamp(int(committed_at), UTC))
+    if proposed <= max(previous, legacy):
+        raise VerificationError(
+            "planning proposal frozen_at must advance beyond the previous or legacy W0 freeze date"
+        )
+
+
 def propose_planning(
     root: Path,
     output: Path | None = None,
@@ -540,18 +573,7 @@ def propose_planning(
             "planning proposal source_change_summary is stale; describe the actual reviewed change"
         )
     if frozen_at is not None:
-        try:
-            proposed_date = date.fromisoformat(frozen_at)
-            previous_date = date.fromisoformat(base["frozen_at"])
-            legacy_date = date.fromisoformat(LEGACY_PLANNING_FROZEN_AT)
-        except (TypeError, ValueError, KeyError):
-            raise VerificationError("planning proposal frozen_at must be a valid YYYY-MM-DD date") from None
-        if proposed_date.isoformat() != frozen_at:
-            raise VerificationError("planning proposal frozen_at must use YYYY-MM-DD format")
-        if proposed_date <= max(previous_date, legacy_date):
-            raise VerificationError(
-                "planning proposal frozen_at must advance beyond the previous or legacy W0 freeze date"
-            )
+        _require_newer_freeze(root, previous, base["frozen_at"], frozen_at)
     files = planning_source_entries(root)
     revision = _git_revision(root)
     candidate = {

@@ -6,3 +6,9 @@ onlyBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
+
+# Keep Next 15 on patched versions of its pinned build and image dependencies.
+overrides:
+  next>postcss: ^8.5.23
+  next>sharp: ^0.35.5
+  postcss>source-map-js: ^1.2.2

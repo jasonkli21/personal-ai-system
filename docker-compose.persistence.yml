@@ -1,5 +1,25 @@
 name: personal-ai-persistence
 
+x-dynamodb-local-health: &dynamodb-local-health
+  test:
+    - CMD
+    - curl
+    - -fsS
+    - --aws-sigv4
+    - aws:amz:us-east-1:dynamodb
+    - --user
+    - local:local
+    - -H
+    - "Content-Type: application/x-amz-json-1.0"
+    - -H
+    - "X-Amz-Target: DynamoDB_20120810.ListTables"
+    - --data
+    - "{}"
+    - http://127.0.0.1:8000/
+  interval: 2s
+  timeout: 2s
+  retries: 30
+
 services:
   postgres:
     image: pgvector/pgvector:0.8.1-pg17
@@ -18,33 +38,30 @@ services:
       retries: 30
     restart: unless-stopped
 
+  dynamodb-local-volume:
+    image: amazon/dynamodb-local:2.6.1
+    user: "0:0"
+    entrypoint: ["chown", "1000:1000", "/home/dynamodblocal/data"]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - personal-ai-dynamodb:/home/dynamodblocal/data
+
   dynamodb-local:
     image: amazon/dynamodb-local:2.6.1
     command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-dbPath", "/home/dynamodblocal/data"]
     working_dir: /home/dynamodblocal
+    depends_on:
+      dynamodb-local-volume:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
       - personal-ai-dynamodb:/home/dynamodblocal/data
-    healthcheck:
-      test:
-        - CMD
-        - curl
-        - -fsS
-        - --aws-sigv4
-        - aws:amz:us-east-1:dynamodb
-        - --user
-        - local:local
-        - -H
-        - "Content-Type: application/x-amz-json-1.0"
-        - -H
-        - "X-Amz-Target: DynamoDB_20120810.ListTables"
-        - --data
-        - "{}"
-        - http://127.0.0.1:8000/
-      interval: 2s
-      timeout: 2s
-      retries: 30
+    healthcheck: *dynamodb-local-health
     restart: unless-stopped
 
   postgres-test:
@@ -73,25 +90,7 @@ services:
     working_dir: /home/dynamodblocal
     ports:
       - "127.0.0.1:8001:8000"
-    healthcheck:
-      test:
-        - CMD
-        - curl
-        - -fsS
-        - --aws-sigv4
-        - aws:amz:us-east-1:dynamodb
-        - --user
-        - local:local
-        - -H
-        - "Content-Type: application/x-amz-json-1.0"
-        - -H
-        - "X-Amz-Target: DynamoDB_20120810.ListTables"
-        - --data
-        - "{}"
-        - http://127.0.0.1:8000/
-      interval: 2s
-      timeout: 2s
-      retries: 30
+    healthcheck: *dynamodb-local-health
 
 volumes:
   personal-ai-postgres:

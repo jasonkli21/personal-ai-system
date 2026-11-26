@@ -53,7 +53,7 @@ from personal_ai.usage.profiles import endpoint_for_operation
 
 logger = logging.getLogger(__name__)
 
-LITELLM_VERSION = "1.102.1"
+LITELLM_VERSION = "1.102.2"
 
 
 _SDK_LOCK = threading.RLock()

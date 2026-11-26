@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -26,14 +27,14 @@ def test_planning_source_closure_is_sorted_broad_and_excludes_only_versioned_loc
     assert not any(
         path.endswith(f"/source-manifest-v2-generation-{generation}.json")
         for path in paths
-        for generation in range(2, 15)
+        for generation in range(2, 16)
     )
     assert f"backend/src/personal_ai/evaluation/fixtures/offline_information_handling/{PROTOCOL_MANIFEST}" not in paths
 
 
 def test_planning_lock_exclusion_matches_only_versioned_json_paths():
     assert source_contracts._planning_excluded(
-        "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v39.json"
+        "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v40.json"
     )
     assert not source_contracts._planning_excluded(
         "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-notes.json"
@@ -117,12 +118,12 @@ def test_planning_v35_and_offline_information_handling_generation_nine_are_immut
 
 def test_additive_current_identities_bind_the_final_source_and_preserve_history():
     planning_lock = json.loads(planning.FREEZE_PATH.read_bytes())
-    planning_v39 = json.loads(
-        (ROOT / "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v39.json").read_bytes()
+    planning_v40 = json.loads(
+        (ROOT / "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v40.json").read_bytes()
     )
     planning_entries = source_contracts.planning_source_entries(ROOT)
-    assert planning_lock["baseline_lock_version"] == "planning-baseline-lock-v40"
-    assert planning_lock["supersedes"] == planning_v39["baseline_lock_version"]
+    assert planning_lock["baseline_lock_version"] == "planning-baseline-lock-v41"
+    assert planning_lock["supersedes"] == planning_v40["baseline_lock_version"]
     assert planning_lock["source_contract_version"] == "planning-source-closure-v1"
     assert planning_lock["source_identity_files"] == planning_entries
     assert planning_lock["source_identity_digest"] == source_contracts.planning_source_digest(
@@ -137,11 +138,11 @@ def test_additive_current_identities_bind_the_final_source_and_preserve_history(
     )
     manifest = json.loads(manifest_path.read_bytes())
     previous = json.loads(
-        (manifest_path.parent / "source-manifest-v2-generation-13.json").read_bytes()
+        (manifest_path.parent / "source-manifest-v2-generation-14.json").read_bytes()
     )
     hashes, files = source_contracts.offline_benchmark_source_identity(ROOT)
-    assert manifest["source_generation"] == 14
-    assert manifest["supersedes"] == "source-manifest-v2-generation-13"
+    assert manifest["source_generation"] == 15
+    assert manifest["supersedes"] == "source-manifest-v2-generation-14"
     assert manifest["source_files"] == files
     assert manifest["hashes"] == hashes
     assert manifest["legacy_corpus_identity"] == {
@@ -301,7 +302,7 @@ def test_propose_planning_requires_explicit_reviewed_provenance(tmp_path, capsys
         ROOT,
         None,
         source_change_summary="Reviewed deterministic verification changes",
-        frozen_at="2026-11-09",
+        frozen_at=(date.fromisoformat(source_contract_check.PLANNING_FROZEN_AT.split('T')[0]) + timedelta(days=1)).isoformat(),
     )
     output = capsys.readouterr().out
     assert "Reviewed deterministic verification changes" in output
@@ -337,3 +338,24 @@ def test_readonly_proposals_emit_unresolved_placeholders(capsys):
     source_contract_check.propose_offline_benchmark(ROOT, None)
     out = capsys.readouterr().out
     assert source_contract_check.UNRESOLVED_PREREGISTRATION in out
+
+
+def test_same_day_planning_freeze_uses_commit_time_for_date_only_predecessor(tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+
+    prior_day = "2026-11-26"
+    committed = datetime(2026, 11, 26, 12, tzinfo=UTC)
+    monkeypatch.setattr(
+        source_contract_check.subprocess, "check_output",
+        lambda *_args, **_kwargs: str(int(committed.timestamp())),
+    )
+    prior_lock = tmp_path / "prior.json"
+    with pytest.raises(source_contract_check.VerificationError, match="must advance"):
+        source_contract_check._require_newer_freeze(
+            tmp_path, prior_lock, prior_day, "2026-11-26T11:59:59Z"
+        )
+    with pytest.raises(source_contract_check.VerificationError, match="must advance"):
+        source_contract_check._require_newer_freeze(tmp_path, prior_lock, prior_day, prior_day)
+    source_contract_check._require_newer_freeze(
+        tmp_path, prior_lock, prior_day, "2026-11-26T12:00:01Z"
+    )

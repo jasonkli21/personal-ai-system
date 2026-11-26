@@ -159,7 +159,7 @@ def _model(provider):
 def test_dependency_is_exactly_pinned_and_sdk_version_is_checked():
     from importlib.metadata import version
 
-    assert version("litellm") == LITELLM_VERSION == "1.102.1"
+    assert version("litellm") == LITELLM_VERSION == "1.102.2"
 
 
 def test_gemini_count_and_structured_generation_share_pinned_transformation():

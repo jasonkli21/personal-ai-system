@@ -16,6 +16,7 @@ from personal_ai.evaluation.memory_longitudinal.dataset import (
 from personal_ai.evaluation.memory_longitudinal.study import (
     HISTORICAL_V4_SOURCE_LOCK_SHA256,
     HISTORICAL_V6_SOURCE_LOCK_SHA256,
+    HISTORICAL_V7_SOURCE_LOCK_SHA256,
     PREVIOUS_SOURCE_LOCK_SHA256,
     ROOT,
     source_lock,
@@ -202,8 +203,13 @@ def test_source_identity_migration_preserves_each_historical_lock():
     assert v7["supersedes_sha256"] == HISTORICAL_V6_SOURCE_LOCK_SHA256
     assert v7["protocol_sha256"] == v6["protocol_sha256"]
     assert v7["measurement_status"] == "no_new_measurements"
+    v8 = json.loads((folder / "source-lock-v8.json").read_bytes())
+    assert sha256((folder / "source-lock-v7.json").read_bytes()).hexdigest() == HISTORICAL_V7_SOURCE_LOCK_SHA256
+    assert v8["supersedes_sha256"] == HISTORICAL_V7_SOURCE_LOCK_SHA256
+    assert v8["protocol_sha256"] == v7["protocol_sha256"]
+    assert v8["measurement_status"] == "no_new_measurements"
     assert source_lock()
-    assert all((folder / f"source-lock-v{generation}.json").is_file() for generation in range(1, 8))
+    assert all((folder / f"source-lock-v{generation}.json").is_file() for generation in range(1, 9))
 
 
 def test_all_cases_have_separate_sessions_and_immutable_task_manifests():

@@ -127,7 +127,7 @@ assistant. Regenerate supersedes its previous response before assembling its
 retained prefix; edit/retry preserves old records as superseded audit history.
 
 Concurrent mutations, preparation reservations, or an active response return
-HTTP 409 with `conversation_busy`. Expired reservations and streaming
+HTTP 409 with `conversation_busy`. Reusing a conversation idempotency key with different input returns HTTP 409 with `conversation_conflict`. Expired reservations and streaming
 placeholders recover on the next mutation after the configured provider timeout
 plus 60 seconds. Late requests cannot release a new reservation or overwrite a
 terminal assistant status.

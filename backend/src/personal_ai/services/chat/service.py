@@ -911,17 +911,24 @@ class ChatTurnService:
         reasoning: TurnObservation | None = None,
         confirmed_local: ConfirmedLocalTurn | None = None,
     ) -> _PreparedTurn:
-        requires_context = getattr(self._llm, "requires_inference_context", None)
-        if self._application_context is None and requires_context is not False:
-            raise ContextPreparationError("application_context_required")
-        if requires_context is not True and requires_context is not False:
-            raise ContextPreparationError("generation_counter_endpoint_mismatch")
         context = context_assembler or self._context
-        if requires_context and not external and confirmed_local is None:
-            try:
-                require_matching_endpoint(self._llm, context.counter)
-            except LLMInvalidRequestError as error:
-                raise ContextPreparationError("generation_counter_endpoint_mismatch") from error
+        requires_context = False
+        if external or confirmed_local is not None:
+            # These paths use a separately authorized recipient. External
+            # preparation can run with no automatic generator configured.
+            if self._application_context is None:
+                raise ContextPreparationError("application_context_required")
+        else:
+            requires_context = getattr(self._llm, "requires_inference_context", None)
+            if self._application_context is None and requires_context is not False:
+                raise ContextPreparationError("application_context_required")
+            if requires_context is not True and requires_context is not False:
+                raise ContextPreparationError("generation_counter_endpoint_mismatch")
+            if requires_context:
+                try:
+                    require_matching_endpoint(self._llm, context.counter)
+                except LLMInvalidRequestError as error:
+                    raise ContextPreparationError("generation_counter_endpoint_mismatch") from error
         reservation = uuid4()
         deadline = monotonic() + context.settings.request_timeout_seconds
         if reasoning is not None:
