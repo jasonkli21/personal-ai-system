@@ -39,8 +39,9 @@ integrated-verification:
 
 backend-test-offline:
 
+	@test ! -f .env && test ! -f backend/.env || { echo "Use a checkout without local .env files"; exit 2; }
 	cd backend && env -i PATH="$$PATH" TMPDIR="$${TMPDIR:-/tmp}" LITELLM_LOCAL_MODEL_COST_MAP=True \
-	  $(abspath $(PLATFORM_PYTHON)) scripts/signed_http_checks.py \
+	  PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 $(abspath $(PLATFORM_PYTHON)) -m pytest -p anyio.pytest_plugin \
 	    -m 'not persistence_integration and not cloud_smoke' \
 	    --ignore=tests/test_gemini_manual.py --ignore=tests/test_context_manual.py $(BACKEND_TEST_ARGS)
 

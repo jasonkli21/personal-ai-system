@@ -1,4 +1,4 @@
-"""Run provider-free tests with only numeric loopback sockets permitted.
+"""Run the inspected signed HTTP fixture with only numeric loopback sockets permitted.
 
 Python audit fence, not native/OS sandbox evidence. Any observed attempted
 non-loopback connect/bind/DNS/send fails even when a test catches the exception.

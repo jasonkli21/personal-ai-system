@@ -75,7 +75,7 @@ def test_fence_does_not_select_clock_policy_by_test_filename(tmp_path):
         "clock.monotonic = time.monotonic\n"
         "sys.modules[clock.__name__] = clock\n\n"
         "def test_sealed_evaluation():\n"
-        "    assert clock.monotonic() == 1000.0\n\n"
+        "    assert clock.monotonic is time.monotonic\n\n"
         "def test_real_deadline_behavior_remains_live():\n"
         "    before = clock.monotonic()\n"
         "    time.sleep(0.01)\n"
