@@ -222,6 +222,29 @@ def test_source_identity_migration_preserves_each_historical_lock():
     )
 
 
+def test_current_run_verifies_lineage_without_expanding_public_manifest_capacity(
+    research_run, monkeypatch
+):
+    from personal_ai.evaluation.memory_longitudinal import study
+
+    run, *_ = research_run
+    predecessor = study.historical_source_hashes()[-1]
+    assert predecessor not in run.source_hashes
+    assert len(run.source_hashes) <= 128
+    assert study.verify_git_provenance(run)
+
+    git_blob_sha = study._git_blob_sha
+    monkeypatch.setattr(
+        study,
+        "_git_blob_sha",
+        lambda revision, path, root=study.ROOT: (
+            "0" * 64 if path == predecessor.path else git_blob_sha(revision, path, root)
+        ),
+    )
+    with pytest.raises(ValueError, match="run_git_provenance_mismatch"):
+        study.verify_git_provenance(run)
+
+
 def test_all_cases_have_separate_sessions_and_immutable_task_manifests():
     corpus = load_sources()
     assert len(corpus.tasks) == 48

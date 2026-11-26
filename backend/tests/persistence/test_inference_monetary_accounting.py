@@ -138,9 +138,11 @@ def test_money_and_quota_commit_together_and_reconcile_exact_attempt(database):
         assert coordinator.dispatch(reserved, transport=SyntheticTransport(write)) == "synthetic"
         assert query(database, "SELECT state FROM provider_monetary_holds") == [("claimed",)]
         assert coordinator.settings.read()[-1] == 0
+        verified_receipts = []
+
         class FixtureChargeReceiptAuthority:
             def verify(self, _connection, candidate):
-                return candidate == receipt
+                return candidate in verified_receipts
 
         restarted = compose(
             database,
@@ -162,6 +164,7 @@ def test_money_and_quota_commit_together_and_reconcile_exact_attempt(database):
             receipt_id="b" * 64,
             actual_micros=3,
         )
+        verified_receipts.append(receipt)
         with pytest.raises(UsageAdmissionDenied, match="unverified"):
             coordinator.routing.usage.reconcile_charge(receipt)
         assert query(database, "SELECT state FROM provider_monetary_holds") == [("claimed",)]
@@ -169,8 +172,12 @@ def test_money_and_quota_commit_together_and_reconcile_exact_attempt(database):
             restarted.routing.usage.reconcile_charge(receipt, verify=lambda _c, _r: True)
         restarted.routing.usage.reconcile_charge(receipt)
         restarted.routing.usage.reconcile_charge(receipt)
+        conflicting = receipt.model_copy(update={"actual_micros": 4})
+        with pytest.raises(UsageAdmissionDenied, match="unverified"):
+            restarted.routing.usage.reconcile_charge(conflicting)
+        verified_receipts.append(conflicting)
         with pytest.raises(UsageAdmissionDenied, match="conflict"):
-            restarted.routing.usage.reconcile_charge(receipt.model_copy(update={"actual_micros": 4}))
+            restarted.routing.usage.reconcile_charge(conflicting)
         assert restarted.settings.read()[-1] == 5
         with pytest.raises(PolicyDenied):
             prepare(restarted, route, request=request().model_copy(update={"request_id": "newer"}))

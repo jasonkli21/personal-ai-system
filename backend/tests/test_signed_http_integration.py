@@ -975,11 +975,14 @@ def test_client_timeout_retains_original_key_and_never_resends(http_platform):
     cid, body = h.client.start("Timeout", uuid4())["id"], turn()
     h.llm.hold = True
     impatient = PlatformClient(
-        h.client.base_url, h.client.token, "shelf", allow_loopback=True, timeout=0.1
+        h.client.base_url, h.client.token, "shelf", allow_loopback=True, timeout=1.0
     )
-    with pytest.raises(UncertainTurn):
-        impatient.ask(cid, body)
-    h.release.set()
+    try:
+        with pytest.raises(UncertainTurn):
+            impatient.ask(cid, body)
+        assert h.started.is_set(), "The client must time out after the held model dispatch"
+    finally:
+        h.release.set()
     deadline = time.monotonic() + 3
     while (
         h.client.status(cid, body["idempotency_key"])["state"] == "in_progress"

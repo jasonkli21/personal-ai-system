@@ -183,7 +183,7 @@ def test_native_lease_takeover_fences_old_process_state(database):
 
     context = multiprocessing.get_context("spawn")
     results = context.Queue()
-    source, first, scope = pair(database, clock=lambda: NOW)
+    source, first, scope = pair(database, "reserved-procedure", clock=lambda: NOW)
     source.publish(scope, 1)
     lease = first.claim(scope, "first")
     page = source.page(scope, 0)
@@ -202,9 +202,17 @@ def test_native_lease_takeover_fences_old_process_state(database):
     slow.start()
     slow.join(timeout=15)
     assert slow.exitcode == 0 and results.get(timeout=2) == "committed"
+    _, recovered, _ = pair(database, scope.session)
+    committed = recovered.observe(scope, page.original_key)
+    assert committed is not None
+    # A stale worker can reconcile the original, content-free receipt but
+    # cannot advance the stream with any different input under its old lease.
+    assert first.commit(lease, page) == committed
+    source.publish(scope, 2)
+    following = source.page(scope, committed.cursor)
     with pytest.raises(ConsolidationDenied):
-        first.commit(lease, page)
-    _, recovered, _ = pair(database)
+        first.commit(lease, following)
+    assert recovered.observe(scope, following.original_key) is None
     assert len(recovered.pending(scope)) == 1
 
 
@@ -257,7 +265,8 @@ def test_native_project_forget_retains_replay_fences(database):
     submit(source, repo, scope)
     repo.forget(owner=scope.owner, project=scope.project)
     _, restored, _ = pair(database)
-    assert not restored.pending(scope)
+    with pytest.raises(ConsolidationDenied):
+        restored.pending(scope)
     assert restored.diagnostics()["receipts"] == 1
     assert restored.diagnostics()["retained_proposals"] == 0
     with pytest.raises(ConsolidationDenied):
@@ -277,7 +286,7 @@ def test_native_canonical_owner_fence_blocks_the_adapter(database):
 
 
 def test_native_sql_entrypoints_reject_hostile_scopes_before_key_access(database):
-    source, repo, scope = pair(database, corpus="v2")
+    source, repo, scope = pair(database, "multi-command", corpus="v2")
     source.publish(scope, 1)
     page = source.page(scope, 0, generation=repo.generation)
     foreign = ConsolidationScope.model_validate(
