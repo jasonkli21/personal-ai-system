@@ -35,6 +35,13 @@ Set `MCP_ADAPTER_IMPORT_PATH=` to use installed adapter and backend wheels. Miss
 dependencies fail collection. The parent check and stdio fixture deny Python
 network operations. The HTTP path uses ASGI without sockets.
 
+The file and stdio fixtures check ownership of their temporary paths and the
+resolved Python executable. In a managed environment that exposes temporary
+storage with untrusted ownership, set `TMPDIR` to a private directory under
+trusted ancestors and select an interpreter owned by your account or root.
+On Linux, an owner-writable `/dev/shm` can provide that directory when its
+ownership meets the same checks.
+
 Rollback is to withdraw the host selections, quiesce any in-flight exchanges
 and remove the optional package. Existing retrieval installations, attempt
 receipts and model context policies retain their own lifecycle. See
