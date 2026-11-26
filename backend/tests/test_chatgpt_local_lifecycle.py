@@ -742,8 +742,9 @@ def test_v2_state_migration_preserves_receipt_details(tmp_path):
 
 def test_unsafe_store_permissions_symlinks_and_corruption_fail_explicitly(tmp_path):
     unsafe = tmp_path / "unsafe"
-    unsafe.mkdir(mode=0o755)
-    with pytest.raises(LocalStoreError):
+    unsafe.mkdir()
+    unsafe.chmod(0o755)
+    with pytest.raises(LocalStoreError, match="unsafe_local_store"):
         ProtectedLocalStore(unsafe)
     linked = tmp_path / "linked"
     linked.symlink_to(unsafe, target_is_directory=True)
