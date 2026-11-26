@@ -730,8 +730,9 @@ def test_pas_bound_publication_requires_current_authority_after_signing(
             assert len(cache) == 1 and isinstance(cache[0], BoundPreviewMetadata)
             assert {field.name for field in fields(cache[0])} == {
                 "binding", "branch_digest", "policy_version", "snapshots", "original_key",
-                "expires_at", "confirmation", "attested_body",
+                "expires_at", "confirmation", "attested_body", "effective_sensitivity",
             }
+            assert cache[0].effective_sensitivity is None
             assert cache[0].attested_body == pair.result.content
 
         authority = pair.host.authority
