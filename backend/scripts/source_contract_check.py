@@ -102,12 +102,14 @@ VERSIONED_MIGRATION_SHA256 = dict(HISTORICAL_MIGRATIONS)
 PLANNING_SOURCE_CHANGE_SUMMARY = (
     "Bind the verified chat, context, routing, research, export and provider-matrix boundaries while "
     "retaining the selector protocol and non-promotion decision."
-)PLANNING_FROZEN_AT = "2026-11-26T13:03:56Z"
+)
+PLANNING_FROZEN_AT = "2026-11-26T21:55:33Z"
 OFFLINE_PREREGISTRATION = (
     "Source generation 18 binds the reviewed context, routing, research and persistence refactoring. "
     "Frozen cases, scoring and promotion status are preserved, and earlier measurements do not "
     "validate this generation."
-)# Deliberately retained so future additive proposals cannot recycle the obsolete
+)
+# Deliberately retained so future additive proposals cannot recycle the obsolete
 # W0 restoration narrative or freeze date.
 LEGACY_PLANNING_SOURCE_CHANGE_SUMMARY = (
     "Restored immutable migration and fixture bytes and hardened source-contract metadata "
