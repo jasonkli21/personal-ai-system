@@ -298,15 +298,17 @@ def test_propose_planning_requires_explicit_reviewed_provenance(tmp_path, capsys
             frozen_at="not-a-date",
         )
 
+    current_day = date.fromisoformat(source_contract_check.PLANNING_FROZEN_AT.split("T")[0])
+    candidate_date = (current_day + timedelta(days=1)).isoformat()
     source_contract_check.propose_planning(
         ROOT,
         None,
         source_change_summary="Reviewed deterministic verification changes",
-        frozen_at=(date.fromisoformat(source_contract_check.PLANNING_FROZEN_AT.split('T')[0]) + timedelta(days=1)).isoformat(),
+        frozen_at=candidate_date,
     )
     output = capsys.readouterr().out
     assert "Reviewed deterministic verification changes" in output
-    assert '"frozen_at": "2026-11-09"' in output
+    assert f'"frozen_at": "{candidate_date}"' in output
 
 
 def test_propose_offline_benchmark_requires_explicit_reviewed_preregistration(tmp_path, capsys):

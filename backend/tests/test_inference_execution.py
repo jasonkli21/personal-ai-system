@@ -242,7 +242,12 @@ def response(request):
     })
 
 
-def test_explicit_legacy_uses_separate_count_and_generation_attempts_and_prepared_reservations():
+def test_explicit_legacy_uses_separate_count_and_generation_attempts_and_prepared_reservations(
+    monkeypatch,
+):
+    # This case verifies reservation topology. Time-bound send denial is
+    # exercised by the deadline cases, independently of provider import time.
+    monkeypatch.setattr("personal_ai.llm.execution.monotonic", lambda: 0.0)
     _, ledger, pair = legacy()
     calls = []
     def handler(request):
