@@ -8,6 +8,9 @@ Keys are repository-relative paths.
 from __future__ import annotations
 
 HISTORICAL_PLANNING_LOCKS = {
+    "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v42.json": (
+        "cd562f2b1698c90b2c729b4a2d921f471288508d181f1cc85d3d7be3f333f9af"
+    ),
     "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v41.json": (
         "b1492d4ad1e510424a1830dc802dc5edc53f3b6f7c963b4ce23c8b8c27b2ebfb"
     ),
@@ -32,6 +35,9 @@ HISTORICAL_PLANNING_LOCKS = {
 }
 
 HISTORICAL_OFFLINE_MANIFESTS = {
+    "backend/src/personal_ai/evaluation/fixtures/offline_information_handling/source-manifest-v2-generation-16.json": (
+        "dcad611bc8715f957d50959f328361fef662182f2ac31181033799a47483ab32"
+    ),
     "backend/src/personal_ai/evaluation/fixtures/offline_information_handling/source-manifest-v2-generation-15.json": (
         "ffda3d386937c3227c35856113a9208ce94e833143458b0aadad71bfd3246636"
     ),
@@ -92,6 +98,9 @@ HISTORICAL_FROZEN_CASES = {
 }
 
 HISTORICAL_FIXTURES = {
+    "backend/src/personal_ai/evaluation/memory_longitudinal/source-lock-v8.json": (
+        "15d1f2ec417c14b59580043dcd717e2e8c7c86ac3f49686f11df2270837ebf6c"
+    ),
     "backend/src/personal_ai/evaluation/memory_longitudinal/source-lock-v7.json": (
         "2bc9d9c66aa76256476f085175c45a62fdb14f4de7134c140faf7b8f73366cfe"
     ),

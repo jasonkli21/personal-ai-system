@@ -258,7 +258,7 @@ class PostgresProposalRepository(OfflineProposalRepository):
                             Jsonb(
                                 {
                                     "authority_id": self.source._authority_id,
-                                    "source": self.source._source_state(),
+                                    "source": _fixture_state(self.source),
                                     "heads": self.source._heads,
                                 }
                             ),

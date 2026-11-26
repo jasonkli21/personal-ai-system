@@ -37,14 +37,15 @@ HISTORICAL_V3_SOURCE_LOCK_SHA256 = "10b46a3a08ef8123e882673b710e44e8d65580ab4bb1
 HISTORICAL_V4_SOURCE_LOCK_SHA256 = "5a9169b9a71209f20533f9ddcb25d702c85eaf6da9045ef06fa84cc222de989d"
 PREVIOUS_SOURCE_LOCK_SHA256 = "80c75c3e727a4f5439e11becfb4d278d7e0721882669865d34b93d5a1efc0641"
 
-SOURCE_LOCK_FILENAME = "source-lock-v8.json"
+SOURCE_LOCK_FILENAME = "source-lock-v9.json"
+HISTORICAL_V8_SOURCE_LOCK_SHA256 = "15d1f2ec417c14b59580043dcd717e2e8c7c86ac3f49686f11df2270837ebf6c"
 HISTORICAL_V7_SOURCE_LOCK_SHA256 = "2bc9d9c66aa76256476f085175c45a62fdb14f4de7134c140faf7b8f73366cfe"
 HISTORICAL_V6_SOURCE_LOCK_SHA256 = "43b0513127c3d4c2af5fb26b5b3040b8a3e9c74a6d95f48efe538b78ef3004b4"
-SOURCE_LOCK_VERSION = "memory-longitudinal-source-lock-v6"
+SOURCE_LOCK_VERSION = "memory-longitudinal-source-lock-v7"
 SOURCE_LOCK_FROZEN_AT = "2026-11-26"
 SOURCE_LOCK_CHANGE_SUMMARY = (
-    "Binds patched locked dependencies. Corpus, protocol, scoring and prior measurements "
-    "are preserved."
+    "Binds bounded longitudinal lineage verification. Every predecessor remains "
+    "verified under the existing run-manifest capacity. Protocol, cases and scoring are preserved."
 )
 
 
@@ -89,6 +90,26 @@ def current_source_hashes():
     )
 
 
+def historical_source_hashes() -> tuple[SourceHash, ...]:
+    # The verifier itself is a hashed run input, so these pins remain part of
+    # the run identity without consuming one manifest slot per generation.
+    pins = (
+        OLDEST_SOURCE_LOCK_SHA256,
+        LEGACY_SOURCE_LOCK_SHA256,
+        HISTORICAL_V3_SOURCE_LOCK_SHA256,
+        HISTORICAL_V4_SOURCE_LOCK_SHA256,
+        PREVIOUS_SOURCE_LOCK_SHA256,
+        HISTORICAL_V6_SOURCE_LOCK_SHA256,
+        HISTORICAL_V7_SOURCE_LOCK_SHA256,
+        HISTORICAL_V8_SOURCE_LOCK_SHA256,
+    )
+    folder = Path(__file__).parent.relative_to(ROOT)
+    return tuple(
+        SourceHash(path=(folder / f"source-lock-v{generation}.json").as_posix(), sha256=pin)
+        for generation, pin in enumerate(pins, 1)
+    )
+
+
 def source_lock():
     from .seal import LOCK_SHA256
 
@@ -114,22 +135,9 @@ def source_lock():
         or data["measurement_status"] != "no_new_measurements"
     ):
         raise ValueError("study_lock_schema")
-    if (
-        data["supersedes_sha256"] != HISTORICAL_V7_SOURCE_LOCK_SHA256
-        or sha256(path.with_name("source-lock-v7.json").read_bytes()).hexdigest()
-        != HISTORICAL_V7_SOURCE_LOCK_SHA256
-        or sha256(path.with_name("source-lock-v6.json").read_bytes()).hexdigest()
-        != HISTORICAL_V6_SOURCE_LOCK_SHA256
-        or sha256(path.with_name("source-lock-v5.json").read_bytes()).hexdigest()
-        != PREVIOUS_SOURCE_LOCK_SHA256
-        or sha256(path.with_name("source-lock-v4.json").read_bytes()).hexdigest()
-        != HISTORICAL_V4_SOURCE_LOCK_SHA256
-        or sha256(path.with_name("source-lock-v3.json").read_bytes()).hexdigest()
-        != HISTORICAL_V3_SOURCE_LOCK_SHA256
-        or sha256(path.with_name("source-lock-v2.json").read_bytes()).hexdigest()
-        != LEGACY_SOURCE_LOCK_SHA256
-        or sha256(path.with_name("source-lock-v1.json").read_bytes()).hexdigest()
-        != OLDEST_SOURCE_LOCK_SHA256
+    if data["supersedes_sha256"] != HISTORICAL_V8_SOURCE_LOCK_SHA256 or any(
+        sha256((ROOT / entry.path).read_bytes()).hexdigest() != entry.sha256
+        for entry in historical_source_hashes()
     ):
         raise ValueError("historical_source_lock_changed")
     expected = tuple(SourceHash.model_validate(x) for x in data["sources"])
@@ -150,6 +158,13 @@ def _git_blob_sha(revision, path, root=ROOT):
     return sha256(payload).hexdigest()
 
 
+def _provenance_sources(source_hashes):
+    current_lock = Path(__file__).with_name(SOURCE_LOCK_FILENAME).relative_to(ROOT).as_posix()
+    if any(entry.path == current_lock for entry in source_hashes):
+        return (*source_hashes, *historical_source_hashes())
+    return source_hashes
+
+
 def verify_git_provenance(run, root=ROOT):
     """Bind the historical revision and dirty bit to the pinned research inputs."""
     root = Path(root).resolve()
@@ -157,7 +172,7 @@ def verify_git_provenance(run, root=ROOT):
     tree = _git_output("rev-parse", f"{revision}^{{tree}}", cwd=root)
     source_snapshot = digest([source.model_dump(mode="json") for source in run.source_hashes])
     dirty = any(
-        _git_blob_sha(revision, source.path, root) != source.sha256 for source in run.source_hashes
+        _git_blob_sha(revision, source.path, root) != source.sha256 for source in _provenance_sources(run.source_hashes)
     )
     provenance = digest([revision, tree, dirty, source_snapshot])
     if (
@@ -176,42 +191,19 @@ def make_run():
     # The anchor is outside its own hash recursion, but is included in each run.
     anchor = Path(__file__).parent / "seal.py"
     lock = Path(__file__).parent / SOURCE_LOCK_FILENAME
-    predecessor = Path(__file__).parent / "source-lock-v5.json"
-    historical_v4 = Path(__file__).parent / "source-lock-v4.json"
-    historical_v3 = Path(__file__).parent / "source-lock-v3.json"
     source_hashes += (
         SourceHash(
             path=str(anchor.relative_to(ROOT)), sha256=sha256(anchor.read_bytes()).hexdigest()
         ),
         SourceHash(path=str(lock.relative_to(ROOT)), sha256=sha256(lock.read_bytes()).hexdigest()),
-        SourceHash(
-            path=str(lock.with_name("source-lock-v7.json").relative_to(ROOT)),
-            sha256=HISTORICAL_V7_SOURCE_LOCK_SHA256,
-        ),
-        SourceHash(
-            path=str(lock.with_name("source-lock-v6.json").relative_to(ROOT)),
-            sha256=HISTORICAL_V6_SOURCE_LOCK_SHA256,
-        ),
-        SourceHash(path=str(predecessor.relative_to(ROOT)), sha256=PREVIOUS_SOURCE_LOCK_SHA256),
-        SourceHash(
-            path=str(historical_v4.relative_to(ROOT)), sha256=HISTORICAL_V4_SOURCE_LOCK_SHA256
-        ),
-        SourceHash(
-            path=str(historical_v3.relative_to(ROOT)), sha256=HISTORICAL_V3_SOURCE_LOCK_SHA256
-        ),
-        SourceHash(
-            path=str(lock.with_name("source-lock-v2.json").relative_to(ROOT)),
-            sha256=LEGACY_SOURCE_LOCK_SHA256,
-        ),
-        SourceHash(
-            path=str(lock.with_name("source-lock-v1.json").relative_to(ROOT)),
-            sha256=OLDEST_SOURCE_LOCK_SHA256,
-        ),
     )
     revision = _git_output("rev-parse", "HEAD")
     tree = _git_output("rev-parse", f"{revision}^{{tree}}")
     source_snapshot = digest([source.model_dump(mode="json") for source in source_hashes])
-    dirty = any(_git_blob_sha(revision, source.path) != source.sha256 for source in source_hashes)
+    dirty = any(
+        _git_blob_sha(revision, source.path) != source.sha256
+        for source in _provenance_sources(source_hashes)
+    )
     provenance = digest([revision, tree, dirty, source_snapshot])
     corpus = load_sources()
     protocol_manifest = protocol()
