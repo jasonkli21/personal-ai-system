@@ -204,7 +204,7 @@ async def test_versions_conflicts_and_extractive_exact_support():
 @pytest.mark.parametrize("failure", ["quota", "timeout"])
 async def test_partial_plan_keeps_completed_observations_without_answer_or_replay(failure):
     service, request = build_fixture(load_fixtures()[0], research_max_queries=2,
-                                     research_timeout_seconds=.03)
+                                     research_timeout_seconds=1)
 
     class Planner:
         strategy_id = "bounded-qualifier"
@@ -222,12 +222,14 @@ async def test_partial_plan_keeps_completed_observations_without_answer_or_repla
         if count == 2:
             if failure == "quota":
                 raise SearchError("search_quota")
-            await asyncio.sleep(1)
+            # Only the second adapter call is held until the real deadline expires.
+            await asyncio.Event().wait()
         return await original(operation)
 
     service.adapter.search = search
     result, _ = await complete(service, request)
     assert result.state == "failed" and result.answer is None
+    assert result.failure_code == {"quota": "search_quota", "timeout": "research_timeout"}[failure]
     assert result.queries[0].state == "completed" and len(result.observations) == 1
     assert result.observations[0].query_id == result.queries[0].id
     assert len(result.attempts) <= 8 and count == 2
