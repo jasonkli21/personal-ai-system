@@ -137,7 +137,8 @@ def test_rule_first_shadow_changes_no_route_and_has_no_dispatch_capability(monke
     )
 
 
-def test_distinct_adaptive_strategy_id_registers_without_generic_router_changes():
+def test_distinct_adaptive_strategy_id_registers_without_generic_router_changes(monkeypatch):
+    monkeypatch.setattr("personal_ai.routing.adaptive.perf_counter_ns", lambda: 0)
     v = view()
 
     class SecondStrategy:
@@ -279,6 +280,8 @@ def test_raw_sensitive_inputs_are_not_feature_arguments():
 
 
 def test_shadow_failures_malformed_proposals_and_overhead_rollback(monkeypatch):
+    # Separate failure classification from the explicit rollback threshold below.
+    monkeypatch.setattr("personal_ai.routing.adaptive.perf_counter_ns", lambda: 0)
     v = view()
     adaptive = BoundedCapacityStrategy(artifact(v))
     shadow = ShadowRoutingStrategy(adaptive)
