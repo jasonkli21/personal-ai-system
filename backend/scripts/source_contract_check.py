@@ -100,18 +100,14 @@ FROZEN_CASE_SHA256 = {
 FROZEN_FIXTURE_SHA256 = dict(HISTORICAL_FIXTURES)
 VERSIONED_MIGRATION_SHA256 = dict(HISTORICAL_MIGRATIONS)
 PLANNING_SOURCE_CHANGE_SUMMARY = (
-    "Binds the verified PostgreSQL owner-purge repair and bounded longitudinal lineage. "
-    "Frozen inputs, scoring, historical runtime identity and non-promotion are preserved."
-)
-PLANNING_FROZEN_AT = "2026-11-26T13:03:56Z"
+    "Bind the verified chat, context, routing, research, export and provider-matrix boundaries while "
+    "retaining the selector protocol and non-promotion decision."
+)PLANNING_FROZEN_AT = "2026-11-26T13:03:56Z"
 OFFLINE_PREREGISTRATION = (
-    "Frozen case bytes and scoring rules remain unchanged. "
-    f"Source generation {OFFLINE_BENCHMARK_SOURCE_GENERATION} binds the verified "
-    "owner-purge repair and the bounded longitudinal lineage. The earlier measurements "
-    "do not validate this generation; no new measurements are claimed; synthetic E1 only; "
-    "non-promotion."
-)
-# Deliberately retained so future additive proposals cannot recycle the obsolete
+    "Source generation 18 binds the reviewed context, routing, research and persistence refactoring. "
+    "Frozen cases, scoring and promotion status are preserved, and earlier measurements do not "
+    "validate this generation."
+)# Deliberately retained so future additive proposals cannot recycle the obsolete
 # W0 restoration narrative or freeze date.
 LEGACY_PLANNING_SOURCE_CHANGE_SUMMARY = (
     "Restored immutable migration and fixture bytes and hardened source-contract metadata "
