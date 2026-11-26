@@ -269,6 +269,7 @@ def test_predecessor_fixture_bytes():
                     "source-manifest-v2-generation-13.json",
                     "source-manifest-v2-generation-14.json",
                     "source-manifest-v2-generation-15.json",
+                    "source-manifest-v2-generation-16.json",
                 }
             ),
             *(evaluation / "fixtures/real_tasks").glob("*.json"),

@@ -77,6 +77,30 @@ def _fixture_state(fixture, *, forgotten=()):
     }
 
 
+def _restore_fixture_state(fixture: FrozenFixtureSource, state) -> None:
+    """Validate a persisted view against the selected sealed fixture before using it."""
+    if set(state) != {"published", "epochs", "withdrawn", "forgotten"}:
+        raise ConsolidationDenied()
+    if set(state["published"]) != set(fixture._streams):
+        raise ConsolidationDenied()
+    if any(
+        type(v) is not int or not 0 <= v <= len(fixture._streams[k])
+        for k, v in state["published"].items()
+    ):
+        raise ConsolidationDenied()
+    epochs = {(scope, source): value for scope, source, value in state["epochs"]}
+    if set(epochs) != set(fixture._epochs) or any(
+        type(v) is not int or not 1 <= v <= 1024 for v in epochs.values()
+    ):
+        raise ConsolidationDenied()
+    withdrawn = {tuple(k) for k in state["withdrawn"]}
+    forgotten = set(state["forgotten"])
+    if not withdrawn <= epochs.keys() or not forgotten <= fixture._scopes.keys():
+        raise ConsolidationDenied()
+    fixture._published, fixture._epochs = state["published"], epochs
+    fixture._withdrawn, fixture._forgotten = withdrawn, forgotten
+
+
 class PostgresFixtureSource(FrozenFixtureSource):
     """Durable *synthetic* issuer mutations, serialized across processes.
 
@@ -95,50 +119,18 @@ class PostgresFixtureSource(FrozenFixtureSource):
         self._heads = {}
         self._minimum_revision = 0
 
-    def _source_state(self):
-        return {
-            "published": dict(self._published),
-            "epochs": [
-                [scope, source, value] for (scope, source), value in sorted(self._epochs.items())
-            ],
-            "withdrawn": [list(k) for k in sorted(self._withdrawn)],
-            "forgotten": sorted(self._forgotten),
-        }
-
-    def _restore_source(self, state):
-        if set(state) != {"published", "epochs", "withdrawn", "forgotten"}:
-            raise ConsolidationDenied()
-        if set(state["published"]) != set(self._streams):
-            raise ConsolidationDenied()
-        if any(
-            type(v) is not int or not 0 <= v <= len(self._streams[k])
-            for k, v in state["published"].items()
-        ):
-            raise ConsolidationDenied()
-        epochs = {(scope, source): value for scope, source, value in state["epochs"]}
-        if set(epochs) != set(self._epochs) or any(
-            type(v) is not int or not 1 <= v <= 1024 for v in epochs.values()
-        ):
-            raise ConsolidationDenied()
-        withdrawn = {tuple(k) for k in state["withdrawn"]}
-        forgotten = set(state["forgotten"])
-        if not withdrawn <= epochs.keys() or not forgotten <= self._scopes.keys():
-            raise ConsolidationDenied()
-        self._published, self._epochs = state["published"], epochs
-        self._withdrawn, self._forgotten = withdrawn, forgotten
-
     @contextmanager
     def guard(self):
         with super().guard():
             if self._connection is not None:
                 yield
                 return
-            original = (self._source_state(), deepcopy(self._heads), self._authority_id)
+            original = (_fixture_state(self), deepcopy(self._heads), self._authority_id)
             try:
                 with self._database_guard():
                     yield
             except Exception:
-                self._restore_source(original[0])
+                _restore_fixture_state(self, original[0])
                 self._heads, self._authority_id = original[1:]
                 raise
 
@@ -168,7 +160,7 @@ class PostgresFixtureSource(FrozenFixtureSource):
                 self._authority_id, self._heads = payload["authority_id"], payload["heads"]
                 if len(self._heads) > 256:
                     raise ConsolidationDenied()
-                self._restore_source(payload["source"])
+                _restore_fixture_state(self, payload["source"])
             else:
                 if (
                     self._authority_id is not None
@@ -186,7 +178,7 @@ class PostgresFixtureSource(FrozenFixtureSource):
                 yield
                 updated = {
                     "authority_id": self._authority_id,
-                    "source": self._source_state(),
+                    "source": _fixture_state(self),
                     "heads": self._heads,
                 }
                 if updated != original_payload:
@@ -395,7 +387,7 @@ class PostgresProposalRepository(OfflineProposalRepository):
                 ):
                     raise ConsolidationDenied()
                 fixture = fixtures[corpus_digest]
-                fixture._restore_source(payload["source"])
+                _restore_fixture_state(fixture, payload["source"])
                 expected_head_keys = {
                     digest([scope_key, generation])
                     for scope_key in fixture_scopes[corpus_digest]

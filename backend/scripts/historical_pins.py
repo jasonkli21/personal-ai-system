@@ -8,6 +8,9 @@ Keys are repository-relative paths.
 from __future__ import annotations
 
 HISTORICAL_PLANNING_LOCKS = {
+    "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v41.json": (
+        "b1492d4ad1e510424a1830dc802dc5edc53f3b6f7c963b4ce23c8b8c27b2ebfb"
+    ),
     "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v40.json": (
         "43dde0b76c6c8f2ea5004f318b452eb093f8cc984495e69a6bd710011dd3dc13"
     ),
@@ -29,6 +32,9 @@ HISTORICAL_PLANNING_LOCKS = {
 }
 
 HISTORICAL_OFFLINE_MANIFESTS = {
+    "backend/src/personal_ai/evaluation/fixtures/offline_information_handling/source-manifest-v2-generation-15.json": (
+        "ffda3d386937c3227c35856113a9208ce94e833143458b0aadad71bfd3246636"
+    ),
     "backend/src/personal_ai/evaluation/fixtures/offline_information_handling/source-manifest-v2-generation-14.json": (
         "dcbaadecaeaaf90ede224fb5d0b386d4fa887aba27c35bdf2df04a1e6781c489"
     ),

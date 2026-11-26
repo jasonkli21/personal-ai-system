@@ -100,16 +100,15 @@ FROZEN_CASE_SHA256 = {
 FROZEN_FIXTURE_SHA256 = dict(HISTORICAL_FIXTURES)
 VERSIONED_MIGRATION_SHA256 = dict(HISTORICAL_MIGRATIONS)
 PLANNING_SOURCE_CHANGE_SUMMARY = (
-    "Binds patched Python dependencies and the matching LiteLLM runtime identity. "
-    "Frozen inputs, scoring, historical runtime identity and non-promotion are preserved."
+    "Binds the PostgreSQL consolidation owner-purge repair. Frozen inputs, scoring, "
+    "historical runtime identity and non-promotion are preserved."
 )
-PLANNING_FROZEN_AT = "2026-11-26T12:53:04Z"
+PLANNING_FROZEN_AT = "2026-11-26T12:58:32Z"
 OFFLINE_PREREGISTRATION = (
     "Frozen case bytes and scoring rules remain unchanged. "
-    f"Source generation {OFFLINE_BENCHMARK_SOURCE_GENERATION} binds dependency security "
-    "updates, the matching LiteLLM runtime identity, and the additive longitudinal source "
-    "identity. earlier measurements do not validate this generation; no new measurements "
-    "are claimed; synthetic E1 only; non-promotion."
+    f"Source generation {OFFLINE_BENCHMARK_SOURCE_GENERATION} binds the PostgreSQL "
+    "consolidation owner-purge repair. The earlier measurements do not validate this "
+    "generation; no new measurements are claimed; synthetic E1 only; non-promotion."
 )
 # Deliberately retained so future additive proposals cannot recycle the obsolete
 # W0 restoration narrative or freeze date.
