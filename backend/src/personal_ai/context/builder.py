@@ -15,7 +15,7 @@ from personal_ai.context.authority import (
     application_plan_source_current,
     permission_dependencies_current,
 )
-from personal_ai.context.contracts import ContextError, TokenCount, TokenCounter
+from personal_ai.context.contracts import ContextError, ContextErrorCode, TokenCount, TokenCounter
 from personal_ai.context.providers import (
     ContextAuthority,
     ContextItem,
@@ -408,7 +408,7 @@ class ContextBuilder:
                     or not permission_dependencies_current(
                         item.permission_dependencies, self.permission_revalidator
                     )):
-                    raise ContextError("context_source_authority_changed")
+                    raise ContextError(ContextErrorCode.SOURCE_AUTHORITY_CHANGED)
 
         # Compose with the service/history guard, never replace it. DeadlineCounter
         # calls the guard before each count, including physical reservation callbacks.
@@ -434,7 +434,7 @@ class ContextBuilder:
         base_candidate = prefix + base
         base_count = base_token_count or self.counter.count(base_candidate)
         if base_count.tokens > policy.global_input_tokens:
-            raise ContextError("context_message_too_large")
+            raise ContextError(ContextErrorCode.MESSAGE_TOO_LARGE)
 
         ordered = sorted(
             entries,
@@ -488,7 +488,7 @@ class ContextBuilder:
         ) -> None:
             _disclosure_items[:] = [row[0] for row in included]
             if any(item.required for item in group):
-                raise ContextError("context_source_unavailable")
+                raise ContextError(ContextErrorCode.SOURCE_UNAVAILABLE)
             for item in group:
                 reports.append(
                     ContextBuildItemReport(
@@ -665,7 +665,7 @@ class ContextBuilder:
         for group in included_groups.values():
             if any(item.expires_at is not None and item.expires_at <= final_now for item in group):
                 if any(item.required for item in group):
-                    raise ContextError("context_source_unavailable")
+                    raise ContextError(ContextErrorCode.SOURCE_UNAVAILABLE)
                 expired_ids.update(id(item) for item in group)
         if expired_ids:
             removed = [item for item, _, _ in included if id(item) in expired_ids]
@@ -726,7 +726,7 @@ class ContextBuilder:
             base_count if not prefix and not included else self.counter.count(final_messages)
         )
         if final_count.tokens > policy.global_input_tokens:
-            raise ContextError("context_budget_invalid")
+            raise ContextError(ContextErrorCode.BUDGET_INVALID)
 
         memory_marginal_tokens = 0
         if class_items.get("ai_memory"):
@@ -767,7 +767,7 @@ class ContextBuilder:
                     base_count if not prefix and not included else self.counter.count(final_messages)
                 )
                 if final_count.tokens > policy.global_input_tokens:
-                    raise ContextError("context_budget_invalid")
+                    raise ContextError(ContextErrorCode.BUDGET_INVALID)
             else:
                 memory_marginal_tokens = max(
                     0, final_count.tokens - without_memory_count.tokens
@@ -789,7 +789,7 @@ class ContextBuilder:
         for group in late_groups.values():
             if any(item.expires_at is not None and item.expires_at <= last_now for item in group):
                 if any(item.required for item in group):
-                    raise ContextError("context_source_unavailable")
+                    raise ContextError(ContextErrorCode.SOURCE_UNAVAILABLE)
                 late_expired_ids.update(id(item) for item in group)
         if late_expired_ids:
             late_removed = [item for item, _, _ in included if id(item) in late_expired_ids]
@@ -821,7 +821,7 @@ class ContextBuilder:
                 base_count if not prefix and not included else self.counter.count(final_messages)
             )
             if final_count.tokens > policy.global_input_tokens:
-                raise ContextError("context_budget_invalid")
+                raise ContextError(ContextErrorCode.BUDGET_INVALID)
             memory_marginal_tokens = 0
             if class_items.get("ai_memory"):
                 without_memory = prefix + self._source_messages(
@@ -888,7 +888,7 @@ class ContextBuilder:
         if any(
             item.expires_at is not None and item.expires_at <= final_now for item, _, _ in included
         ):
-            raise ContextError("context_source_unavailable")
+            raise ContextError(ContextErrorCode.SOURCE_UNAVAILABLE)
         if any(
             not (
                 application_plan_source_current(
@@ -899,7 +899,7 @@ class ContextBuilder:
             )
             for item, _, _ in included
         ):
-            raise ContextError("context_source_authority_changed")
+            raise ContextError(ContextErrorCode.SOURCE_AUTHORITY_CHANGED)
         memory_tokens = class_counts.get("ai_memory", 0)
         return ContextBuildResult(
             messages=final_messages,

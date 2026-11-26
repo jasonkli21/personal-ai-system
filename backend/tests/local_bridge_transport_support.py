@@ -208,3 +208,16 @@ def run_bridge(bridge, session, package, proof, *, foreground_root=None):
             )
         )
     )
+
+
+class SlowStream(httpx.AsyncByteStream):
+    def __init__(self):
+        self.closed = False
+
+    async def __aiter__(self):
+        yield sse([created(), delta()])
+        await asyncio.sleep(1)
+        yield sse([completed()])
+
+    async def aclose(self):
+        self.closed = True

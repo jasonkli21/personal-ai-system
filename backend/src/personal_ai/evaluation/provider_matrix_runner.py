@@ -1154,18 +1154,8 @@ class ProviderMatrixRunner:
                 deterministic_strategy_id=strategy_ref.strategy_id,
                 deterministic_strategy_version=strategy_ref.semantic_version,
                 deterministic_baseline_endpoint_profile_ids=tuple(decision_baselines),
-                artifact_publications=tuple(
-                    EvaluationArtifactPublication(
-                        endpoint=endpoint.ref,
-                        status=_artifact_publication_status(artifact_publications[endpoint.ref]),
-                        artifact_ids=tuple(artifact_publications[endpoint.ref]["artifact_ids"]),
-                        error_code=(
-                            "artifact_write_not_ready"
-                            if artifact_publications[endpoint.ref]["failed"]
-                            else None
-                        ),
-                    )
-                    for endpoint in profiles
+                artifact_publications=_artifact_publication_summaries(
+                    profiles, artifact_publications
                 ),
                 created_at=created_at,
                 completed_at=completed_at,
@@ -1690,6 +1680,22 @@ def _safe_result_code(code, default: str) -> str:
     ):
         return default
     return code
+
+
+def _artifact_publication_summaries(profiles, artifact_publications):
+    return tuple(
+        EvaluationArtifactPublication(
+            endpoint=endpoint.ref,
+            status=_artifact_publication_status(artifact_publications[endpoint.ref]),
+            artifact_ids=tuple(artifact_publications[endpoint.ref]["artifact_ids"]),
+            error_code=(
+                "artifact_write_not_ready"
+                if artifact_publications[endpoint.ref]["failed"]
+                else None
+            ),
+        )
+        for endpoint in profiles
+    )
 
 
 def _artifact_publication_status(state):

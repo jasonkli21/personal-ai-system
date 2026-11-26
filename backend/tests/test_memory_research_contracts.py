@@ -214,8 +214,12 @@ def test_source_identity_migration_preserves_each_historical_lock():
     assert active["supersedes_sha256"] == HISTORICAL_V8_SOURCE_LOCK_SHA256
     assert active["protocol_sha256"] == v8["protocol_sha256"]
     assert active["measurement_status"] == "no_new_measurements"
+    successor = json.loads((folder / "source-lock-v10.json").read_bytes())
+    assert successor["supersedes_sha256"] == sha256((folder / "source-lock-v9.json").read_bytes()).hexdigest()
+    assert successor["protocol_sha256"] == active["protocol_sha256"]
+    assert successor["measurement_status"] == "no_new_measurements"
     assert source_lock()
-    assert len(historical_source_hashes()) == 8
+    assert len(historical_source_hashes()) == 9
     assert all(
         sha256((ROOT / entry.path).read_bytes()).hexdigest() == entry.sha256
         for entry in historical_source_hashes()

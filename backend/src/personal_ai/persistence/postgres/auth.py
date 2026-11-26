@@ -294,6 +294,42 @@ class PostgresPrincipalDirectory:
             raise IdentityDirectoryUnavailable from error
 
 
+class _ExportProjection:
+    """Bound the encoded owner projection as each store contributes records."""
+
+    def __init__(self, max_records: int, max_bytes: int) -> None:
+        self.max_records = max_records
+        self.max_bytes = max_bytes
+        self.count = 0
+        self.estimated_bytes = 0
+        self.collections: dict[str, list[dict]] = {}
+
+    def add(self, collection: str, document_id, values) -> None:
+        from personal_ai.auth.account_data import (
+            EXPORT_COLLECTIONS,
+            MAX_EXPORT_SCAN_RECORDS,
+            ExportTooLarge,
+            _portable,
+        )
+
+        if (
+            collection not in EXPORT_COLLECTIONS
+            or collection not in EXPORT_IMPLEMENTATION_PATHS
+        ):
+            raise AccountDataUnavailable("export collection mapping invalid")
+        record = {"document_id": str(document_id), "data": _portable(values)}
+        encoded = _json(record).encode("utf-8")
+        self.count += 1
+        self.estimated_bytes += len(encoded) + len(collection.encode("utf-8")) + 4
+        if (
+            self.count > self.max_records
+            or self.count > MAX_EXPORT_SCAN_RECORDS
+            or self.estimated_bytes > self.max_bytes
+        ):
+            raise ExportTooLarge
+        self.collections.setdefault(collection, []).append(record)
+
+
 class PostgresAccountLifecycleRepository:
     """P-side deletion intent and audit operations; never performs deletion."""
 
@@ -315,10 +351,8 @@ class PostgresAccountLifecycleRepository:
         from time import monotonic
 
         from personal_ai.auth.account_data import (
-            EXPORT_COLLECTIONS,
             MAX_EXPORT_SCAN_RECORDS,
             ExportTooLarge,
-            _portable,
         )
         from personal_ai.auth.owner_data import OWNER_DATA_COLLECTIONS
         from personal_ai.context.traces import ContextTraceManifest
@@ -337,33 +371,13 @@ class PostgresAccountLifecycleRepository:
             raise AccountDataUnavailable("owner data export path mapping incomplete")
         scope = current_application_scope()
         started_at = datetime.now(UTC)
-        collections = {}
-        count = 0
-        estimated_bytes = 0
+        projection = _ExportProjection(max_records, max_bytes)
+        add = projection.add
         p_revision_max = 0
         p_count = 0
         p_revision_coverage = {}
         p_collection_counts = {}
         p_snapshot_id = None
-
-        def add(collection, document_id, values):
-            nonlocal count, estimated_bytes
-            if (
-                collection not in EXPORT_COLLECTIONS
-                or collection not in EXPORT_IMPLEMENTATION_PATHS
-            ):
-                raise AccountDataUnavailable("export collection mapping invalid")
-            record = {"document_id": str(document_id), "data": _portable(values)}
-            encoded = _json(record).encode("utf-8")
-            count += 1
-            estimated_bytes += len(encoded) + len(collection.encode("utf-8")) + 4
-            if (
-                count > max_records
-                or count > MAX_EXPORT_SCAN_RECORDS
-                or estimated_bytes > max_bytes
-            ):
-                raise ExportTooLarge
-            collections.setdefault(collection, []).append(record)
 
         p_families = _export_families("postgres.payload-family")
         try:
@@ -998,7 +1012,7 @@ class PostgresAccountLifecycleRepository:
             "owner_id": owner_id,
             "application_id": scope.application_id,
             "workspace_id": scope.workspace_id,
-            "collections": collections,
+            "collections": projection.collections,
             "snapshot_coverage": {
                 "cross_store_snapshot": False,
                 "postgres": {

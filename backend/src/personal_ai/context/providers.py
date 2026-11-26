@@ -12,6 +12,7 @@ import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from enum import StrEnum
 from time import monotonic
 from typing import Any, Generic, Literal, Protocol, TypeVar
 
@@ -351,6 +352,12 @@ def tool_result_projection_is_valid(
         for field, value in values.items()
         if field not in selected_fields
     )
+
+
+class ContextPreparationCode(StrEnum):
+    APPLICATION_LAUNCH_SCOPE_MISMATCH = "application_launch_scope_mismatch"
+    CONTINUATION_SOURCE_POLICY_DENIED = "continuation_source_policy_denied"
+    CONTINUATION_SOURCE_NOT_ACTIVE_COMPLETED = "continuation_source_not_active_completed"
 
 
 class ContextPreparationError(RuntimeError):

@@ -222,6 +222,9 @@ EXACT_TEXT_EXCEPTIONS = {
     "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v43.json": {
         _compat("phase", 13, "-envelope-byte-estimate-v1"),
     },
+    "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v44.json": {
+        _compat("phase", 13, "-envelope-byte-estimate-v1"),
+    },
     "backend/src/personal_ai/evaluation/fixtures/offline_information_handling/source-manifest-v2-generation-11.json": {
         _compat("pi", 6, "-offline-v2"),
         _compat("pi", 6, "-rubric-v2"),
@@ -247,6 +250,10 @@ EXACT_TEXT_EXCEPTIONS = {
         _compat("pi", 6, "-rubric-v2"),
     },
     "backend/src/personal_ai/evaluation/fixtures/offline_information_handling/source-manifest-v2-generation-17.json": {
+        _compat("pi", 6, "-offline-v2"),
+        _compat("pi", 6, "-rubric-v2"),
+    },
+    "backend/src/personal_ai/evaluation/fixtures/offline_information_handling/source-manifest-v2-generation-18.json": {
         _compat("pi", 6, "-offline-v2"),
         _compat("pi", 6, "-rubric-v2"),
     },

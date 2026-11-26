@@ -16,3 +16,5 @@ Use the [documentation router](README.md) to find the contract and verification 
 | Evaluation | [Evaluation packages](../backend/src/personal_ai/evaluation/) contain fixtures, tooling and integrity identities. The [Makefile](../Makefile) separates source tests, installed checks, and opt-in native or external lanes. |
 
 Use `make backend-test-focused BACKEND_TEST_ARGS=tests/test_settings.py` to run a focused provider-free source test through the same harness as the full suite. The path is relative to `backend/`. [Verification guide](../stabilization/VERIFICATION.md)
+
+`make check` runs static and source-identity checks. `make test` runs the provider-free backend suite with synthetic loopback. `make eval` runs the hermetic capability checks. `make release-check` runs release-profile, SDK installation, and installed-consumer checks, including synthetic HTTP. Native, hosted, and provider gates have separate commands. [Verification guide](../stabilization/VERIFICATION.md)

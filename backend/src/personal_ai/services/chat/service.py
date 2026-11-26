@@ -31,6 +31,7 @@ from personal_ai.context.authorization import authorize_base_disclosure, make_in
 from personal_ai.context.contracts import (
     AssembledContext,
     ContextError,
+    ContextErrorCode,
     complete_turns,
     fingerprint,
 )
@@ -41,7 +42,7 @@ from personal_ai.context.history import (
     source_snapshots_for_message,
     summary_authority_snapshot,
 )
-from personal_ai.context.providers import ContextPreparationError
+from personal_ai.context.providers import ContextPreparationCode, ContextPreparationError
 from personal_ai.context.traces import ContextTraceManifest, ContextTraceRepository
 from personal_ai.contracts.context_references import ContextEntityReference, ContextSourceSnapshot
 from personal_ai.contracts.execution import ContinuationRequest, continuation_message_id
@@ -145,6 +146,15 @@ class ConfirmedLocalTurn:
     package_fingerprint: str
 
 
+@dataclass(frozen=True, slots=True, repr=False)
+class _TurnBranch:
+    active: Sequence[Message]
+    user: Message
+    created_users: tuple[Message, ...]
+    supersede_from: UUID | None = None
+    assistant_supersedes: UUID | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class _PreparedTurn:
     created: tuple[Message, ...]
@@ -235,7 +245,7 @@ class ChatTurnService:
             if ({_user.id, assistant.id} & requested) and not manual_import_is_reusable(
                 assistant, policy
             ):
-                raise ContextPreparationError("continuation_source_policy_denied")
+                raise ContextPreparationError(ContextPreparationCode.CONTINUATION_SOURCE_POLICY_DENIED)
 
     def transition(self, current: Message, replacement: Message) -> Message:
         result = self._messages.update_status(
@@ -316,11 +326,7 @@ class ChatTurnService:
             already_persisted = True
             supersede_from = None
         return self._prepare_context_turn(
-            active,
-            user,
-            () if already_persisted else (user,),
-            supersede_from,
-            None,
+            _TurnBranch(active, user, () if already_persisted else (user,), supersede_from),
             request_id,
             assistant_id=assistant_id,
             preparation_hook=preparation_hook,
@@ -466,7 +472,7 @@ class ChatTurnService:
             requested = set(candidate_message_ids)
             eligible = complete_turns(history)
             if requested - {message.id for turn in eligible for message in turn}:
-                raise ContextPreparationError("continuation_source_not_active_completed")
+                raise ContextPreparationError(ContextPreparationCode.CONTINUATION_SOURCE_NOT_ACTIVE_COMPLETED)
             history = [
                 message
                 for turn in eligible
@@ -496,7 +502,7 @@ class ChatTurnService:
         if candidate_message_ids is not None and set(candidate_message_ids) - {
             message.id for message in history
         }:
-            raise ContextPreparationError("continuation_source_policy_denied")
+            raise ContextPreparationError(ContextPreparationCode.CONTINUATION_SOURCE_POLICY_DENIED)
         if history_authorizer is not None:
             history_authorizer(tuple(message.id for message in history))
         history = conversation_context_messages(
@@ -509,7 +515,7 @@ class ChatTurnService:
         if candidate_message_ids is not None and set(candidate_message_ids) - {
             message.id for message in history
         }:
-            raise ContextPreparationError("continuation_source_policy_denied")
+            raise ContextPreparationError(ContextPreparationCode.CONTINUATION_SOURCE_POLICY_DENIED)
         if external_conversation_namespace():
             deadline = monotonic() + context.settings.request_timeout_seconds
             retrieval = None
@@ -650,7 +656,7 @@ class ChatTurnService:
                     self._application_context.scope, conversation_id
                 )
             except ValueError as error:
-                raise ContextPreparationError("application_launch_scope_mismatch") from error
+                raise ContextPreparationError(ContextPreparationCode.APPLICATION_LAUNCH_SCOPE_MISMATCH) from error
         scope = self._application_context.scope if self._application_context else ApplicationScope()
         identity = continuation_message_id(
             conversation_id, self._owner_id, scope, request.idempotency_key
@@ -738,11 +744,7 @@ class ChatTurnService:
             already_persisted = True
             supersede_from = None
         return self._prepare_context_stream(
-            active,
-            user,
-            () if already_persisted else (user,),
-            supersede_from,
-            None,
+            _TurnBranch(active, user, () if already_persisted else (user,), supersede_from),
             request_id=request_id,
             candidate_message_ids=request.candidate_message_ids,
             candidate_entities=request.entity_refs,
@@ -769,7 +771,7 @@ class ChatTurnService:
             now=datetime.now(UTC),
             parent_message_id=active[-1].id if active else None,
         )
-        return self._prepare_context_stream(active, user, (user,), None, None, request_id)
+        return self._prepare_context_stream(_TurnBranch(active, user, (user,)), request_id)
 
     def regenerate(
         self,
@@ -794,7 +796,7 @@ class ChatTurnService:
         user = active[index - 1]
         if user.role is not MessageRole.USER or target.parent_message_id != user.id:
             raise InvalidRetryTargetError("Assistant has no active user parent.")
-        return self._prepare_context_stream(active, user, (), target.id, target.id, request_id)
+        return self._prepare_context_stream(_TurnBranch(active, user, (), target.id, target.id), request_id)
 
     def edit_and_retry(
         self,
@@ -825,20 +827,21 @@ class ChatTurnService:
             parent_message_id=target.parent_message_id,
             supersedes_message_id=target.id,
         )
-        return self._prepare_context_stream(active, user, (user,), target.id, None, request_id)
+        return self._prepare_context_stream(_TurnBranch(active, user, (user,), target.id), request_id)
 
     def _prepare_context_stream(
-        self, *args, reasoning: TurnObservation | None = None, **kwargs,
+        self, branch: _TurnBranch, request_id: str, *,
+        reasoning: TurnObservation | None = None, **kwargs,
     ) -> AsyncIterator[TurnEvent]:
         if reasoning is None:
-            return self._stream(self._prepare_context_turn(*args, **kwargs))
+            return self._stream(self._prepare_context_turn(branch, request_id, **kwargs))
         with observe_usage(reasoning.record):
             try:
-                turn = self._prepare_context_turn(*args, reasoning=reasoning, **kwargs)
+                turn = self._prepare_context_turn(branch, request_id, reasoning=reasoning, **kwargs)
             except LLMTimeoutError:
                 raise ReasoningDenied(_reasoning_result(reasoning, stop="budget_exhausted")) from None
             except ContextError as error:
-                if error.code in {"context_message_too_large", "context_budget_invalid"}:
+                if error.code in {ContextErrorCode.MESSAGE_TOO_LARGE, ContextErrorCode.BUDGET_INVALID}:
                     raise ReasoningDenied(_reasoning_result(reasoning, stop="budget_exhausted")) from None
                 raise
             except ContextPreparationError:
@@ -884,16 +887,12 @@ class ChatTurnService:
             inference_context = make_inference_context(self._application_context, sensitivity)
             count = counter.count(current_message, inference_context=inference_context)
             if count.tokens > budget.max_input_tokens:
-                raise ContextError("context_message_too_large")
+                raise ContextError(ContextErrorCode.MESSAGE_TOO_LARGE)
         return context, deadline
 
     def _prepare_context_turn(
         self,
-        active: Sequence[Message],
-        user: Message,
-        created_users: tuple[Message, ...],
-        supersede_from: UUID | None,
-        assistant_supersedes: UUID | None,
+        branch: _TurnBranch,
         request_id: str,
         *,
         assistant_id: UUID | None = None,
@@ -911,6 +910,7 @@ class ChatTurnService:
         reasoning: TurnObservation | None = None,
         confirmed_local: ConfirmedLocalTurn | None = None,
     ) -> _PreparedTurn:
+        user = branch.user
         context = context_assembler or self._context
         requires_context = False
         if external or confirmed_local is not None:
@@ -938,9 +938,9 @@ class ChatTurnService:
         appended_users = self._messages.prepare_message_turn(
             owner_id=self._owner_id,
             conversation_id=user.conversation_id,
-            expected_active_ids=[m.id for m in active],
-            supersede_from_message_id=supersede_from,
-            messages=created_users,
+            expected_active_ids=[m.id for m in branch.active],
+            supersede_from_message_id=branch.supersede_from,
+            messages=branch.created_users,
             updated_at=datetime.now(UTC),
             preparation_id=reservation,
         )
@@ -958,7 +958,7 @@ class ChatTurnService:
                 eligible = complete_turns(history_for_context)
                 if requested - {m.id for pair in eligible for m in pair}:
                     emit(Event.SOURCE, State.DENIED, reason=Reason.SOURCE_SCOPE)
-                    raise ContextPreparationError("continuation_source_not_active_completed")
+                    raise ContextPreparationError(ContextPreparationCode.CONTINUATION_SOURCE_NOT_ACTIVE_COMPLETED)
                 history_for_context = [
                     m for pair in eligible if any(m.id in requested for m in pair) for m in pair
                 ]
@@ -991,7 +991,7 @@ class ChatTurnService:
                 if candidate_message_ids is not None and set(candidate_message_ids) - {
                     message.id for message in history_for_context
                 }:
-                    raise ContextPreparationError("continuation_source_policy_denied")
+                    raise ContextPreparationError(ContextPreparationCode.CONTINUATION_SOURCE_POLICY_DENIED)
             if history_authorizer is not None:
                 history_authorizer(tuple(m.id for m in history_for_context))
             if reasoning is None and self._application_context is not None:
@@ -1008,7 +1008,7 @@ class ChatTurnService:
                 if candidate_message_ids is not None and set(candidate_message_ids) - {
                     message.id for message in history_for_context
                 }:
-                    raise ContextPreparationError("continuation_source_policy_denied")
+                    raise ContextPreparationError(ContextPreparationCode.CONTINUATION_SOURCE_POLICY_DENIED)
                 use_planned_memory = context_plan is not None and any(
                     selection.provider_id == "ai_memory" and selection.operation == "search"
                     for selection in context_plan.selections
@@ -1098,7 +1098,7 @@ class ChatTurnService:
             assistant_id = assistant_id or uuid4()
             if reasoning is None and self._context_traces is not None:
                 if assembled.manifest is None:
-                    raise ContextError("actual_context_manifest_unavailable")
+                    raise ContextError(ContextErrorCode.ACTUAL_MANIFEST_UNAVAILABLE)
                 trace = ContextTraceManifest.from_build(
                     assembled.manifest,
                     request_id=request_id,
@@ -1124,7 +1124,7 @@ class ChatTurnService:
                     raise LLMTimeoutError("context preparation timed out") from error
                 remaining(deadline)
             if assembled.manifest is None:
-                raise ContextError("actual_context_manifest_unavailable")
+                raise ContextError(ContextErrorCode.ACTUAL_MANIFEST_UNAVAILABLE)
             injected_source_keys = {
                 (item.provider_id, item.source_id, item.item_id)
                 for item in assembled.manifest.items
@@ -1171,7 +1171,7 @@ class ChatTurnService:
                 status=MessageStatus.STREAMING,
                 now=datetime.now(UTC),
                 parent_message_id=user.id,
-                supersedes_message_id=assistant_supersedes,
+                supersedes_message_id=branch.assistant_supersedes,
                 message_id=assistant_id,
                 continuation_digest=continuation_digest,
             )

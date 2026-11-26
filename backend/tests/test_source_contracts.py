@@ -118,12 +118,12 @@ def test_planning_v35_and_offline_information_handling_generation_nine_are_immut
 
 def test_additive_current_identities_bind_the_final_source_and_preserve_history():
     planning_lock = json.loads(planning.FREEZE_PATH.read_bytes())
-    planning_v42 = json.loads(
-        (ROOT / "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v42.json").read_bytes()
+    planning_v43 = json.loads(
+        (ROOT / "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v43.json").read_bytes()
     )
     planning_entries = source_contracts.planning_source_entries(ROOT)
-    assert planning_lock["baseline_lock_version"] == "planning-baseline-lock-v43"
-    assert planning_lock["supersedes"] == planning_v42["baseline_lock_version"]
+    assert planning_lock["baseline_lock_version"] == "planning-baseline-lock-v44"
+    assert planning_lock["supersedes"] == planning_v43["baseline_lock_version"]
     assert planning_lock["source_contract_version"] == "planning-source-closure-v1"
     assert planning_lock["source_identity_files"] == planning_entries
     assert planning_lock["source_identity_digest"] == source_contracts.planning_source_digest(
@@ -138,11 +138,11 @@ def test_additive_current_identities_bind_the_final_source_and_preserve_history(
     )
     manifest = json.loads(manifest_path.read_bytes())
     previous = json.loads(
-        (manifest_path.parent / "source-manifest-v2-generation-16.json").read_bytes()
+        (manifest_path.parent / "source-manifest-v2-generation-17.json").read_bytes()
     )
     hashes, files = source_contracts.offline_benchmark_source_identity(ROOT)
-    assert manifest["source_generation"] == 17
-    assert manifest["supersedes"] == "source-manifest-v2-generation-16"
+    assert manifest["source_generation"] == 18
+    assert manifest["supersedes"] == "source-manifest-v2-generation-17"
     assert manifest["source_files"] == files
     assert manifest["hashes"] == hashes
     assert manifest["legacy_corpus_identity"] == {

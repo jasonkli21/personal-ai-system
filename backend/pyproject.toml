@@ -80,7 +80,12 @@ exclude = [
 python_version = "3.11"
 follow_imports = "silent"
 check_untyped_defs = true
-files = ["src/personal_ai/applications/registry.py", "src/personal_ai/llm/client.py"]
+files = [
+  "src/personal_ai/applications/registry.py",
+  "src/personal_ai/context/contracts.py",
+  "src/personal_ai/llm/client.py",
+  "src/personal_ai/llm/errors.py",
+]
 
 # Transitive security fixes also apply when regenerating the deployment lock.
 [tool.uv]

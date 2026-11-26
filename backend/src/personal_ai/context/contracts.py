@@ -6,6 +6,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from enum import StrEnum
 from hashlib import sha256
 from itertools import pairwise
 from typing import TYPE_CHECKING, Literal, Protocol
@@ -21,6 +22,16 @@ from personal_ai.llm.client import ChatMessage, GenerationMetadata, TokenCount
 
 if TYPE_CHECKING:
     from personal_ai.context.builder import ContextBuildManifest
+
+
+class ContextErrorCode(StrEnum):
+    MESSAGE_TOO_LARGE = "context_message_too_large"
+    BUDGET_INVALID = "context_budget_invalid"
+    SOURCE_UNAVAILABLE = "context_source_unavailable"
+    SOURCE_AUTHORITY_CHANGED = "context_source_authority_changed"
+    SOURCE_IDENTITY_INVALID = "context_source_identity_invalid"
+    APPLICATION_SCOPE_MISMATCH = "application_context_scope_mismatch"
+    ACTUAL_MANIFEST_UNAVAILABLE = "actual_context_manifest_unavailable"
 
 
 class ContextError(Exception):

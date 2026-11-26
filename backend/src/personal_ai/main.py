@@ -27,9 +27,9 @@ from personal_ai.applications.registry import (
 )
 from personal_ai.auth.account_data import AccountDataUnavailable
 from personal_ai.auth.middleware import AuthenticationMiddleware
-from personal_ai.context import ContextError
+from personal_ai.context.contracts import ContextError, ContextErrorCode
 from personal_ai.context.deployment import configured_context_runtime
-from personal_ai.context.providers import ContextPreparationError
+from personal_ai.context.providers import ContextPreparationCode, ContextPreparationError
 from personal_ai.decisions.repositories import DecisionError
 from personal_ai.llm.errors import LLMError
 from personal_ai.persistence.factory import close_persistence_clients
@@ -216,14 +216,14 @@ async def health() -> dict[str, str]:
 
 
 async def context_error(_: Request, error: ContextError) -> JSONResponse:
-    if error.code == "context_message_too_large":
+    if error.code == ContextErrorCode.MESSAGE_TOO_LARGE:
         return _error_response(
             422,
             error.code,
             "This message exceeds the context budget. Edit it to a shorter message and retry.",
         )
-    if error.code == "context_budget_invalid":
-        return _error_response(503, error.code, "The context budget is invalid.")
+    if error.code == ContextErrorCode.BUDGET_INVALID:
+        return _invalid_context_budget_response()
     return _error_response(422, error.code, "Required context could not be prepared.")
 
 
@@ -233,9 +233,9 @@ async def context_preparation_error(_: Request, error: ContextPreparationError) 
         if error.code.startswith("context_")
         or error.code
         in {
-            "application_launch_scope_mismatch",
-            "continuation_source_policy_denied",
-            "continuation_source_not_active_completed",
+            ContextPreparationCode.APPLICATION_LAUNCH_SCOPE_MISMATCH,
+            ContextPreparationCode.CONTINUATION_SOURCE_POLICY_DENIED,
+            ContextPreparationCode.CONTINUATION_SOURCE_NOT_ACTIVE_COMPLETED,
         }
         else 503
     )
@@ -247,7 +247,11 @@ async def preparation_provider_error(_: Request, error: LLMError) -> JSONRespons
 
 
 async def context_configuration_error(_: Request, __: ContextBudgetInvalidError) -> JSONResponse:
-    return _error_response(503, "context_budget_invalid", "The context budget is invalid.")
+    return _invalid_context_budget_response()
+
+
+def _invalid_context_budget_response() -> JSONResponse:
+    return _error_response(503, ContextErrorCode.BUDGET_INVALID, "The context budget is invalid.")
 
 
 async def research_error(_: Request, error: ResearchError) -> JSONResponse:

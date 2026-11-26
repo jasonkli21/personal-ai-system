@@ -1,5 +1,7 @@
 """Route tests for the conversation API conversation surface."""
 
+import asyncio
+import json
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
@@ -7,6 +9,7 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi.testclient import TestClient
 from personal_ai_reference_apps.main import app
+from starlette.requests import Request
 
 from personal_ai.api.dependencies import (
     get_context_assembler,
@@ -20,6 +23,8 @@ from personal_ai.api.dependencies import (
 from personal_ai.applications.contracts import ApplicationDefinition, CapabilityRegistration
 from personal_ai.applications.registry import ApplicationRegistry
 from personal_ai.context import ContextAssembler
+from personal_ai.context.contracts import ContextError, ContextErrorCode
+from personal_ai.context.providers import ContextPreparationCode, ContextPreparationError
 from personal_ai.context.repositories import InMemorySummaryRepository
 from personal_ai.context.tokens import EstimatedTokenCounter
 from personal_ai.context.traces import InMemoryContextTraceRepository
@@ -31,9 +36,38 @@ from personal_ai.entities import (
     MessageStatus,
 )
 from personal_ai.llm import ChatMessage, FakeLLMClient, LLMTimeoutError
-from personal_ai.settings import Settings, get_settings
+from personal_ai.main import context_configuration_error, context_error, context_preparation_error
+from personal_ai.settings import ContextBudgetInvalidError, Settings, get_settings
 from personal_ai.storage import InMemoryConversationRepository, InMemoryMessageRepository
 from personal_ai.storage.errors import StorageUnavailableError
+
+
+@pytest.mark.parametrize(
+    ("handler", "error", "status", "code", "message"),
+    [
+        (context_error, ContextError(ContextErrorCode.BUDGET_INVALID), 503,
+         "context_budget_invalid", "The context budget is invalid."),
+        (context_configuration_error, ContextBudgetInvalidError("private detail"), 503,
+         "context_budget_invalid", "The context budget is invalid."),
+        (context_error, ContextError(ContextErrorCode.MESSAGE_TOO_LARGE), 422,
+         "context_message_too_large",
+         "This message exceeds the context budget. Edit it to a shorter message and retry."),
+        (context_error, ContextError("future_context_code"), 422,
+         "future_context_code", "Required context could not be prepared."),
+        (context_preparation_error,
+         ContextPreparationError(ContextPreparationCode.CONTINUATION_SOURCE_POLICY_DENIED), 422,
+         "continuation_source_policy_denied", "Context preparation could not complete."),
+        (context_preparation_error, ContextPreparationError("context_extension_denied"), 422,
+         "context_extension_denied", "Context preparation could not complete."),
+        (context_preparation_error, ContextPreparationError("required_context_source_unavailable"),
+         503, "required_context_source_unavailable", "Context preparation could not complete."),
+    ],
+)
+def test_context_error_wire_contract(handler, error, status, code, message):
+    error.__cause__ = RuntimeError("private upstream detail")
+    response = asyncio.run(handler(Request({"type": "http"}), error))
+    assert response.status_code == status
+    assert json.loads(response.body) == {"error": {"code": code, "message": message}}
 
 
 @pytest.fixture

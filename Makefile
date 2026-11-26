@@ -6,6 +6,15 @@
 PLATFORM_PYTHON := backend/.venv/bin/python
 UV ?= uv
 
+.PHONY: check test eval release-check
+check: backend-lint backend-typecheck backend-maintained-lint naming-policy-check source-contract-check
+
+test: backend-test-offline
+
+eval: hermetic-capability-check
+
+release-check: release-profile-check sdk-install-check consumer-contract-check
+
 memory-knowledge-eval:
 
 	cd backend && python -m personal_ai.evaluation.memory_knowledge

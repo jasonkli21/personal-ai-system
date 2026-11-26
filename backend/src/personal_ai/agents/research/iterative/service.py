@@ -133,6 +133,35 @@ def _host_allowed(url: str, domains: tuple[str, ...]) -> bool:
     return host in domains
 
 
+def _newly_used_domains(operation, fetched, previous_observations, allowed_domains) -> Decimal:
+    operation_domains = effective_allowed_domains(operation)
+
+    def admitted_domain(url):
+        if not _host_allowed(url, allowed_domains):
+            return None
+        if not source_allowed(url, (), operation.excluded_domains):
+            return None
+        if operation.literal_allowed_domains and not source_allowed(
+            url, operation.literal_allowed_domains, operation.excluded_domains
+        ):
+            return None
+        matches = [
+            domain for domain in operation_domains
+            if _host_allowed(url, (domain,))
+        ]
+        return max(matches, key=len) if matches else None
+
+    used_domains = {
+        domain for domain in (admitted_domain(item.url) for item in fetched) if domain
+    }
+    prior_domains = {
+        domain for domain in (
+            admitted_domain(source.canonical_url) for source in previous_observations
+        ) if domain
+    }
+    return Decimal(len(used_domains - prior_domains))
+
+
 class _DecisionSessionView:
     """Provide the live evidence snapshot to the existing decision service decision service."""
 
@@ -1647,32 +1676,9 @@ class IterativeResearchService:
             updated_at=self.clock(),
             revision=session_candidate.revision + 1,
         )
-        operation_domains = effective_allowed_domains(operation)
-
-        def admitted_domain(url):
-            if not _host_allowed(url, run.budget.allowed_domains):
-                return None
-            if not source_allowed(url, (), operation.excluded_domains):
-                return None
-            if operation.literal_allowed_domains and not source_allowed(
-                url, operation.literal_allowed_domains, operation.excluded_domains
-            ):
-                return None
-            matches = [
-                domain for domain in operation_domains
-                if _host_allowed(url, (domain,))
-            ]
-            return max(matches, key=len) if matches else None
-
-        used_domains = {
-            domain for domain in (admitted_domain(item.url) for item in fetched) if domain
-        }
-        prior_domains = {
-            domain for domain in (
-                admitted_domain(source.canonical_url) for source in session.observations
-            ) if domain
-        }
-        new_domains = Decimal(len(used_domains - prior_domains))
+        new_domains = _newly_used_domains(
+            operation, fetched, session.observations, run.budget.allowed_domains
+        )
         source_total = Decimal(len(fetched))
         used = run.usage.model_copy(
             update={

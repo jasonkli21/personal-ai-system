@@ -21,9 +21,11 @@ from personal_ai.routing.decision_models import (
     QualityEvidence,
     QuotaBucketDecisionFact,
     QuotaReservationRequirement,
+    RankedCandidate,
     RoutingDecision,
     RoutingEvent,
     RoutingRequestFacts,
+    RoutingShadowObservation,
     RoutingSignals,
     RoutingTaskProfile,
     StrategyView,
@@ -591,36 +593,9 @@ class RoutingDecisionService:
             shadow = None
             shadow_omission_reason = None
             if view.candidates and not quota_snapshot_overflow:
-                try:
-                    from personal_ai.routing.decision_models import RankedCandidate
-
-                    ranking = tuple(
-                        RankedCandidate.model_validate(r.model_dump())
-                        for r in self.strategy.select(view)
-                    )
-                    if (
-                        not ranking
-                        or len(ranking) != len(view.candidates)
-                        or {r.endpoint for r in ranking} != {v.endpoint for v in view.candidates}
-                    ):
-                        # Strategies rank each eligible endpoint exactly once; decisions validate duplicates.
-                        raise ValueError("routing_strategy_contract_invalid")
-                except Exception:  # noqa: BLE001 - missing authority/invalid strategy fails closed
-                    ranking = ()
+                ranking, shadow, shadow_omission_reason = self._rank_candidates(view)
+                if not ranking:
                     reason = "routing-strategy-contract-invalid"
-                if ranking:
-                    # Optional diagnostics cannot invalidate the deterministic route.
-                    try:
-                        from personal_ai.routing.decision_models import RoutingShadowObservation
-
-                        observe = getattr(self.strategy, "observe", None)
-                        if observe is not None:
-                            shadow = RoutingShadowObservation.model_validate(
-                                observe(view, ranking).model_dump()
-                            )
-                    except Exception:  # noqa: BLE001 - optional observation is unavailable
-                        shadow = None
-                        shadow_omission_reason = "routing-shadow-unavailable"
             if dependency_expires_at is not None:
                 if dependency_expires_at.tzinfo is None:
                     raise ValueError("routing_timestamp_must_be_aware")
@@ -699,6 +674,36 @@ class RoutingDecisionService:
                 c, owner_id=owner_id, scope=scope, decision=decision
             )
             return decision
+
+    def _rank_candidates(
+        self, view: StrategyView
+    ) -> tuple[tuple[RankedCandidate, ...], RoutingShadowObservation | None, str | None]:
+        shadow = None
+        shadow_omission_reason = None
+        try:
+            ranking = tuple(
+                RankedCandidate.model_validate(r.model_dump())
+                for r in self.strategy.select(view)
+            )
+            if (
+                not ranking
+                or len(ranking) != len(view.candidates)
+                or {r.endpoint for r in ranking} != {v.endpoint for v in view.candidates}
+            ):
+                # Strategies rank each eligible endpoint exactly once; decisions validate duplicates.
+                raise ValueError("routing_strategy_contract_invalid")
+        except Exception:  # noqa: BLE001 - missing authority/invalid strategy fails closed
+            return (), None, None
+        # Optional diagnostics cannot invalidate the deterministic route.
+        try:
+            observe = getattr(self.strategy, "observe", None)
+            if observe is not None:
+                shadow = RoutingShadowObservation.model_validate(
+                    observe(view, ranking).model_dump()
+                )
+        except Exception:  # noqa: BLE001 - optional observation is unavailable
+            shadow_omission_reason = "routing-shadow-unavailable"
+        return ranking, shadow, shadow_omission_reason
 
     def _check_dispatch(self, c, owner_id, scope, record, preparation, operation, admission=None):
         decision = record.decision

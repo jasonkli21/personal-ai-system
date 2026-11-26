@@ -29,6 +29,7 @@ from personal_ai.context.contracts import (
     AssembledContext,
     BudgetReport,
     ContextError,
+    ContextErrorCode,
     ConversationSummarizer,
     ConversationSummary,
     ConversationSummaryRepository,
@@ -223,7 +224,7 @@ class ContextAssembler:
             self.settings.max_context_tokens - reserve - self.settings.context_safety_margin_tokens
         )
         if budget <= 0:
-            raise ContextError("context_budget_invalid")
+            raise ContextError(ContextErrorCode.BUDGET_INVALID)
         return budget
 
     def assemble(
@@ -257,7 +258,7 @@ class ContextAssembler:
                 or message.workspace_id != scope.workspace_id
                 for message in (*raw_active_messages, pending_user_message)
             ):
-                raise ContextError("application_context_scope_mismatch")
+                raise ContextError(ContextErrorCode.APPLICATION_SCOPE_MISMATCH)
             active_messages = raw_active_messages
         elif context_selections or context_plan is not None:
             raise ContextPreparationError("application_context_required")
@@ -847,12 +848,12 @@ class ContextAssembler:
     ) -> AssembledContext:
         pending = pending_user_message
         if pending.role is not MessageRole.USER or pending.status is not MessageStatus.COMPLETED:
-            raise ContextError("context_message_too_large")
+            raise ContextError(ContextErrorCode.MESSAGE_TOO_LARGE)
         history = tuple(active_messages)
         mandatory = (ChatMessage(MessageRole.USER, pending.content),)
         mandatory_count = self.counter.count(mandatory)
         if mandatory_count.tokens > self.input_budget():
-            raise ContextError("context_message_too_large")
+            raise ContextError(ContextErrorCode.MESSAGE_TOO_LARGE)
         diagnostics: list[str] = []
         summary = None
         if self.summaries:
@@ -928,10 +929,26 @@ class ContextAssembler:
                 summary = None
         else:
             summary = None
+        return self._describe_selection(
+            history, pending.id, mandatory, mandatory_count, chosen, prefix, covered, summary, diagnostics
+        )
+
+    def _describe_selection(
+        self,
+        history: Sequence[Message],
+        pending_id: UUID,
+        mandatory: tuple[ChatMessage, ...],
+        mandatory_count: TokenCount,
+        chosen: Sequence[Message],
+        prefix: tuple[ChatMessage, ...],
+        covered: set[UUID],
+        summary: ConversationSummary | None,
+        diagnostics: Sequence[str],
+    ) -> AssembledContext:
         messages = prefix + tuple(ChatMessage(m.role, m.content) for m in chosen) + mandatory
         total = self.counter.count(messages)
         base = self.counter.count(prefix + mandatory)
-        selected_ids = tuple(m.id for m in chosen) + (pending.id,)
+        selected_ids = tuple(m.id for m in chosen) + (pending_id,)
         selected_set = set(selected_ids)
         eligible = {m.id for turn in complete_turns(history) for m in turn}
         excluded = tuple(
@@ -1107,11 +1124,11 @@ class ContextAssembler:
         rows = tuple(evidence_blocks)
         ids = [str(source_id) for source_id, _ in rows]
         if len(ids) != len(set(ids)):
-            raise ContextError("context_source_identity_invalid")
+            raise ContextError(ContextErrorCode.SOURCE_IDENTITY_INVALID)
         if not set(required_source_ids) <= set(ids):
-            raise ContextError("context_source_unavailable")
+            raise ContextError(ContextErrorCode.SOURCE_UNAVAILABLE)
         if set(source_metadata or ()) - set(ids):
-            raise ContextError("context_source_identity_invalid")
+            raise ContextError(ContextErrorCode.SOURCE_IDENTITY_INVALID)
 
         base_sensitivity = "personal"
         source_sensitivities = {}
@@ -1151,7 +1168,7 @@ class ContextAssembler:
         input_budget = self.input_budget()
         if input_token_limit is not None:
             if input_token_limit <= 0:
-                raise ContextError("context_budget_invalid")
+                raise ContextError(ContextErrorCode.BUDGET_INVALID)
             input_budget = min(input_budget, input_token_limit)
         policy = ContextBuildPolicy.for_settings(self.settings, input_budget)
         required = set(required_source_ids)
@@ -1193,7 +1210,7 @@ class ContextAssembler:
             limits = dict(policy.source_max_tokens)
             for source_class, token_limit in source_token_limits.items():
                 if token_limit <= 0:
-                    raise ContextError("context_budget_invalid")
+                    raise ContextError(ContextErrorCode.BUDGET_INVALID)
                 limits[source_class] = min(token_limit, input_budget)
             policy = ContextBuildPolicy(
                 global_input_tokens=input_budget,
