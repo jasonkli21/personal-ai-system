@@ -364,9 +364,11 @@ def test_provider_failure_does_not_extract(environment, monkeypatch):
     client, _, _, repo, pending, service, _, _ = environment
 
     class FailedLLM:
-        async def stream(self, messages):
+        requires_inference_context = False
+
+        async def stream_events(self, messages, **kwargs):
             raise LLMUnavailableError("safe")
-            yield "unreachable"
+            yield  # pragma: no cover - make this a failing asynchronous iterator
 
     service._llm = FailedLLM()
     called = []
