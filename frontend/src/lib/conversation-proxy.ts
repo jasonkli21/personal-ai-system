@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-type CachedServiceToken = { value: string; expiresAt: number };
+type CachedServiceToken = { audience: string; value: string; expiresAt: number };
 let cachedServiceToken: CachedServiceToken | null = null;
 
 function tokenExpiry(token: string) {
@@ -17,7 +17,7 @@ function tokenExpiry(token: string) {
 
 async function cloudRunServiceToken(audience: string) {
   if (process.env.API_IAM_AUTH_ENABLED !== "true") return null;
-  if (cachedServiceToken && cachedServiceToken.expiresAt > Date.now() + 60_000) {
+  if (cachedServiceToken?.audience === audience && cachedServiceToken.expiresAt > Date.now() + 60_000) {
     return cachedServiceToken.value;
   }
 
@@ -28,6 +28,7 @@ async function cloudRunServiceToken(audience: string) {
   const response = await fetch(metadataUrl, {
     headers: { "Metadata-Flavor": "Google" },
     cache: "no-store",
+    redirect: "error",
     signal: AbortSignal.timeout(2500),
   });
   if (!response.ok) throw new Error("api_service_identity_unavailable");
@@ -36,7 +37,7 @@ async function cloudRunServiceToken(audience: string) {
   if (value.length > 8192 || expiresAt <= Date.now() + 60_000) {
     throw new Error("api_service_identity_unavailable");
   }
-  cachedServiceToken = { value, expiresAt };
+  cachedServiceToken = { audience, value, expiresAt };
   return value;
 }
 
@@ -86,11 +87,13 @@ export async function proxyApi(request: NextRequest, path: string, boundedBody?:
     const lastEventId = request.headers.get("Last-Event-ID");
     if (lastEventId) headers.set("Last-Event-ID", lastEventId);
 
+    // PAS identity and context headers are scoped to this upstream.
     const response = await fetch(`${baseUrl}${path}`, {
       method: request.method,
       body: request.method === "POST" ? boundedBody ?? await request.text() : undefined,
       headers,
       cache: "no-store",
+      redirect: "error",
       signal: upstreamAbort.signal,
     });
     const responseHeaders = new Headers();

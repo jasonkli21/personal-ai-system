@@ -18,3 +18,9 @@ This package owns typed application manifests and deterministic composition of a
 Start with `contracts.py` and `registry.py`. Focused tests cover application composition, request scope, and production middleware. See [system architecture](../../../../docs/architecture.md) and [the API contract](../../../../docs/api-contract.md).
 
 The default-off shared application fixture combines application and context contributions with operator-owned OAuth bindings. Its integration guide describes required and optional workspaces, source and recipient grants, and recovery of the original request. [Shared application service](../../../../docs/context-inference-integration/shared-application-service.md)
+
+## Add a contribution
+
+Register an application factory under `personal_ai.application_contributions` in the package's project metadata. Declare definitions and capability IDs in the returned `ApplicationContribution`. Add only the HTTP routes the application owns. Keep membership and revocation checks in the application's designated authority. Use the separate context runtime catalog for source execution and bind the caller, source revision and disclosure recipient at the appropriate boundary.
+
+Use the [reference package](../../../../reference-apps/README.md) as the installed composition example. For providers, implement the [neutral endpoint contracts](../llm/README.md) including generation and counter identity. For sources, start from [retrieval](../retrieval/README.md) and its scope, freshness and rights contracts. Cover default-off selection, duplicate registration, denied scope and source revocation in focused tests. Verify wheel composition separately from source imports.

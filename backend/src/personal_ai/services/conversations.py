@@ -21,6 +21,7 @@ from personal_ai.contracts.execution import continuation_message_id
 from personal_ai.entities import Conversation, Message, MessageRole
 from personal_ai.storage.errors import (
     ConversationConflictError,
+    ConversationConflictReason,
     ResourceNotFoundError,
     StorageUnavailableError,
 )
@@ -102,7 +103,7 @@ class ConversationService:
                 existing = None
             if existing is not None:
                 if existing.title != normalized_title:
-                    raise ConversationConflictError("idempotency_input_changed")
+                    raise ConversationConflictError(ConversationConflictReason.IDEMPOTENCY_INPUT_CHANGED)
                 return existing
         conversation = Conversation(
             id=conversation_id,
@@ -123,7 +124,7 @@ class ConversationService:
                 self._conversations, owner_id=self._owner_id, conversation_id=conversation_id
             )
             if existing.title != normalized_title:
-                raise ConversationConflictError("idempotency_input_changed") from None
+                raise ConversationConflictError(ConversationConflictReason.IDEMPOTENCY_INPUT_CHANGED) from None
             return existing
 
     def list_conversations(self) -> list[Conversation]:

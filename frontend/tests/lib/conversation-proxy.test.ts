@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { proxyConversationApi } from "../../src/lib/conversation-proxy";
+import { backendAuthorizationHeaders, proxyConversationApi } from "../../src/lib/conversation-proxy";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
@@ -34,6 +34,34 @@ describe("conversation streaming proxy", () => {
     });
     expect(forwarded.has("X-Owner-ID")).toBe(false);
     expect(forwarded.has("X-Idempotency-Key")).toBe(false);
+  });
+
+  it("scopes IAM credentials to the configured audience and refuses redirects", async () => {
+    vi.stubEnv("API_IAM_AUTH_ENABLED", "true");
+    vi.stubEnv("API_BASE_URL", "https://one.example");
+    const idToken = (audience: string) =>
+      `synthetic.${Buffer.from(JSON.stringify({ aud: audience, exp: Date.now() / 1000 + 3600 })).toString("base64url")}.test`;
+    const fetchMock = vi.fn(async (url: URL | string, init: RequestInit) => {
+      expect(init.redirect).toBe("error");
+      if (url instanceof URL) {
+        return new Response(idToken(url.searchParams.get("audience")!));
+      }
+      const forwarded = new Headers(init.headers);
+      expect(forwarded.get("Authorization")).toMatch(/^Bearer synthetic\./);
+      expect(forwarded.get("X-User-ID-Token")).toBe("synthetic-user");
+      throw new TypeError("redirect rejected by fetch");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const request = new NextRequest("http://localhost/api/conversations", {
+      headers: { Authorization: "Bearer synthetic-user" },
+    });
+    expect((await proxyConversationApi(request)).status).toBe(503);
+    const one = await backendAuthorizationHeaders(request, "https://one.example");
+    const two = await backendAuthorizationHeaders(request, "https://two.example");
+    expect(one.get("Authorization")).not.toBe(two.get("Authorization"));
+    expect(fetchMock.mock.calls.map(([url]) =>
+      url instanceof URL ? url.searchParams.get("audience") : url,
+    )).toEqual(["https://one.example", "https://one.example/v1/conversations", "https://two.example"]);
   });
 
   it("preserves status and streaming headers while forwarding the body", async () => {

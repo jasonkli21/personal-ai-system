@@ -10,7 +10,7 @@ import pytest
 
 from personal_ai.llm.chatgpt.oauth import REQUIRED_USAGE_SCOPES, OAuthFailure
 from personal_ai.local_bridge import __main__ as controller
-from tests.test_chatgpt_bridge_transport import bridge_fixture
+from tests.local_bridge_transport_support import bridge_fixture
 from tests.test_chatgpt_local_lifecycle import connected_lifecycle
 
 

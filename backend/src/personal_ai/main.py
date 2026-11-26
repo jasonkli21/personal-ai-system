@@ -40,6 +40,7 @@ from personal_ai.settings import (
     validate_startup_configuration,
 )
 from personal_ai.storage import ConversationConflictError, ResourceNotFoundError, StorageError
+from personal_ai.storage.errors import ConversationConflictReason
 
 
 @asynccontextmanager
@@ -173,7 +174,7 @@ async def resource_not_found(_: Request, __: ResourceNotFoundError) -> JSONRespo
 
 async def conversation_conflict(_: Request, error: ConversationConflictError) -> JSONResponse:
     """Report concurrent conversation mutations without exposing store details."""
-    if str(error) == "idempotency_input_changed":
+    if str(error) == ConversationConflictReason.IDEMPOTENCY_INPUT_CHANGED:
         return _error_response(
             409,
             "conversation_conflict",
@@ -210,7 +211,7 @@ async def external_history_disclosure_denied(
 
 
 async def health() -> dict[str, str]:
-    """Minimal readiness endpoint used by Cloud Run and deployment checks."""
+    """Report API process health after startup completes."""
     return {"status": "ok", "service": "api"}
 
 

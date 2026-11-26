@@ -93,6 +93,7 @@ from personal_ai.services.chat.streaming import (
 from personal_ai.services.conversations import authorized_conversation
 from personal_ai.storage import ConversationConflictError, ResourceNotFoundError
 from personal_ai.storage.async_io import io_call
+from personal_ai.storage.errors import ConversationConflictReason
 from personal_ai.storage.repositories import ConversationRepository, MessageRepository
 from personal_ai.usage.context import bind_usage_task
 from personal_ai.usage.trace import Event, Reason, State, emit, observe_usage
@@ -603,7 +604,7 @@ class ChatTurnService:
             return None
         self._require_prepared_authority((assistant,))
         if assistant.continuation_digest != intent_digest:
-            raise ConversationConflictError("idempotency_input_changed")
+            raise ConversationConflictError(ConversationConflictReason.IDEMPOTENCY_INPUT_CHANGED)
         if assistant.status is not MessageStatus.COMPLETED:
             raise ConversationConflictError("continuation_exists_inspect_canonical_state")
         return self._replay_completed_continuation(conversation_id, assistant)
@@ -676,7 +677,7 @@ class ChatTurnService:
         if existing_assistant is not None:
             self._require_prepared_authority((existing_assistant,))
             if existing_assistant.continuation_digest != intent_digest:
-                raise ConversationConflictError("idempotency_input_changed")
+                raise ConversationConflictError(ConversationConflictReason.IDEMPOTENCY_INPUT_CHANGED)
             if existing_assistant.status is MessageStatus.COMPLETED:
                 replay = None
                 if reasoning is not None:
@@ -846,6 +847,46 @@ class ChatTurnService:
                 raise ReasoningDenied(_reasoning_result(reasoning, stop="provider_unavailable")) from None
         return self._stream(turn)
 
+    def _reasoning_context(
+        self,
+        context: ContextAssembler,
+        reasoning: TurnObservation,
+        user: Message,
+        *,
+        with_sources: bool,
+    ) -> tuple[ContextAssembler, float]:
+        budget = reasoning.policy.budget
+        margin = context.settings.context_safety_margin_tokens
+        context = ContextAssembler(
+            context.settings.model_copy(update={
+                "max_context_tokens": min(
+                    context.settings.max_context_tokens,
+                    budget.max_input_tokens + budget.max_output_tokens + margin,
+                ),
+                "max_response_tokens": budget.max_output_tokens,
+            }),
+            context.counter,
+            context_provider_coordinator=(
+                context.context_provider_coordinator if with_sources else None
+            ),
+            permission_revalidator=context.permission_revalidator if with_sources else None,
+        )
+        deadline = reasoning.started + budget.max_elapsed_seconds
+        context.input_budget()
+        remaining(deadline)
+        sensitivity = authorize_base_disclosure(self._application_context)
+        counter = context.counter
+        identity = getattr(counter, "identity", None)
+        if identity is not None and identity.provider_id == "offline_fake":
+            # This counter is local and deterministic. Reject an impossible
+            # current-message budget before the durable idempotency key is used.
+            current_message = (ChatMessage(MessageRole.USER, user.content),)
+            inference_context = make_inference_context(self._application_context, sensitivity)
+            count = counter.count(current_message, inference_context=inference_context)
+            if count.tokens > budget.max_input_tokens:
+                raise ContextError("context_message_too_large")
+        return context, deadline
+
     def _prepare_context_turn(
         self,
         active: Sequence[Message],
@@ -870,49 +911,23 @@ class ChatTurnService:
         reasoning: TurnObservation | None = None,
         confirmed_local: ConfirmedLocalTurn | None = None,
     ) -> _PreparedTurn:
-        if self._application_context is None and getattr(
-            self._llm, "requires_inference_context", True
-        ):
+        requires_context = getattr(self._llm, "requires_inference_context", None)
+        if self._application_context is None and requires_context is not False:
             raise ContextPreparationError("application_context_required")
-        if not external and not confirmed_local and getattr(self._llm, "requires_inference_context", False):
+        if requires_context is not True and requires_context is not False:
+            raise ContextPreparationError("generation_counter_endpoint_mismatch")
+        context = context_assembler or self._context
+        if requires_context and not external and confirmed_local is None:
             try:
-                require_matching_endpoint(self._llm, self._context.counter)
+                require_matching_endpoint(self._llm, context.counter)
             except LLMInvalidRequestError as error:
                 raise ContextPreparationError("generation_counter_endpoint_mismatch") from error
-        context = context_assembler or self._context
         reservation = uuid4()
         deadline = monotonic() + context.settings.request_timeout_seconds
         if reasoning is not None:
-            budget = reasoning.policy.budget
-            margin = context.settings.context_safety_margin_tokens
-            context = ContextAssembler(
-                context.settings.model_copy(update={
-                    "max_context_tokens": min(
-                        context.settings.max_context_tokens,
-                        budget.max_input_tokens + budget.max_output_tokens + margin,
-                    ),
-                    "max_response_tokens": budget.max_output_tokens,
-                }),
-                context.counter,
-                context_provider_coordinator=(
-                    context.context_provider_coordinator if explicit_context_selections else None
-                ),
-                permission_revalidator=context.permission_revalidator if explicit_context_selections else None,
+            context, deadline = self._reasoning_context(
+                context, reasoning, user, with_sources=bool(explicit_context_selections)
             )
-            deadline = reasoning.started + budget.max_elapsed_seconds
-            context.input_budget()
-            remaining(deadline)
-            sensitivity = authorize_base_disclosure(self._application_context)
-            counter = context.counter
-            identity = getattr(counter, "identity", None)
-            if identity is not None and identity.provider_id == "offline_fake":
-                # This counter is local and deterministic. Reject an impossible
-                # current-message budget before the durable idempotency key is used.
-                current_message = (ChatMessage(MessageRole.USER, user.content),)
-                inference_context = make_inference_context(self._application_context, sensitivity)
-                count = counter.count(current_message, inference_context=inference_context)
-                if count.tokens > budget.max_input_tokens:
-                    raise ContextError("context_message_too_large")
         appended_users = self._messages.prepare_message_turn(
             owner_id=self._owner_id,
             conversation_id=user.conversation_id,
@@ -1058,7 +1073,7 @@ class ChatTurnService:
                     history_exclusions=history_exclusions,
                     expected_counter_identity=(
                         self._llm.identity
-                        if not external and getattr(self._llm, "requires_inference_context", False)
+                        if requires_context and not external
                         else None
                     ),
                 )

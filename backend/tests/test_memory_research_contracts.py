@@ -15,6 +15,7 @@ from personal_ai.evaluation.memory_longitudinal.dataset import (
 )
 from personal_ai.evaluation.memory_longitudinal.study import (
     HISTORICAL_V4_SOURCE_LOCK_SHA256,
+    HISTORICAL_V6_SOURCE_LOCK_SHA256,
     PREVIOUS_SOURCE_LOCK_SHA256,
     ROOT,
     source_lock,
@@ -182,7 +183,7 @@ def test_source_schema_and_hidden_gold_injection_are_rejected_even_with_fresh_ha
         parse_sources(payload, sha256(payload).hexdigest())
 
 
-def test_source_identity_migration_adds_v6_without_rewriting_historical_locks():
+def test_source_identity_migration_preserves_each_historical_lock():
     folder = ROOT / "backend/src/personal_ai/evaluation/memory_longitudinal"
     v6_path = folder / "source-lock-v6.json"
     v5_path = folder / "source-lock-v5.json"
@@ -196,8 +197,13 @@ def test_source_identity_migration_adds_v6_without_rewriting_historical_locks():
     assert v6["supersedes_sha256"] == PREVIOUS_SOURCE_LOCK_SHA256
     assert v6["frozen_at"] == "2026-11-08"
     assert v6["measurement_status"] == "no_new_measurements"
+    v7 = json.loads((folder / "source-lock-v7.json").read_bytes())
+    assert sha256(v6_path.read_bytes()).hexdigest() == HISTORICAL_V6_SOURCE_LOCK_SHA256
+    assert v7["supersedes_sha256"] == HISTORICAL_V6_SOURCE_LOCK_SHA256
+    assert v7["protocol_sha256"] == v6["protocol_sha256"]
+    assert v7["measurement_status"] == "no_new_measurements"
     assert source_lock()
-    assert all((folder / f"source-lock-v{generation}.json").is_file() for generation in range(1, 7))
+    assert all((folder / f"source-lock-v{generation}.json").is_file() for generation in range(1, 8))
 
 
 def test_all_cases_have_separate_sessions_and_immutable_task_manifests():

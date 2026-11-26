@@ -23,7 +23,19 @@ def test_settings_load_from_example_file() -> None:
     assert settings.request_timeout_seconds == 30
     assert settings.max_context_tokens == 32768
     assert not settings.context_inspection_enabled
+    assert settings.iterative_allowed_domains == ["example.org"]
+    assert settings.inference_profile == "offline_fake"
+    assert settings.inference_cost_mode == "offline_fake"
+    assert not settings.memory_enabled
+    assert not settings.retrieval_enabled
+    assert not settings.deployed_persistence_enabled
     assert settings.allowed_web_origins == ["http://localhost:3000"]
+
+
+def test_process_environment_overrides_example_without_shell_sourcing(monkeypatch) -> None:
+    monkeypatch.setenv("ITERATIVE_ALLOWED_DOMAINS", '["override.example"]')
+    example_file = Path(__file__).parents[1] / ".env.example"
+    assert Settings(_env_file=example_file).iterative_allowed_domains == ["override.example"]
 
 
 def test_deployed_persistence_uses_capability_names_and_reads_legacy_environment(monkeypatch):
@@ -42,6 +54,7 @@ def test_deployed_persistence_uses_capability_names_and_reads_legacy_environment
     monkeypatch.setenv("DEPLOYED_DYNAMODB_ROLE_ARN", "arn:aws:iam::123456789012:role/PasTest")
     monkeypatch.setenv("DEPLOYED_DYNAMODB_IDENTITY_TOKEN_AUDIENCE", "https://example.test/identity")
     monkeypatch.setenv("P10_NEON_RUNTIME_DSN", "postgresql://legacy.example/db")
+    monkeypatch.setenv("P10_CLOUD_ADAPTERS_CONFIGURED", "false")
     monkeypatch.setenv("DEPLOYED_PERSISTENCE_ENABLED", "true")
     settings = Settings(_env_file=None)
 
@@ -119,16 +132,28 @@ def test_oidc_production_requires_one_allowlisted_verified_account() -> None:
     assert settings.auth_allowed_emails == ("owner@gmail.com",)
 
 
-@pytest.mark.parametrize("origin", [
-    "http://personal.example", "https://personal.example/path", "https://personal.example/?query=1",
-    "https://personal.example/#fragment", "https://user:password@personal.example", "https://*.example",
-])
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://personal.example",
+        "https://personal.example/path",
+        "https://personal.example/?query=1",
+        "https://personal.example/#fragment",
+        "https://user:password@personal.example",
+        "https://*.example",
+    ],
+)
 def test_deployed_origins_must_be_exact_https_origins(origin) -> None:
     with pytest.raises(ValidationError, match="authentication_configuration_invalid"):
         Settings(
-            _env_file=None, ai_provider="gemini", ai_model="synthetic",
-            app_environment="production", auth_mode="google_oidc", auth_required=True,
-            auth_audience="client", auth_allowed_emails=("owner@gmail.com",),
+            _env_file=None,
+            ai_provider="gemini",
+            ai_model="synthetic",
+            app_environment="production",
+            auth_mode="google_oidc",
+            auth_required=True,
+            auth_audience="client",
+            auth_allowed_emails=("owner@gmail.com",),
             allowed_origins=(origin,),
         )
 
@@ -222,7 +247,9 @@ def test_external_dispatch_signer_rejects_partial_or_malformed_configuration() -
             ai_provider="fake",
             ai_model="test",
             external_dispatch_grant_key_id="key-1",
-            external_dispatch_grant_private_key=base64.urlsafe_b64encode(b"short").decode().rstrip("="),
+            external_dispatch_grant_private_key=base64.urlsafe_b64encode(b"short")
+            .decode()
+            .rstrip("="),
         )
 
     valid_key = base64.urlsafe_b64encode(bytes(32)).decode().rstrip("=")
@@ -242,7 +269,9 @@ def test_external_dispatch_signer_accepts_complete_ed25519_configuration() -> No
         ai_provider="fake",
         ai_model="test",
         external_dispatch_grant_key_id="key-1",
-        external_dispatch_grant_private_key=base64.urlsafe_b64encode(bytes(32)).decode().rstrip("="),
+        external_dispatch_grant_private_key=base64.urlsafe_b64encode(bytes(32))
+        .decode()
+        .rstrip("="),
     )
 
     assert settings.external_dispatch_grant_key_id == "key-1"

@@ -100,11 +100,18 @@ FROZEN_CASE_SHA256 = {
 FROZEN_FIXTURE_SHA256 = dict(HISTORICAL_FIXTURES)
 VERSIONED_MIGRATION_SHA256 = dict(HISTORICAL_MIGRATIONS)
 PLANNING_SOURCE_CHANGE_SUMMARY = (
-    "Hardened portable planning conformance, sealed replay determinism, hermetic network fencing, "
-    "installed artifact diagnostics, immutable history pins, and longitudinal source identity; "
-    "no evaluation evidence was promoted."
+    "Binds source changes for private application plans and dispatch, consistent inference "
+    "admission and sealed replay clocks, and ordered settings validation. Frozen cases, "
+    "scoring, and non-promotion are preserved."
 )
-PLANNING_FROZEN_AT = "2026-11-08"
+PLANNING_FROZEN_AT = "2026-11-26"
+OFFLINE_PREREGISTRATION = (
+    "Frozen case bytes and scoring rules remain unchanged. "
+    f"Source generation {OFFLINE_BENCHMARK_SOURCE_GENERATION} binds private application "
+    "dispatch, inference metadata validation, consistent sealed replay timing, and the "
+    "additive longitudinal source identity. earlier measurements do not validate this "
+    "generation; no new measurements are claimed; synthetic E1 only; non-promotion."
+)
 # Deliberately retained so future additive proposals cannot recycle the obsolete
 # W0 restoration narrative or freeze date.
 LEGACY_PLANNING_SOURCE_CHANGE_SUMMARY = (
@@ -393,16 +400,7 @@ def _validate_offline_benchmark(root: Path) -> tuple[dict, dict[str, dict[str, s
             raise VerificationError(
                 f"offline benchmark manifest {key}: expected={expected!r} current={manifest.get(key)!r}"
             )
-    expected_preregistration = (
-        "Frozen case bytes and scoring rules remain unchanged. "
-        f"Source generation {OFFLINE_BENCHMARK_SOURCE_GENERATION} binds portable current-source "
-        "planning conformance, deterministic sealed-replay clocks, complete hermetic entrypoint "
-        "fencing, centralized historical pins, clearer installed-artifact diagnostics, and an "
-        "additive longitudinal source identity; earlier "
-        "measurements do not validate this generation; no new measurements are claimed; synthetic "
-        "E1 only; non-promotion."
-    )
-    if manifest.get("preregistration") != expected_preregistration:
+    if manifest.get("preregistration") != OFFLINE_PREREGISTRATION:
         raise VerificationError(
             "offline benchmark preregistration must preserve frozen evidence and non-promotion"
         )

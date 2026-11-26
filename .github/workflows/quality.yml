@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   outbound-mcp-context:
-    runs-on: macos-14-xlarge
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,6 +21,9 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.11.13"
+      - run: test "$(uname -m)" = arm64
+      - run: uv sync --locked --only-group build --no-install-project
+        working-directory: backend
       - run: uv sync --locked --extra dev --group build --no-build-isolation
         working-directory: backend
       - run: uv pip install --python backend/.venv/bin/python --require-hashes -r adapters/mcp_source/requirements-macos-arm64-py312.txt
@@ -119,11 +122,10 @@ jobs:
       - run: uv build --no-build-isolation --python .venv/bin/python
       - run: cd ../reference-apps && uv build --no-build-isolation --python ../backend/.venv/bin/python
       - run: uv pip install --python .venv/bin/python --no-deps --no-index ../reference-apps/dist/personal_ai_reference_apps-0.1.0-py3-none-any.whl
-      - run: python -m ruff check .
+      - run: make backend-lint backend-typecheck backend-maintained-lint
+        working-directory: .
       - run: make backend-test-offline
         working-directory: .
-        env:
-          PYTHONPATH: ../sdk/python/src:../examples/project-checklist/client/src:../examples/project-checklist/host/src
       - run: python -m pytest -m persistence_integration tests/persistence/test_provider_usage_accounting.py tests/persistence/test_artifact_tier.py tests/persistence/test_routing_decisions.py
         env:
           PERSISTENCE_TEST_POSTGRES_DSN: postgresql://personal_ai:personal_ai_test_only@127.0.0.1:5432/personal_ai_test
@@ -183,6 +185,25 @@ jobs:
       - run: pnpm run typecheck
       - run: pnpm run test
       - run: pnpm run build
+
+  chatgpt-sites:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: integrations/chatgpt_sites
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: integrations/chatgpt_sites/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: integrations/chatgpt_sites/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm test
+      - run: pnpm build
 
   containers:
     runs-on: ubuntu-latest

@@ -897,7 +897,7 @@ def test_same_key_race_and_replay_keep_one_transport_and_opaque_foreign_status(p
 
 
 def test_interrupted_stream_restart_and_older_local_state_retain_physical_fence(plan_factory):
-    from tests.test_chatgpt_bridge_transport import created, delta
+    from tests.local_bridge_transport_support import created, delta
 
     host = plan_factory()
     target = travel(host)
@@ -1082,7 +1082,7 @@ def test_regrant_cannot_revive_a_preview_and_public_loopback_refuses_the_app_run
 def test_revocation_after_a_delta_blocks_subsequent_output_and_replay(plan_factory):
     import httpx
 
-    from tests.test_chatgpt_bridge_transport import completed, created, delta
+    from tests.local_bridge_transport_support import completed, created, delta
 
     host = plan_factory()
     target = travel(host)

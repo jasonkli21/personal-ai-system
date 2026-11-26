@@ -39,7 +39,10 @@ integrated-verification:
 
 backend-test-offline:
 
-	cd backend && python -m pytest -m 'not persistence_integration and not cloud_smoke' --ignore=tests/test_gemini_manual.py --ignore=tests/test_context_manual.py
+	cd backend && env -i PATH="$$PATH" TMPDIR="$${TMPDIR:-/tmp}" LITELLM_LOCAL_MODEL_COST_MAP=True \
+	  $(abspath $(PLATFORM_PYTHON)) scripts/signed_http_checks.py \
+	    -m 'not persistence_integration and not cloud_smoke' \
+	    --ignore=tests/test_gemini_manual.py --ignore=tests/test_context_manual.py $(BACKEND_TEST_ARGS)
 
 adaptive-routing-eval:
 
@@ -59,7 +62,19 @@ backend-test:
 
 backend-lint:
 
-	cd backend && python -m ruff check .
+	cd backend && $(abspath $(PLATFORM_PYTHON)) -m ruff check .
+
+.PHONY: backend-typecheck backend-maintained-lint backend-test-focused
+backend-typecheck:
+	cd backend && $(abspath $(PLATFORM_PYTHON)) -m mypy
+
+backend-maintained-lint:
+	cd backend && $(abspath $(PLATFORM_PYTHON)) -m ruff check --extend-select B src/personal_ai/applications/registry.py src/personal_ai/applications/http.py
+	cd backend && $(abspath $(PLATFORM_PYTHON)) -m ruff format --check src/personal_ai/applications/registry.py src/personal_ai/applications/http.py
+
+backend-test-focused:
+	@test -n "$(BACKEND_TEST_ARGS)" || { echo "Set BACKEND_TEST_ARGS to a path under backend/tests"; exit 2; }
+	$(MAKE) backend-test-offline
 
 frontend-test:
 
@@ -136,10 +151,10 @@ persistence-down:
 	docker compose -f docker-compose.persistence.yml down
 
 persistence-ready:
-	cd backend && PERSISTENCE_POSTGRES_DSN='postgresql://personal_ai:personal_ai_local_only@127.0.0.1:54329/personal_ai' DYNAMODB_LOCAL_ENDPOINT='http://127.0.0.1:8000' AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local AWS_DEFAULT_REGION=us-east-1 python -m personal_ai.persistence.local_stack ready
+	cd backend && PERSISTENCE_POSTGRES_DSN='postgresql://personal_ai:personal_ai_local_only@127.0.0.1:54329/personal_ai' DYNAMODB_LOCAL_ENDPOINT='http://127.0.0.1:8000' AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local AWS_DEFAULT_REGION=us-east-1 $(abspath $(PLATFORM_PYTHON)) -m personal_ai.persistence.local_stack ready
 
 persistence-bootstrap:
-	cd backend && PERSISTENCE_POSTGRES_DSN='postgresql://personal_ai:personal_ai_local_only@127.0.0.1:54329/personal_ai' DYNAMODB_LOCAL_ENDPOINT='http://127.0.0.1:8000' AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local AWS_DEFAULT_REGION=us-east-1 python -m personal_ai.persistence.local_stack bootstrap
+	cd backend && PERSISTENCE_POSTGRES_DSN='postgresql://personal_ai:personal_ai_local_only@127.0.0.1:54329/personal_ai' DYNAMODB_LOCAL_ENDPOINT='http://127.0.0.1:8000' AWS_ACCESS_KEY_ID=local AWS_SECRET_ACCESS_KEY=local AWS_DEFAULT_REGION=us-east-1 $(abspath $(PLATFORM_PYTHON)) -m personal_ai.persistence.local_stack bootstrap
 
 persistence-clean:
 	docker compose -f docker-compose.persistence.yml down -v

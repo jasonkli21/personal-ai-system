@@ -1,10 +1,12 @@
 """Deterministic application and capability registration."""
 
-from collections.abc import Iterable, Mapping
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from importlib.metadata import entry_points
 from types import MappingProxyType
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from personal_ai.applications.contracts import (
     ApplicationContextPolicy,
@@ -14,8 +16,14 @@ from personal_ai.applications.contracts import (
     CapabilityKind,
     CapabilityRegistration,
     ContextProviderPolicy,
+    ManualImportReusePolicy,
 )
 from personal_ai.auth.scope import WorkspaceAuthorizer
+
+if TYPE_CHECKING:
+    from fastapi import APIRouter, Response
+
+    ExceptionHandler = Callable[..., Response | Awaitable[Response]]
 
 SHARED_CONTEXT_PROVIDER_IDS = (
     "conversation_history",
@@ -39,8 +47,8 @@ class ApplicationContribution:
     comparison_modules: Mapping[str, _ComparisonModule] | None = None
     workspace_authorizers: Mapping[str, WorkspaceAuthorizer] | None = None
     # Trusted composition only: all routes retain the platform auth middleware.
-    routers: tuple[object, ...] = ()
-    exception_handlers: Mapping[type[Exception], object] | None = None
+    routers: tuple[APIRouter, ...] = ()
+    exception_handlers: Mapping[type[Exception], ExceptionHandler] | None = None
     context_policy_extensions: Mapping[str, tuple[ContextProviderPolicy, ...]] | None = None
 
 
@@ -49,8 +57,11 @@ class ApplicationContributionCatalog:
 
     ENTRY_POINT_GROUP = "personal_ai.application_contributions"
 
-    def __init__(self, registrations=()):
-        self._registrations = {}
+    def __init__(
+        self, registrations: Iterable[tuple[str, Callable[[], ApplicationContribution]]] = ()
+    ) -> None:
+        self._registrations: dict[str, Callable[[], ApplicationContribution]] = {}
+        self._contributions: tuple[ApplicationContribution, ...] | None = None
         for name, factory in registrations:
             self.register(name, factory)
 
@@ -64,7 +75,7 @@ class ApplicationContributionCatalog:
         names = selected_contribution_names() if selected is None else selected
         return cls(load_selected_entry_points(entry_points(group=cls.ENTRY_POINT_GROUP), names))
 
-    def register(self, name: str, factory) -> None:
+    def register(self, name: str, factory: Callable[[], ApplicationContribution]) -> None:
         if (
             not isinstance(name, str)
             or not name
@@ -80,14 +91,14 @@ class ApplicationContributionCatalog:
         return tuple(sorted(self._registrations))
 
     def contributions(self) -> tuple[ApplicationContribution, ...]:
-        if getattr(self, "_contributions", None) is None:
+        if self._contributions is None:
             contributions = tuple(self._registrations[name]() for name in self.registration_names)
             if any(not isinstance(value, ApplicationContribution) for value in contributions):
                 raise ValueError("application_contribution_invalid")
             self._contributions = contributions
         return self._contributions
 
-    def extend(self, base: "ApplicationRegistry") -> "ApplicationRegistry":
+    def extend(self, base: ApplicationRegistry) -> ApplicationRegistry:
         return base.with_contributions(*self.contributions())
 
 
@@ -295,7 +306,7 @@ class ApplicationRegistry:
     def workspace_authorizers(self) -> Mapping[str, WorkspaceAuthorizer]:
         return self._workspace_authorizers
 
-    def with_contributions(self, *contributions: ApplicationContribution) -> "ApplicationRegistry":
+    def with_contributions(self, *contributions: ApplicationContribution) -> ApplicationRegistry:
         definitions = [registration.definition for registration in self._registrations.values()]
         capabilities = list(self.capabilities)
         comparison_modules = dict(self._comparison_modules)
@@ -376,7 +387,7 @@ def default_application_registry(
                     external_execution_modes=("connected_provider", "manual_external"),
                     maximum_model_sensitivity="sensitive",
                     sidecar=ApplicationSidecarPolicy(
-                        manual_import_reuse={"allowed": True},
+                        manual_import_reuse=ManualImportReusePolicy(allowed=True),
                         copy_allowed=True,
                         draft_insert_target_ids=("personal_ai.message_composer",),
                     ),

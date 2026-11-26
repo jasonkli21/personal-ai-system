@@ -2,6 +2,8 @@
 
 Read [current state](current-state.md) for implementation and release boundaries. Then read only the task route below, the owning module README, executable contract, and focused tests. The [root README](../README.md) and [Makefile](../Makefile) own setup and commands.
 
+For a cross-repository map and terminology, see [code map](codemap.md) and [glossary](glossary.md).
+
 ## Authority
 
 Code, executable contracts, migrations, and tests → dated verification/review evidence → accepted ADRs → architecture/product intent → authorized plans → history. Security and privacy constraints apply throughout. Plans and fake tests do not prove delivery or external acceptance.
@@ -17,6 +19,7 @@ Code, executable contracts, migrations, and tests → dated verification/review 
 | Inference and routing | [LLM README](../backend/src/personal_ai/llm/README.md), [routing README](../backend/src/personal_ai/routing/README.md) |
 | Application context and inference integration design | [Architecture and draft contracts](context-inference-integration/README.md) |
 | Synthetic ChatGPT-facing context MCP | [Outbound adapter](../adapters/mcp_context/README.md), [ChatGPT read contract](context-inference-integration/chatgpt-integration-boundaries.md#read-direction-chatgpt-to-pas-protected-mcp) |
+| Synthetic ChatGPT Sites | [Worker and tool contract](../integrations/chatgpt_sites/README.md), [release and verification](../integrations/chatgpt_sites/DEPLOYMENT.md) |
 | Local ChatGPT account controls and synthetic inference | [Local bridge](../backend/src/personal_ai/local_bridge/README.md), [connected-app inference boundary](context-inference-integration/chatgpt-integration-boundaries.md#execution-direction-connected-app-inference) |
 | Context and chat | [API contract](api-contract.md), `backend/src/personal_ai/context/`, `services/chat/`, focused tests |
 | Memory | [Memory README](../backend/src/personal_ai/memory/README.md), [owner controls and portability](memory/owner-portability.md), [synthetic governance contracts](../backend/src/personal_ai/memory/governance/README.md), [terminal-step development boundary](memory/2026-11-03-episode-plan-hardening.md), [memory docs](memory/) |

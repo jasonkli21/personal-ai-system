@@ -9,8 +9,6 @@ import socket
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-
 # urllib3 probes IPv6 support by creating a socket and binding loopback when it
 # is first imported. Prime that local capability check before installing the
 # test-time fence; the fence remains active for every collected test and run.
@@ -49,30 +47,7 @@ os.environ["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
 def main():
     import pytest
 
-    plugins = []
-    if any("test_reasoning_grounded" in arg for arg in sys.argv):
-        if str(ROOT / "backend/src") not in sys.path:
-            sys.path.insert(0, str(ROOT / "backend/src"))
-        from personal_ai.evaluation.replay_clock import frozen_monotonic
-
-        class FrozenSealedReplayClock:
-            @pytest.hookimpl(hookwrapper=True)
-            def pytest_runtest_call(self, item):
-                if (
-                    item.path.name == "test_reasoning_grounded.py"
-                    and item.name == "test_sealed_evaluation"
-                ):
-                    with frozen_monotonic():
-                        yield
-                else:
-                    yield
-
-        plugins.append(FrozenSealedReplayClock())
-
-    result = pytest.main(
-        ["-p", "anyio.pytest_plugin", *sys.argv[1:]],
-        plugins=plugins,
-    )
+    result = pytest.main(["-p", "anyio.pytest_plugin", *sys.argv[1:]])
     print(f"OFFLINE_RUNNER_BLOCKED_NETWORK_ATTEMPTS={len(attempts)} events={attempts}")
     return 3 if attempts else result
 

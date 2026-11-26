@@ -1,6 +1,6 @@
 # Development instructions
 
-This is a personal learning and research project for reusable AI capabilities around chat, context, memory, retrieval, evidence, and evaluation. Start at [the documentation router](docs/README.md), then read only the relevant task route, owning module README, executable contract, and adjacent tests. Do not preload the documentation tree.
+This is a reusable personal AI platform under active development, with capabilities around chat, context, memory, retrieval, evidence, and evaluation. Start at [the documentation router](docs/README.md), then read only the relevant task route, owning module README, executable contract, and adjacent tests. Use the [code map](docs/codemap.md) to locate owners and tests. Do not preload the documentation tree.
 
 ## Authority and scope
 
@@ -27,7 +27,7 @@ The fixed `local` owner is only a local/test development identity. Deployed requ
 
 Keep [docs/current-state.md](docs/current-state.md) as the single living implementation status and [docs/README.md](docs/README.md) as the task router. New user behavior changes user docs/contracts. Implementation status and verification changes update current-state/evidence. Durable design rationale belongs in accepted ADRs; module usage belongs in the owning README; plans and dated reports remain historical. Do not put implementation notes, review history, or phase commentary in the root README.
 
-Run checks relevant to changed code using the Makefile. For documentation-only changes, check links and content and run `git diff --check`. Keep provider/emulator checks opt-in; never report cloud, emulator, or provider checks as passed based on fakes.
+Run relevant checks through the Makefile with locked dependencies. Use a clean checkout for provider-free and hermetic checks. The root README documents local persistence prerequisites. Create additive identities for source-bound changes and use the owning generator for generated contracts. For documentation-only changes, check links and content and run `git diff --check`. Keep provider/emulator checks opt-in; never report cloud, emulator, or provider checks as passed based on fakes.
 
 ## Naming
 

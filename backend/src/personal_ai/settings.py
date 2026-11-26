@@ -481,6 +481,13 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_context_budget(self) -> "Settings":
+        self._validate_task_configuration()
+        self._validate_application_source_configuration()
+        self._validate_artifact_configuration()
+        self._validate_provider_configuration()
+        return self._validate_runtime_configuration()
+
+    def _validate_task_configuration(self) -> None:
         if (
             self.task_shopping_enabled
             or self.task_source_endpoints
@@ -586,6 +593,8 @@ class Settings(BaseSettings):
                 and self.task_callback_audiences["shopping"] != self.task_shopping_audience
             ):
                 raise ValueError("task_callback_audience_mismatch")
+
+    def _validate_application_source_configuration(self) -> None:
         if (
             self.travel_federation_enabled
             or self.health_federation_enabled
@@ -676,6 +685,8 @@ class Settings(BaseSettings):
                 Ed25519PrivateKey.from_private_bytes(raw_key)
             except (ValueError, TypeError):
                 raise ValueError("external_dispatch_signer_configuration_invalid") from None
+
+    def _validate_artifact_configuration(self) -> None:
         if self.artifacts_enabled:
             if self.artifact_store == "memory" and self.app_environment not in {"local", "test"}:
                 raise ValueError("artifact_memory_store_local_only")
@@ -686,6 +697,8 @@ class Settings(BaseSettings):
                 or self.artifact_gcs_region not in {"us-west1", "us-central1", "us-east1"}
             ):
                 raise ValueError("artifact_gcs_preflight_required")
+
+    def _validate_provider_configuration(self) -> None:
         # Maintenance must not mistake the longest configured outbound call
         # for a dead worker. The extra minute covers scheduling and settlement.
         minimum_stale_seconds = math.ceil(self.request_timeout_seconds + 60)
@@ -745,6 +758,8 @@ class Settings(BaseSettings):
             or not self.cloudflare_preflight_reference.strip()
         ):
             raise ValueError("cloudflare_provider_preflight_required")
+
+    def _validate_runtime_configuration(self) -> "Settings":
         if self.deployed_persistence_enabled:
             if self.app_environment not in {"staging", "production"}:
                 raise ValueError("deployed_persistence_requires_staging_or_production")

@@ -26,7 +26,7 @@ def test_planning_source_closure_is_sorted_broad_and_excludes_only_versioned_loc
     assert not any(
         path.endswith(f"/source-manifest-v2-generation-{generation}.json")
         for path in paths
-        for generation in range(2, 14)
+        for generation in range(2, 15)
     )
     assert f"backend/src/personal_ai/evaluation/fixtures/offline_information_handling/{PROTOCOL_MANIFEST}" not in paths
 
@@ -117,12 +117,12 @@ def test_planning_v35_and_offline_information_handling_generation_nine_are_immut
 
 def test_additive_current_identities_bind_the_final_source_and_preserve_history():
     planning_lock = json.loads(planning.FREEZE_PATH.read_bytes())
-    planning_v38 = json.loads(
-        (ROOT / "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v38.json").read_bytes()
+    planning_v39 = json.loads(
+        (ROOT / "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v39.json").read_bytes()
     )
     planning_entries = source_contracts.planning_source_entries(ROOT)
-    assert planning_lock["baseline_lock_version"] == "planning-baseline-lock-v39"
-    assert planning_lock["supersedes"] == planning_v38["baseline_lock_version"]
+    assert planning_lock["baseline_lock_version"] == "planning-baseline-lock-v40"
+    assert planning_lock["supersedes"] == planning_v39["baseline_lock_version"]
     assert planning_lock["source_contract_version"] == "planning-source-closure-v1"
     assert planning_lock["source_identity_files"] == planning_entries
     assert planning_lock["source_identity_digest"] == source_contracts.planning_source_digest(
@@ -137,11 +137,11 @@ def test_additive_current_identities_bind_the_final_source_and_preserve_history(
     )
     manifest = json.loads(manifest_path.read_bytes())
     previous = json.loads(
-        (manifest_path.parent / "source-manifest-v2-generation-12.json").read_bytes()
+        (manifest_path.parent / "source-manifest-v2-generation-13.json").read_bytes()
     )
     hashes, files = source_contracts.offline_benchmark_source_identity(ROOT)
-    assert manifest["source_generation"] == 13
-    assert manifest["supersedes"] == "source-manifest-v2-generation-12"
+    assert manifest["source_generation"] == 14
+    assert manifest["supersedes"] == "source-manifest-v2-generation-13"
     assert manifest["source_files"] == files
     assert manifest["hashes"] == hashes
     assert manifest["legacy_corpus_identity"] == {
@@ -199,8 +199,8 @@ def test_source_contract_rejects_current_metadata_tampering(
 
     def injected_read(path, label):
         value = original_read(path, label)
-        is_planning = path.name == "planning-baseline-v39.json"
-        is_offline = path.name == "source-manifest-v2-generation-13.json"
+        is_planning = path.name == source_contracts.PLANNING_LOCK_FILENAME
+        is_offline = path.name == PROTOCOL_MANIFEST
         if (surface == "planning" and is_planning) or (surface == "offline" and is_offline):
             value = json.loads(json.dumps(value))
             if field == "source_identity_files":
@@ -217,8 +217,8 @@ def test_source_contract_rejects_current_metadata_tampering(
         def inject_both_anchors(path, label):
             value = original_read(path, label)
             if path.name in {
-                "planning-baseline-v39.json",
-                "source-manifest-v2-generation-13.json",
+                source_contracts.PLANNING_LOCK_FILENAME,
+                PROTOCOL_MANIFEST,
             }:
                 value = json.loads(json.dumps(value))
                 value["source_revision"] = "f" * 40

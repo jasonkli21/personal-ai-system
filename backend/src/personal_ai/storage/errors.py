@@ -5,6 +5,13 @@ map them to stable HTTP responses without exposing infrastructure details.
 """
 
 
+from enum import StrEnum
+
+
+class ConversationConflictReason(StrEnum):
+    IDEMPOTENCY_INPUT_CHANGED = "idempotency_input_changed"
+
+
 class StorageError(Exception):
     """Base class for errors raised by persistence implementations."""
 

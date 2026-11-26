@@ -496,7 +496,10 @@ def test_benchmark_rejects_untrustworthy_verifier(monkeypatch, control):
 
 
 def test_sealed_evaluation(capsys):
-    assert runner.main() == 0
+    from personal_ai.evaluation.replay_clock import frozen_monotonic
+
+    with frozen_monotonic():
+        assert runner.main() == 0
     output = capsys.readouterr().out
     report = json.loads(output.splitlines()[-1])
     assert report["semantic_sha256"] == "29d2f779ea9ee127e134a2c4fd4555a8772f2e3ca77d9fdcf86f71bbf27b9e99"

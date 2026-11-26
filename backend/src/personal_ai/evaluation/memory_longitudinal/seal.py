@@ -1,3 +1,3 @@
 """Integrity anchor for the current longitudinal research source generation."""
 
-LOCK_SHA256 = "43b0513127c3d4c2af5fb26b5b3040b8a3e9c74a6d95f48efe538b78ef3004b4"
+LOCK_SHA256 = "2bc9d9c66aa76256476f085175c45a62fdb14f4de7134c140faf7b8f73366cfe"

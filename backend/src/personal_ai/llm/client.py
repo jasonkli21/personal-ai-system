@@ -238,6 +238,8 @@ class BoundedTextStream(AsyncIterator[str]):
 
         self.metadata = event.metadata
         try:
+            if event.metadata is None:
+                raise LLMInvalidResponseError("language model terminal event has no metadata")
             GenerationResult("", event.metadata).require_success()
             try:
                 await anext(self._events)

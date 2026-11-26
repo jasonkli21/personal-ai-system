@@ -24,6 +24,7 @@ from personal_ai.persistence.postgres.routing_observations import PostgresRoutin
 from personal_ai.services.external_turns.application_plan import NO_AI, PlanAttempts
 from personal_ai.storage.errors import ConversationConflictError
 from tests.app_context_support.application_plan import plan_http
+from tests.local_bridge_transport_support import created, delta
 from tests.persistence.test_shared_application_service_postgres import (
     query,
     shared_db,  # noqa: F401 - pytest fixture
@@ -35,7 +36,6 @@ from tests.test_application_plan_inference import (
     shared_factory,  # noqa: F401 - pytest fixture
     travel,
 )
-from tests.test_chatgpt_bridge_transport import created, delta
 from tests.test_shared_application_service import create, status
 
 pytestmark = pytest.mark.persistence_integration

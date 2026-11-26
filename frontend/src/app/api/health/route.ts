@@ -10,6 +10,7 @@ export async function GET(request: NextRequest) {
     const headers = await backendAuthorizationHeaders(request, apiBaseUrl);
     const response = await fetch(`${apiBaseUrl}/health`, {
       cache: "no-store",
+      redirect: "error",
       headers,
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(5000)]),
     });

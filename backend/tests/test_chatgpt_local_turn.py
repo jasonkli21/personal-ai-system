@@ -36,7 +36,7 @@ from personal_ai.services.external_turns.authority import (
 from personal_ai.settings import Settings
 from personal_ai.storage import InMemoryConversationRepository, InMemoryMessageRepository
 from personal_ai.storage.errors import ConversationConflictError
-from tests.test_chatgpt_bridge_transport import (
+from tests.local_bridge_transport_support import (
     FOREGROUND_PROMPT,
     bridge_fixture,
     created,

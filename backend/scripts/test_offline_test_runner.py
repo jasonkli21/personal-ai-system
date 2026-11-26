@@ -67,7 +67,7 @@ def test_forbidden_socket_attempt_fails_the_fenced_entrypoint(tmp_path):
     assert "PermissionError" in result.stdout + result.stderr
 
 
-def test_grounded_replay_clock_only_wraps_the_sealed_study(tmp_path):
+def test_fence_does_not_select_clock_policy_by_test_filename(tmp_path):
     probe = tmp_path / "test_reasoning_grounded.py"
     probe.write_text(
         "import sys, time, types\n"

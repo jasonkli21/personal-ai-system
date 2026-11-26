@@ -22,6 +22,7 @@ from personal_ai.main import create_app
 from personal_ai.settings import get_settings
 from tests.app_context_support.application_plan import plan_request
 from tests.app_context_support.shared import FITNESS_APP, READING_APP, TRAVEL_APP
+from tests.local_bridge_transport_support import bridge_fixture
 from tests.test_application_plan_inference import (
     FITNESS_MEMORY,
     READING_MEMORY,
@@ -29,7 +30,6 @@ from tests.test_application_plan_inference import (
     plan_factory,  # noqa: F401 - pytest fixture
     travel,
 )
-from tests.test_chatgpt_bridge_transport import bridge_fixture
 from tests.test_shared_application_service import (
     SECRET_TITLE,
     B,

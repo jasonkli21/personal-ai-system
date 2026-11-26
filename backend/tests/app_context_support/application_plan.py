@@ -52,7 +52,7 @@ from personal_ai.services.external_turns.application_plan import (
     PlanTarget,
 )
 from personal_ai.services.external_turns.plan_memory import ApplicationPlanMemory, MemoryDisclosure
-from tests.test_chatgpt_bridge_transport import ProviderFixture
+from tests.local_bridge_transport_support import ProviderFixture
 from tests.test_chatgpt_local_lifecycle import FakeOAuth
 
 from .shared import RUNTIME, plan_source_recipients

@@ -15,4 +15,7 @@ RUN uv sync --locked --only-group build --no-install-project
 COPY src ./src
 RUN uv sync --locked --no-dev --group build --no-editable --no-build-isolation
 
+RUN groupadd --gid 10001 pas && useradd --uid 10001 --gid pas --no-create-home pas
+USER 10001:10001
+
 CMD ["sh", "-c", "exec uvicorn personal_ai.main:app --host 0.0.0.0 --port ${PORT}"]

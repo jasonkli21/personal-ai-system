@@ -88,6 +88,7 @@ def _numbered_doc(prefix: str, number: int, suffix: str, directory: str = "docs"
 
 
 HISTORICAL_DOC_PATHS = {
+    "docs/context-inference-integration/runtime-r0/R0-exit-review-and-next-phase-handoff.md",
     "docs/implementation-plan.md",
     "docs/personal-ai-system-dynamic-reasoning-engine-prd.md",
     "docs/memory/memory-architecture-and-research-roadmap.md",
@@ -99,7 +100,7 @@ HISTORICAL_DOC_PATHS = {
     _numbered_doc("hxe-", 1, "-plan-hardening.md", "docs/harness-excellence"),
     _numbered_doc("hxe-", 0, "-detailed-implementation-plan.md"),
     _numbered_doc("hxe-", 1, "-detailed-implementation-plan.md"),
-    _numbered_doc("hxe-", 2, "-detailed-implementation-plan.md.md"),
+    _numbered_doc("hxe-", 2, "-detailed-implementation-plan.md"),
     _numbered_doc("hxe-", 3, "-detailed-implementation-plan.md"),
     _numbered_doc("hxe-", 4, "-detailed-implementation-plan.md"),
     _numbered_doc("hxe-", 5, "-detailed-implementation-plan.md"),
@@ -209,6 +210,9 @@ EXACT_TEXT_EXCEPTIONS = {
     "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v39.json": {
         _compat("phase", 13, "-envelope-byte-estimate-v1"),
     },
+    "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v40.json": {
+        _compat("phase", 13, "-envelope-byte-estimate-v1"),
+    },
     "backend/src/personal_ai/evaluation/fixtures/offline_information_handling/source-manifest-v2-generation-11.json": {
         _compat("pi", 6, "-offline-v2"),
         _compat("pi", 6, "-rubric-v2"),
@@ -218,6 +222,10 @@ EXACT_TEXT_EXCEPTIONS = {
         _compat("pi", 6, "-rubric-v2"),
     },
     "backend/src/personal_ai/evaluation/fixtures/offline_information_handling/source-manifest-v2-generation-13.json": {
+        _compat("pi", 6, "-offline-v2"),
+        _compat("pi", 6, "-rubric-v2"),
+    },
+    "backend/src/personal_ai/evaluation/fixtures/offline_information_handling/source-manifest-v2-generation-14.json": {
         _compat("pi", 6, "-offline-v2"),
         _compat("pi", 6, "-rubric-v2"),
     },

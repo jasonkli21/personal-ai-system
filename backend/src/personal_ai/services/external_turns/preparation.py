@@ -26,7 +26,11 @@ from personal_ai.services.external_turns.contracts import (
     PreparedExternalTurn,
     digest,
 )
-from personal_ai.storage.errors import ConversationConflictError, ResourceNotFoundError
+from personal_ai.storage.errors import (
+    ConversationConflictError,
+    ConversationConflictReason,
+    ResourceNotFoundError,
+)
 
 
 class ExternalTurnPreparation:
@@ -52,7 +56,7 @@ class ExternalTurnPreparation:
             pass
         else:
             if existing.execution is None or existing.execution.request_digest != request_hash:
-                raise ConversationConflictError("idempotency_input_changed")
+                raise ConversationConflictError(ConversationConflictReason.IDEMPOTENCY_INPUT_CHANGED)
             # Prompt bodies are transient. Existing sends cannot be recreated/re-dispatched.
             raise ConversationConflictError("reservation_exists_inspect_or_finalize")
         if source_free:

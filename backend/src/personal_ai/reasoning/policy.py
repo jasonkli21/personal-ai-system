@@ -1,6 +1,7 @@
 """Closed policy and redacted result for a single automatic continuation."""
 
 from dataclasses import dataclass
+from time import monotonic
 from typing import Literal
 from uuid import UUID
 
@@ -166,8 +167,6 @@ class TurnObservation:
         self, *, complete=False, partial=False, stop: Stop | None = None, usage=None,
         generation_metadata=None,
     ):
-        from time import monotonic
-
         receipt_known = has_generation_receipt(generation_metadata)
         attempted = len(generation_metadata.attempt_ids) if receipt_known else None
         complete = bool(

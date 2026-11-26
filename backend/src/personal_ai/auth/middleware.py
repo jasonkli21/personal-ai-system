@@ -210,41 +210,8 @@ def _error(
     )
 
 
-async def authenticate_request(request: Request) -> Response | None:
-    """Validate a request before dispatch; ``None`` lets the ASGI app handle it."""
-    correlation_id = request.headers.get("x-request-id", "").strip()
-    if not re.fullmatch(r"[A-Za-z0-9._:-]{1,100}", correlation_id):
-        correlation_id = str(uuid4())
-    request.state.correlation_id = correlation_id
-    if request.url.path in PUBLIC_PATHS and not request.headers.get("origin"):
-        return None
-
-    if request.method != "OPTIONS" and not _has_matching_route(request):
-        return None
-
-    try:
-        settings = _settings_for_request(request)
-    except ContextBudgetInvalidError:
-        logger.error("request_rejected reason=context_budget_invalid")
-        return _error(
-            503,
-            "context_budget_invalid",
-            "The context budget is invalid.",
-            request=request,
-            correlation_id=correlation_id,
-        )
-    except Exception as error:  # noqa: BLE001 - configuration errors fail closed
-        logger.error(
-            "request_rejected reason=configuration_unavailable error_class=%s", type(error).__name__
-        )
-        return _error(
-            503,
-            "service_configuration_unavailable",
-            "The service is temporarily unavailable.",
-            request=request,
-            correlation_id=correlation_id,
-        )
-
+def _validate_origin(request: Request, settings: Settings, correlation_id: str) -> Response | None:
+    """Apply browser origin policy before identity or request-body access."""
     origin = request.headers.get("origin")
     if origin:
         allowed_origins = settings.allowed_web_origins
@@ -297,6 +264,47 @@ async def authenticate_request(request: Request) -> Response | None:
             response.headers["Vary"] = "Origin"
             return _harden_response(response, request, correlation_id)
         request.state.allowed_origin = origin
+    return None
+
+
+async def authenticate_request(request: Request) -> Response | None:
+    """Validate a request before dispatch; ``None`` lets the ASGI app handle it."""
+    correlation_id = request.headers.get("x-request-id", "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9._:-]{1,100}", correlation_id):
+        correlation_id = str(uuid4())
+    request.state.correlation_id = correlation_id
+    if request.url.path in PUBLIC_PATHS and not request.headers.get("origin"):
+        return None
+
+    if request.method != "OPTIONS" and not _has_matching_route(request):
+        return None
+
+    try:
+        settings = _settings_for_request(request)
+    except ContextBudgetInvalidError:
+        logger.error("request_rejected reason=context_budget_invalid")
+        return _error(
+            503,
+            "context_budget_invalid",
+            "The context budget is invalid.",
+            request=request,
+            correlation_id=correlation_id,
+        )
+    except Exception as error:  # noqa: BLE001 - configuration errors fail closed
+        logger.error(
+            "request_rejected reason=configuration_unavailable error_class=%s", type(error).__name__
+        )
+        return _error(
+            503,
+            "service_configuration_unavailable",
+            "The service is temporarily unavailable.",
+            request=request,
+            correlation_id=correlation_id,
+        )
+
+    origin_response = _validate_origin(request, settings, correlation_id)
+    if origin_response is not None:
+        return origin_response
 
     verified_user_token: str | None = None
     isolated_conversations = (
