@@ -23,7 +23,7 @@ def test_settings_load_from_example_file() -> None:
     assert settings.request_timeout_seconds == 30
     assert settings.max_context_tokens == 32768
     assert not settings.context_inspection_enabled
-    assert settings.iterative_allowed_domains == ["example.org"]
+    assert settings.iterative_allowed_domains == ("example.org",)
     assert settings.inference_profile == "offline_fake"
     assert settings.inference_cost_mode == "offline_fake"
     assert not settings.memory_enabled
@@ -35,7 +35,7 @@ def test_settings_load_from_example_file() -> None:
 def test_process_environment_overrides_example_without_shell_sourcing(monkeypatch) -> None:
     monkeypatch.setenv("ITERATIVE_ALLOWED_DOMAINS", '["override.example"]')
     example_file = Path(__file__).parents[1] / ".env.example"
-    assert Settings(_env_file=example_file).iterative_allowed_domains == ["override.example"]
+    assert Settings(_env_file=example_file).iterative_allowed_domains == ("override.example",)
 
 
 def test_deployed_persistence_uses_capability_names_and_reads_legacy_environment(monkeypatch):
