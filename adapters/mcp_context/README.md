@@ -134,3 +134,12 @@ in-process HTTP, the existing synthetic source package, and a test-only signed
 issuer with controllable revocation. The runner blocks Python network egress.
 The [verification record](../../docs/context-inference-integration/evidence/2026-11-29-outbound-context-host-isolation.md)
 has the source, crossed-credential and installed-wheel commands.
+
+## Native consumer preview
+
+An explicitly enabled Claude test profile can use the Streamable HTTP
+`2025-11-25` compatibility edge. The native edge accepts initialization
+and returns ordinary JSON responses without MCP sessions. It shares exact
+authorization and tool execution with the SDK path. The default ChatGPT
+factory continues to use `2026-07-28`. See the [offline preview and operator
+contract](../../docs/context-inference-integration/native-context-preview.md).
