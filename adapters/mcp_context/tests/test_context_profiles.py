@@ -44,19 +44,6 @@ def test_workspace_registration_requires_exact_tenant(workspace_less, tenant):
         workspace_less.app(workspace_less_sources=frozenset({registration}))
 
 
-@pytest.fixture
-def publications(monkeypatch):
-    published = []
-    original = server._State.publish
-
-    def observe(state, pending, citations):
-        original(state, pending, citations)
-        published.append((len(pending), len(citations)))
-
-    monkeypatch.setattr(server._State, "publish", observe)
-    return published
-
-
 def test_workspace_less_travel_uses_exact_record_grants_and_fitness_keeps_workspace(workspace_less):
     host = workspace_less
 

@@ -31,7 +31,19 @@ jobs:
       - run: make mcp-context-check MCP_ADAPTER_PYTHON=backend/.venv/bin/python
       - run: uv build --no-build-isolation --python backend/.venv/bin/python --wheel --out-dir /tmp/pas-mcp-context-wheels adapters/mcp_context
       - run: uv pip install --python backend/.venv/bin/python --no-deps /tmp/pas-mcp-context-wheels/personal_ai_mcp_context-0.1.0-py3-none-any.whl
-      - run: make mcp-context-check MCP_ADAPTER_PYTHON=backend/.venv/bin/python MCP_CONTEXT_IMPORT_PATH=backend/src:backend/tests
+      - name: Verify the outbound adapter imports from the installed wheel
+        run: |
+          backend/.venv/bin/python -I - <<'PY'
+          from pathlib import Path
+          from sysconfig import get_path
+          from personal_ai_mcp_context import contracts, server
+
+          for module in (contracts, server):
+              origin = Path(module.__file__).resolve()
+              assert origin.is_relative_to(Path(get_path("purelib")).resolve()), origin
+              print(origin)
+          PY
+      - run: make mcp-context-check MCP_ADAPTER_PYTHON=backend/.venv/bin/python MCP_CONTEXT_IMPORT_PATH=backend/src
 
   backend-artifact-profiles:
     runs-on: ubuntu-latest

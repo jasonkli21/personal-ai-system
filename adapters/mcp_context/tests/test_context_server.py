@@ -92,7 +92,7 @@ async def handle(client, query="Demo"):
     return (await tool(client, "search", {"query": query}))["structuredContent"]["results"][0]["id"]
 
 
-def assert_denied(result, *, challenge=None):
+def assert_denied(result, *, challenge=None, metadata_url=METADATA_URL):
     assert result["isError"] is True
     assert "structuredContent" not in result
     assert result["content"] == [{"type": "text", "text": "Context unavailable."}]
@@ -102,7 +102,7 @@ def assert_denied(result, *, challenge=None):
         assert set(metadata) == {"mcp/www_authenticate"}
         assert metadata["mcp/www_authenticate"][0].startswith("Bearer ")
         assert challenge in metadata["mcp/www_authenticate"][0]
-        assert METADATA_URL in metadata["mcp/www_authenticate"][0]
+        assert metadata_url in metadata["mcp/www_authenticate"][0]
     else:
         assert metadata == {}
 

@@ -32,6 +32,7 @@ from .contracts import (
     RECIPIENT,
     AuthorizedSourceReader,
     BrowserPrincipal,
+    ContextMCPProfile,
     FetchedRecord,
     Identity,
     Operation,
@@ -52,7 +53,6 @@ MAX_SELECTORS = 1024
 CALLS_PER_MINUTE = 30
 MAX_RATE_KEYS = 1024
 MAX_IN_FLIGHT = 8
-CITATION_RESOURCE_PATH = "/mcp-citations/v1"
 CITATION_VIEW_PATH = "/citations/v1/"
 _LOCATOR = re.compile(r"[0-9a-f]{64}")
 _BROWSER_HEADERS = {
@@ -242,36 +242,42 @@ def _utc(value):
 
 def context_mcp_app(
     *,
-    issuer: str,
-    resource: str,
-    approved_clients: frozenset[str],
     verify_access: VerifyAccess,
     reader: AuthorizedSourceReader,
     enabled: bool = False,
     environment: str,
+    profile: ContextMCPProfile | None = None,
+    issuer: str | None = None,
+    resource: str | None = None,
+    approved_clients: frozenset[str] | None = None,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     workspace_less_sources: frozenset[SourceInstallation] = frozenset(),
     verify_browser: VerifyBrowser | None = None,
     process_count: int = 1,
 ):
-    """Build a synthetic ASGI app with the host's verified identity and reader."""
+    """Build one protected test resource. Legacy registration keywords select ChatGPT."""
+    if profile is None:
+        if issuer is None or resource is None or approved_clients is None:
+            raise ValueError("mcp_unavailable")
+        profile = ContextMCPProfile(
+            host_family="chatgpt", recipient=RECIPIENT, issuer=issuer, resource=resource,
+            approved_clients=approved_clients,
+            projection="citations" if verify_browser is not None else "url-free",
+        )
+    elif type(profile) is not ContextMCPProfile or any(
+        value is not None for value in (issuer, resource, approved_clients)
+    ):
+        raise ValueError("mcp_unavailable")
+
     auth = AuthSettings(
-        issuer_url=issuer, resource_server_url=resource, required_scopes=[READ_SCOPE],
+        issuer_url=profile.issuer, resource_server_url=profile.resource, required_scopes=[READ_SCOPE],
         validate_token_resource=False,  # This edge enforces exact audience equality.
     )
-    resource_url = urlsplit(resource)
+    resource_url = urlsplit(profile.resource)
     if (
         enabled is not True or environment != "test" or not callable(verify_access)
-        or not callable(clock) or not isinstance(approved_clients, frozenset) or not approved_clients
-        or any(not isinstance(client, str) or not 1 <= len(client) <= 1024 for client in approved_clients)
+        or not callable(clock)
         or not all(callable(getattr(reader, method, None)) for method in ("resolve", "read", "budget"))
-        or str(auth.issuer_url) != issuer or str(auth.resource_server_url) != resource
-        or any(
-            url.scheme != "https" or not url.hostname or url.username is not None
-            or url.query or url.fragment
-            for url in (urlsplit(issuer), resource_url)
-        )
-        or not re.fullmatch(r"/[a-zA-Z0-9_/-]*[a-zA-Z0-9_-]", resource_url.path)
         or type(process_count) is not int or process_count != 1
         or not isinstance(workspace_less_sources, frozenset)
         or any(
@@ -282,15 +288,14 @@ def context_mcp_app(
             for item in workspace_less_sources
         )
         or (verify_browser is not None and not callable(verify_browser))
-        or (resource_url.path == CITATION_RESOURCE_PATH) != (verify_browser is not None)
-        or (verify_browser is not None and resource_url.netloc != resource_url.hostname)
+        or (profile.projection == "citations") != (verify_browser is not None)
     ):
         raise ValueError("mcp_unavailable")
 
-    clients = frozenset(approved_clients)
     resource_origin = f"https://{resource_url.netloc}"
     metadata_url = str(build_resource_metadata_url(auth.resource_server_url))
     metadata_path = urlsplit(metadata_url).path
+    # Each resource owns its selectors, citations and rate buckets.
     state = _State()
     slots = BoundedSemaphore(MAX_IN_FLIGHT)
     citation_key = token_bytes(32) if verify_browser is not None else None
@@ -318,9 +323,9 @@ def context_mcp_app(
             if (
                 not isinstance(access, VerifiedAccess) or access.active is not True
                 or access.human is not True or access.token_kind != "access_token"
-                or not isinstance(access.identity, Identity) or access.identity.issuer != issuer
+                or not isinstance(access.identity, Identity) or access.identity.issuer != profile.issuer
                 or not isinstance(access.identity.subject, str) or not 1 <= len(access.identity.subject) <= 512
-                or access.identity.client_id not in clients or access.resource != resource
+                or access.identity.client_id not in profile.approved_clients or access.resource != profile.resource
                 or not isinstance(access.scopes, frozenset)
                 or access.expires_at <= now or (access.not_before is not None and access.not_before > now)
             ):
@@ -339,7 +344,7 @@ def context_mcp_app(
             or not binding.connection_id or binding.connection_generation < 1
             or not binding.source_id or not binding.installation_revision or binding.installation_epoch < 1
             or not binding.grant_id or binding.grant_version < 1 or binding.grant_epoch < 1
-            or not binding.policy_version or binding.recipient != RECIPIENT or binding.purpose != PURPOSE
+            or not binding.policy_version or binding.recipient != profile.recipient or binding.purpose != PURPOSE
             or "title" not in binding.fields or binding.expires_at <= clock()
             or (citation_key is not None and not binding.installation_id)
         ):

@@ -1,11 +1,14 @@
 """Trusted host seams for verified identity and authorized source projections."""
 
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Protocol
+from urllib.parse import SplitResult, urlsplit
 
 from personal_ai.auth.scope import ApplicationScope
+from pydantic import AnyHttpUrl, ConfigDict, TypeAdapter
 from starlette.requests import Request
 
 Operation = Literal["search", "fetch"]
@@ -13,6 +16,62 @@ RECIPIENT = "chatgpt-mcp"
 PURPOSE = "answer-context"
 READ_SCOPE = "context:read"
 MAX_HITS = 10
+CITATION_RESOURCE_PATH = "/mcp-citations/v1"
+
+HostFamily = Literal["chatgpt", "claude", "gemini"]
+ToolProjection = Literal["url-free", "citations"]
+_HTTPS_URL = TypeAdapter(AnyHttpUrl, config=ConfigDict(url_preserve_empty_path=True))
+
+
+def _canonical_https(value: str) -> SplitResult:
+    canonical = _HTTPS_URL.validate_python(value)
+    url = urlsplit(value)
+    if (
+        value != str(canonical) or url.scheme != "https" or not url.hostname
+        or url.username is not None or url.query or url.fragment
+    ):
+        raise ValueError("mcp_unavailable")
+    return url
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ContextMCPProfile:
+    """One trusted resource registration and disclosure identity for a synthetic host."""
+
+    host_family: HostFamily
+    recipient: str
+    issuer: str
+    resource: str
+    approved_clients: frozenset[str]
+    projection: ToolProjection = "url-free"
+    eligibility: Literal["synthetic-only"] = "synthetic-only"
+
+    def __post_init__(self) -> None:
+        if (
+            (self.host_family, self.recipient) not in (
+                ("chatgpt", RECIPIENT), ("claude", "claude-mcp"), ("gemini", "gemini-mcp"),
+            )
+            or self.eligibility != "synthetic-only"
+            or self.projection not in ("url-free", "citations")
+            or (self.projection == "citations" and self.host_family != "chatgpt")
+            or not isinstance(self.approved_clients, frozenset) or not self.approved_clients
+            or any(
+                not isinstance(client, str) or not 1 <= len(client) <= 1024
+                for client in self.approved_clients
+            )
+        ):
+            raise ValueError("mcp_unavailable")
+        try:
+            _canonical_https(self.issuer)
+            url = _canonical_https(self.resource)
+        except (TypeError, ValueError):
+            raise ValueError("mcp_unavailable") from None
+        if (
+            not re.fullmatch(r"/[a-zA-Z0-9_/-]*[a-zA-Z0-9_-]", url.path)
+            or (url.path == CITATION_RESOURCE_PATH) != (self.projection == "citations")
+            or (self.projection == "citations" and url.netloc != url.hostname)
+        ):
+            raise ValueError("mcp_unavailable")
 
 
 @dataclass(frozen=True, slots=True)

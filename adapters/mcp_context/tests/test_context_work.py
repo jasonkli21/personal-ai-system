@@ -25,19 +25,6 @@ def workspace_less():
     return ProfileWorkspaceLessHost()
 
 
-@pytest.fixture
-def publications(monkeypatch):
-    published = []
-    original = server._State.publish
-
-    def observe(state, pending, citations):
-        original(state, pending, citations)
-        published.append((len(pending), len(citations)))
-
-    monkeypatch.setattr(server._State, "publish", observe)
-    return published
-
-
 def test_timed_out_synchronous_exchanges_keep_eight_worker_slots_until_exit(host, publications, monkeypatch):
     source = host.pas.sources[SOURCES[TRAVEL]]
     original = source.exchange

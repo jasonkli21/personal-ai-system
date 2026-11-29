@@ -29,6 +29,7 @@ from personal_ai_mcp_context.contracts import (
     RECIPIENT,
     AuthorizedRead,
     BrowserPrincipal,
+    ContextMCPProfile,
     FetchedRecord,
     Identity,
     SearchHit,
@@ -76,28 +77,35 @@ class _SingleReadBudget(TurnBudget):
 
 
 class SyntheticHost:
-    def __init__(self):
-        self.pas = Composition()
+    def __init__(self, *, profile: ContextMCPProfile | None = None, pas: Composition | None = None):
+        self.pas = pas if pas is not None else Composition()
+        self.profile = profile
+        self.recipient = profile.recipient if profile else RECIPIENT
+        self.issuer = profile.issuer if profile else ISSUER
+        self.resource = profile.resource if profile else RESOURCE
+        clients = profile.approved_clients if profile else CLIENTS
         self.accounts = {
-            (ISSUER, principal.subject): principal
+            (self.issuer, principal.subject): principal
             for owner, principal in self.pas.principals.items() if owner in {"a", "b"}
         }
-        self.tenants = {(ISSUER, f"subject-{owner}"): f"tenant-{owner}" for owner in ("a", "b")}
-        self.clients = set(CLIENTS)
+        self.tenants = {(self.issuer, f"subject-{owner}"): f"tenant-{owner}" for owner in ("a", "b")}
+        self.clients = set(clients)
         self.revocation_state = set()
         self.browser_sessions = {}
         self.connections = {}
         self.budgets = []
         self.before_release = None
-        for owner in ("a", "b"):
-            self.connect(owner, TRAVEL, TRAVEL_CLIENT)
-            self.connect(owner, FITNESS, FITNESS_CLIENT)
+        if profile is None:
+            for owner in ("a", "b"):
+                self.connect(owner, TRAVEL, TRAVEL_CLIENT)
+                self.connect(owner, FITNESS, FITNESS_CLIENT)
 
     def connect(self, owner, app, client):
         principal, scope, intent = self.pas.subject(owner, app)
         binding = self.pas.authority.grants[intent.grant_id]
+        grant_namespace = self.recipient if self.profile else "mcp"
         grant = replace(
-            binding, id=f"grant-mcp-{scope.workspace_id}", recipient=RECIPIENT,
+            binding, id=f"grant-{grant_namespace}-{scope.workspace_id}", recipient=self.recipient,
             fields=binding.fields if scope.workspace_id == "trip-b" else ("title",),
             operations=("search", "fetch"),
         )
@@ -106,11 +114,11 @@ class SyntheticHost:
             f"connection-{client}-{scope.workspace_id}", 1, f"tenant-{owner}",
             app, scope.workspace_id, grant.source_id, grant.id,
         )
-        self.connections[Identity(ISSUER, principal.subject, client)] = (connection,)
+        self.connections[Identity(self.issuer, principal.subject, client)] = (connection,)
 
     def token(self, owner="a", client=TRAVEL_CLIENT, *, key=FIXTURE_SIGNING_KEY, **claims):
         return jwt.encode({
-            "iss": ISSUER, "sub": f"subject-{owner}", "aud": RESOURCE, "client_id": client,
+            "iss": self.issuer, "sub": f"subject-{owner}", "aud": self.resource, "client_id": client,
             "jti": uuid4().hex, "exp": int((self.pas.now + timedelta(minutes=10)).timestamp()),
             "nbf": int(self.pas.now.timestamp()), "scope": READ_SCOPE,
             "token_kind": "access_token", "human": True,
@@ -149,7 +157,7 @@ class SyntheticHost:
         if grant is None:
             raise ProtocolError("unavailable")
         intent = Intent(
-            connection.source_id, connection.grant_id, RECIPIENT, PURPOSE,
+            connection.source_id, connection.grant_id, self.recipient, PURPOSE,
             ("title",) if operation == "search" else grant.fields,
         )
         grant = self.pas.authority.authorize(principal, scope, intent, operation, install)
@@ -266,8 +274,10 @@ class SyntheticHost:
     def app(self, **kwargs):
         from personal_ai_mcp_context.server import context_mcp_app
 
-        return context_mcp_app(**({
+        registration = {"profile": self.profile} if self.profile else {
             "issuer": ISSUER, "resource": RESOURCE, "approved_clients": CLIENTS,
+        }
+        return context_mcp_app(**(registration | {
             "verify_access": self.verify_access, "reader": self, "enabled": True,
             "environment": "test", "clock": lambda: self.pas.now,
         } | kwargs))
@@ -278,8 +288,8 @@ class SyntheticHost:
     def issuer_app(self):
         async def metadata(_request):
             return JSONResponse({
-                "issuer": ISSUER, "authorization_endpoint": f"{ISSUER}/authorize",
-                "token_endpoint": f"{ISSUER}/token", "revocation_endpoint": f"{ISSUER}/revoke",
+                "issuer": self.issuer, "authorization_endpoint": f"{self.issuer}/authorize",
+                "token_endpoint": f"{self.issuer}/token", "revocation_endpoint": f"{self.issuer}/revoke",
                 "response_types_supported": ["code"], "code_challenge_methods_supported": ["S256"],
                 "scopes_supported": [READ_SCOPE],
             })

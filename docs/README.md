@@ -18,7 +18,7 @@ Code, executable contracts, migrations, and tests → dated verification/review 
 | HTTP consumers and reference apps | [Consumer contract](platform-independence/consumer-v1.md), [private inference profile](platform-independence/private-application-inference-v1.md), [reference apps](../reference-apps/README.md), [Reading Logbook](../examples/reading-logbook/README.md) |
 | Inference and routing | [LLM README](../backend/src/personal_ai/llm/README.md), [routing README](../backend/src/personal_ai/routing/README.md) |
 | Application context and inference integration design | [Architecture and draft contracts](context-inference-integration/README.md) |
-| Synthetic ChatGPT-facing context MCP | [Outbound adapter](../adapters/mcp_context/README.md), [ChatGPT read contract](context-inference-integration/chatgpt-integration-boundaries.md#read-direction-chatgpt-to-pas-protected-mcp) |
+| Outbound protected context MCP | [Outbound adapter](../adapters/mcp_context/README.md), [ChatGPT read contract](context-inference-integration/chatgpt-integration-boundaries.md#read-direction-chatgpt-to-pas-protected-mcp) |
 | Synthetic ChatGPT Sites | [Worker and tool contract](../integrations/chatgpt_sites/README.md), [release and verification](../integrations/chatgpt_sites/DEPLOYMENT.md) |
 | Local ChatGPT account controls and synthetic inference | [Local bridge](../backend/src/personal_ai/local_bridge/README.md), [connected-app inference boundary](context-inference-integration/chatgpt-integration-boundaries.md#execution-direction-connected-app-inference) |
 | Context and chat | [API contract](api-contract.md), `backend/src/personal_ai/context/`, `services/chat/`, focused tests |
