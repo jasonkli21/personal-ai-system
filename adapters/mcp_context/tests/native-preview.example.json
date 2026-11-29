@@ -3,5 +3,10 @@
     "issuer": "https://fixture-idp.invalid",
     "resource": "https://claude.example.invalid/mcp/v1",
     "client_id": "claude-fixture"
+  },
+  "gemini": {
+    "issuer": "https://fixture-idp.invalid",
+    "resource": "https://gemini.example.invalid/mcp/v1",
+    "client_id": "gemini-fixture"
   }
 }

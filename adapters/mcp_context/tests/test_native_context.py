@@ -31,9 +31,9 @@ def make_host(family, *, pas=None):
     return host
 
 
-@pytest.fixture
-def host():
-    return make_host("claude")
+@pytest.fixture(params=["claude", "gemini"])
+def host(request):
+    return make_host(request.param)
 
 
 def token(host, **claims):
@@ -77,7 +77,8 @@ def test_native_preview(host):
             assert reads(host) == 0
 
         async with http(host, token(host), app=native_app(host)) as client:
-            offer = {"protocolVersion": "2026-07-28", "capabilities": {},
+            proposed = VERSION if host.profile.host_family == "gemini" else "2026-07-28"
+            offer = {"protocolVersion": proposed, "capabilities": {},
                      "clientInfo": {"name": "fixture-client", "version": "1"}}
             response = await post(client, host.resource, "initialize", offer,
                                   headers={"accept": HEADERS["accept"]})

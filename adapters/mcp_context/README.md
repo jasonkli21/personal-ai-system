@@ -1,7 +1,7 @@
 # Read-only application context over MCP
 
 This optional adapter serves synthetic application context to an MCP client
-over stateless Streamable HTTP revision `2026-07-28`. The default PAS API does
+over stateless Streamable HTTP. The default PAS API does
 not load it. The [MCP source adapter](../mcp_source/README.md) handles the
 opposite direction.
 
@@ -34,6 +34,7 @@ def claude_context_fixture(verify_access, reader):
         ),
         enabled=True,
         environment="test",
+        native_wire_enabled=True,
         verify_access=verify_access,
         reader=reader,
     )
@@ -88,7 +89,8 @@ physical cancellation for E1 or a production source transport.
 
 The test reader renders `text` as a JSON string of the allowed typed source
 fields. Both structured and text MCP content encode the same projection.
-The entire serialized tool result is capped at 8,192 bytes. Fetch timestamps
+The serialized tool result is capped at 8,192 bytes. The native edge includes
+the entire JSON-RPC envelope in that cap. Fetch timestamps
 use UTC. Both tools require `context:read`. HTTP 401 and 403 carry Bearer
 challenges for missing or invalid credentials and insufficient scope
 respectively. A credential failure during a read produces a tool-level
@@ -137,7 +139,7 @@ has the source, crossed-credential and installed-wheel commands.
 
 ## Native consumer preview
 
-An explicitly enabled Claude test profile can use the Streamable HTTP
+An explicitly enabled Claude or Gemini test profile can use the Streamable HTTP
 `2025-11-25` compatibility edge. The native edge accepts initialization
 and returns ordinary JSON responses without MCP sessions. It shares exact
 authorization and tool execution with the SDK path. The default ChatGPT

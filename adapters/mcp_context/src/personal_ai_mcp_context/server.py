@@ -278,7 +278,7 @@ def context_mcp_app(
     resource_url = urlsplit(profile.resource)
     if (
         type(native_wire_enabled) is not bool
-        or (native_wire_enabled and profile.host_family != "claude")
+        or (native_wire_enabled and profile.host_family not in {"claude", "gemini"})
         or enabled is not True or environment != "test" or not callable(verify_access)
         or not callable(clock)
         or not all(callable(getattr(reader, method, None)) for method in ("resolve", "read", "budget"))

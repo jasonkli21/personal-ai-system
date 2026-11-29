@@ -1,9 +1,10 @@
 """Scripted in-memory issuer contract witness with a pre-approved fixture owner."""
 
 import asyncio
-from base64 import urlsafe_b64encode
+from base64 import b64encode, urlsafe_b64encode
 from datetime import timedelta
 from hashlib import sha256
+from hmac import compare_digest
 from secrets import token_urlsafe
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -28,6 +29,7 @@ class ScriptedIssuer:
         self.host = host
         self.redirect = redirect
         self.client, = host.profile.approved_clients
+        self.secret = token_urlsafe(24) if host.profile.host_family == "gemini" else None
         self.code = None
         self.issued_token = None
 
@@ -44,7 +46,7 @@ class ScriptedIssuer:
                 "grant_types_supported": ["authorization_code"],
                 "code_challenge_methods_supported": ["S256"],
                 "scopes_supported": ["context:read"],
-                "token_endpoint_auth_methods_supported": ["none"],
+                "token_endpoint_auth_methods_supported": ["client_secret_basic" if self.secret else "none"],
             })
         if (request.method, path) == ("GET", "/authorize"):
             params = dict(request.url.params)
@@ -57,6 +59,11 @@ class ScriptedIssuer:
                 return httpx2.Response(302, headers={"Location": self.redirect + "?" + urlencode({
                     "state": params["state"], "code": code,
                 })})
+        if self.secret and (request.method, path) in {("POST", "/token"), ("POST", "/revoke")}:
+            expected = b"Basic " + b64encode(f"{self.client}:{self.secret}".encode("ascii"))
+            presented = request.headers.get("authorization", "").encode("ascii")
+            if not compare_digest(presented, expected):
+                return httpx2.Response(401, json={"error": "invalid_client"})
         if (request.method, path) == ("POST", "/token"):
             params = parse_qs(request.content.decode("ascii"), strict_parsing=True)
             if self.code and params.get("grant_type") == ["authorization_code"] and all(
@@ -85,7 +92,7 @@ class ScriptedIssuer:
         return httpx2.Response(400, json={"error": "invalid_request"})
 
 
-@pytest.mark.parametrize("family", ["claude"])
+@pytest.mark.parametrize("family", ["claude", "gemini"])
 def test_scripted_issuer_contract(family):
     host = make_host(family)
     redirect = f"https://{family}.client.invalid/oauth/callback"
@@ -93,7 +100,10 @@ def test_scripted_issuer_contract(family):
 
     async def run():
         async with (
-            httpx2.AsyncClient(transport=httpx2.MockTransport(issuer.handle), trust_env=False) as oauth,
+            httpx2.AsyncClient(
+                transport=httpx2.MockTransport(issuer.handle), trust_env=False,
+                auth=(issuer.client, issuer.secret) if issuer.secret else None,
+            ) as oauth,
             http(host, app=native_app(host)) as resource,
         ):
             denied = await post(resource, host.resource, "tools/list")
@@ -128,6 +138,11 @@ def test_scripted_issuer_contract(family):
             request = registration | {"grant_type": "authorization_code", "code_verifier": verifier}
             token_endpoint = metadata["token_endpoint"]
             code = await get_code()
+            if issuer.secret:
+                assert metadata["token_endpoint_auth_methods_supported"] == ["client_secret_basic"]
+                failure = await oauth.post(token_endpoint, data=request | {"code": code},
+                                           auth=(issuer.client, "wrong-secret"))
+                assert failure.status_code == 401
             for mismatch in ({"client_id": "other"}, {"redirect_uri": redirect + "/other"},
                              {"resource": provider}, {"code_verifier": token_urlsafe(48)},
                              {"grant_type": "refresh_token"}):
