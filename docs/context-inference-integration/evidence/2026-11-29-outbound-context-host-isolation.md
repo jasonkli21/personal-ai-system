@@ -72,3 +72,30 @@ The legacy synchronous worker retains its slot until physical completion and
 cannot publish after timeout. The Sites worker remains synthetic and separate.
 This report records implementation checks for the next independent Sol
 review, followed by separate Luna remediation if required. [Current state](../../current-state.md)
+
+## Luna High regression-witness remediation · 2026-11-29
+
+Starting from candidate `326692bc52cb42cd44829d8e196a56db7c20a521`, the
+remediation adds two test-only witnesses. The default API check now calls
+`create_app()` with the normal environment-selected contribution list,
+confirms the ordinary `/health` route and selected contribution names, and
+walks direct routes plus nested mounts. It checks outbound MCP, citation and
+protected-resource metadata paths, and proves the inventory rejects a
+synthetic direct route and nested mount. A contribution-free control remains.
+The private-dispatch boundary check now crosses credentials in both directions
+for ChatGPT, Claude and Gemini profile registrations and asserts no source read
+or dispatch phase change.
+
+| Remediation check | Result |
+| --- | --- |
+| `make mcp-context-check MCP_ADAPTER_PYTHON=backend/.venv/bin/python` | 192 passed; zero skips and zero blocked network attempts. |
+| Offline runner for `backend/tests/check_dispatch_mcp_boundary.py` using the repository's runner, CPython 3.12.14, a private `/dev/shm` temp directory and managed shell mode | 1 passed; zero blocked network attempts. |
+| `backend/.venv/bin/python -m ruff check adapters/mcp_context backend/tests/check_dispatch_mcp_boundary.py` | Pass. |
+| `git diff --check` | Pass. |
+
+The sandboxed runner mode stalled during executor shutdown; the managed shell
+mode completed successfully with the same network fence active. This is a
+focused implementation receipt, not independent E1 acceptance or release
+approval. Plan wording reconciliation remains unavailable because the literal
+Phase 1 implementation plan was not present in the handoff or checkout. All
+E1/E2/E3 holds above remain in force.

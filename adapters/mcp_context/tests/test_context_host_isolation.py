@@ -15,6 +15,7 @@ from context_host import (
     TRAVEL_CLIENT,
     SyntheticHost,
 )
+from fastapi import FastAPI
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 from personal_ai_mcp_context import server
@@ -314,17 +315,53 @@ def test_profile_is_immutable_and_requires_unambiguous_test_composition(hosts):
 
 
 def test_default_pas_api_has_no_outbound_context_resource():
+    from personal_ai.applications.selection import selected_contribution_names
     from personal_ai.main import create_app
 
-    app = create_app(selected_contributions=())
-    paths = ("/mcp", "/mcp/claude", "/mcp/gemini", "/mcp-citations/v1", "/citations/v1")
-    assert all(path not in app.openapi()["paths"] for path in paths)
-    assert not any(
-        isinstance(route, Mount) and any(
-            path == route.path or path.startswith(route.path + "/") for path in paths
-        )
-        for route in app.routes
+    paths = (
+        "/mcp", "/mcp/claude", "/mcp/gemini", "/mcp-citations/v1", "/citations/v1",
+        "/mcp/.well-known/oauth-protected-resource",
+        "/mcp/claude/.well-known/oauth-protected-resource",
+        "/mcp/gemini/.well-known/oauth-protected-resource",
     )
+
+    def route_paths(routes, prefix=""):
+        found = set()
+        for route in routes:
+            route_path = getattr(route, "path", None)
+            if route_path is None and hasattr(route, "original_router"):
+                found.update(route_paths(route.original_router.routes, prefix))
+                continue
+            if route_path is None:
+                continue
+            path = prefix + route_path
+            if isinstance(route, Mount) and hasattr(route, "app") and hasattr(route.app, "routes"):
+                found.update(route_paths(route.app.routes, path))
+            else:
+                found.add(path)
+        return found
+
+    def has_outbound_resource(routes):
+        registered = route_paths(routes)
+        return any(
+            path == route or path.startswith(route.rstrip("/") + "/")
+            for path in registered for route in paths
+        )
+
+    app = create_app()
+    assert app.state.selection_from_environment is True
+    assert app.state.contribution_selection == selected_contribution_names()
+    assert "/health" in route_paths(app.routes)
+    assert not has_outbound_resource(app.routes)
+
+    offending = FastAPI()
+    offending.add_api_route("/mcp", lambda: None)
+    offending.mount("/mcp/claude", FastAPI())
+    assert has_outbound_resource(offending.routes)
+
+    empty_app = create_app(selected_contributions=())
+    assert "/health" in route_paths(empty_app.routes)
+    assert not has_outbound_resource(empty_app.routes)
 
 
 def test_expired_recipient_grant_does_not_fall_back_to_legacy(hosts, publications):
