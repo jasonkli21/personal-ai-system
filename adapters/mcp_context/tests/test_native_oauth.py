@@ -102,7 +102,6 @@ def test_scripted_issuer_contract(family):
         async with (
             httpx2.AsyncClient(
                 transport=httpx2.MockTransport(issuer.handle), trust_env=False,
-                auth=(issuer.client, issuer.secret) if issuer.secret else None,
             ) as oauth,
             http(host, app=native_app(host)) as resource,
         ):
@@ -152,7 +151,8 @@ def test_scripted_issuer_contract(family):
 
             async def exchange():
                 data = request | {"code": await get_code()}
-                exchanged = await oauth.post(token_endpoint, data=data)
+                exchanged = await oauth.post(token_endpoint, data=data,
+                                             auth=(issuer.client, issuer.secret) if issuer.secret else None)
                 assert exchanged.status_code == 200 and "refresh_token" not in exchanged.json()
                 assert (await oauth.post(token_endpoint, data=data)).status_code == 400
                 return exchanged.json()["access_token"]

@@ -11,7 +11,7 @@ from starlette.responses import Response
 REVISION = "2025-11-25"
 _NO_STORE = {"Cache-Control": "no-store"}
 _UNSUPPORTED_HEADERS = ("mcp-session-id", "mcp-method", "mcp-name", "last-event-id")
-_ID = re.compile(r"[ -~]{1,128}")
+_ID = re.compile(r"[^\x00-\x1f\x7f]{1,128}")
 
 
 def _accepts_streamable_http(header):
@@ -63,11 +63,16 @@ async def dispatch_native(request, body, context, *, definitions, call_tool, ins
         return Response(status_code=400, headers=_NO_STORE)
     params = body.get("params", {})
     if not isinstance(params, dict):
-        return error(types.INVALID_PARAMS, "Invalid parameters", request_id)
+        return (Response(status_code=400, headers=_NO_STORE) if notification
+                else error(types.INVALID_PARAMS, "Invalid parameters", request_id))
     if notification:
         # Stateless resources never issue session IDs or server requests. There
         # is no persisted lifecycle or cross-request cancellation channel.
-        if method == "notifications/initialized" and not params:
+        if method == "notifications/initialized":
+            try:
+                types.InitializedNotificationParams.model_validate(params, by_alias=True, by_name=False)
+            except ValidationError:
+                return Response(status_code=400, headers=_NO_STORE)
             return Response(status_code=202, headers=_NO_STORE)
         if method == "notifications/cancelled":
             try:
