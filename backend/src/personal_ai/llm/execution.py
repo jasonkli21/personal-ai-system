@@ -16,7 +16,10 @@ from time import monotonic
 from uuid import uuid4
 
 import anyio
+import httpx
+from pydantic import SecretStr
 
+from personal_ai.auth.scope import current_request_scope
 from personal_ai.llm import synthetic_reasoning
 from personal_ai.llm.client import (
     BoundedTextStream,
@@ -29,7 +32,9 @@ from personal_ai.llm.disclosure import revalidate_disclosure
 from personal_ai.llm.errors import LLMInvalidConfigurationError, LLMInvalidRequestError
 from personal_ai.llm.fake import FakeLLMClient
 from personal_ai.llm.litellm.profiles import _validate_inference_context
+from personal_ai.llm.litellm.transport import _bounded_timeout
 from personal_ai.llm.preparation import prepare_bounded_input, require_matching_endpoint
+from personal_ai.llm.strict_free import FIXTURE_KEY, GeminiFixture, payload_digest
 from personal_ai.llm.workflow_fixture import fixture_attempt
 from personal_ai.reasoning.policy import Ceilings, deny, resolve_policy
 from personal_ai.routing.contracts import CountRequirement, EndpointCandidateRequirements
@@ -154,7 +159,8 @@ class LocalFakeGeneration(FakeLLMClient):
 class SendAccounting:
     """Recheck disclosure at physical reservation, then use the existing quota ledger."""
 
-    def __init__(self, ledger):
+    def __init__(self, ledger, *, fixture_only=False):
+        self.fixture_only = fixture_only
         self.ledger = ledger
         self.endpoint_profile_resolver = ledger.endpoint_profile_resolver
 
@@ -165,15 +171,21 @@ class SendAccounting:
         authority = _send_authority.get()
         if authority is None:
             raise LLMInvalidRequestError("inference send authority is required")
-        admission, requirements = authority
         revalidate_disclosure()
-        current = admission.check(requirements)
+        admission, requirements, digest = authority
+        current = admission.check(requirements, digest)
         if (
             invocation.endpoint.endpoint_profile_id != current.endpoint_profile_id
             or invocation.endpoint.profile_version != current.profile_version
             or invocation.operation not in requirements.required_capabilities
         ):
             raise LLMInvalidRequestError("inference send authority mismatch")
+        if self.fixture_only:
+            scope = current_request_scope()
+            if (invocation.owner_id, invocation.application_id, invocation.workspace_id) != (
+                scope.owner_id, scope.application_id, scope.workspace_id,
+            ):
+                raise LLMInvalidRequestError("inference accounting scope mismatch")
         return requirements
 
     def reserve_attempt(self, invocation, attempt, *, max_attempts):
@@ -201,17 +213,22 @@ class SendAccounting:
 
 
 class Admission:
-    def __init__(self, profile, usage, *, credential_getter=None, credential_fingerprint=None, local=False):
+    def __init__(
+        self, profile, usage, *, credential_getter=None, credential_fingerprint=None,
+        local=False, fixture=None, settings=None,
+    ):
         self.profile = profile
         self.usage = usage
         self.bound = None
         self.local = local
+        self.fixture = fixture
+        self.settings = settings
         self.credential_getter = credential_getter
         self.credential_fingerprint = credential_fingerprint
 
-    def check(self, requirements):
+    def check(self, requirements, digest=None):
         try:
-            current = self._check(requirements)
+            current = self._check(requirements, digest)
         except Exception:
             emit(
                 Event.ADMISSION, State.DENIED, reason=Reason.ENDPOINT_POLICY,
@@ -221,7 +238,7 @@ class Admission:
         emit(Event.ADMISSION, State.OK, operation=next(iter(requirements.required_capabilities)))
         return current
 
-    def _check(self, requirements):
+    def _check(self, requirements, digest):
         # A mutable Settings object can be rotated after composition. Do not
         # allow the endpoint facts captured for one credential to authorize a
         # later physical count/send using another value. Keep only a one-way
@@ -260,22 +277,20 @@ class Admission:
         except EndpointRegistryError:
             raise LLMInvalidConfigurationError("inference endpoint is not admissible") from None
         now = datetime.now(UTC)
-        attestation = current.strict_free_attestation
         if (
-            current.data_use_policy.status != "approved"
+            self.fixture is None
+            or current.data_use_policy.status != "approved"
             or not current.data_use_policy.policy_reference
-            or attestation is None
-            or attestation.verified_at is None or attestation.valid_until is None
-            or not attestation.verified_at <= now < attestation.valid_until
         ):
             raise LLMInvalidConfigurationError("current inference preflight is required")
+        self.fixture.check(current, requirements, digest, self.settings, now)
         self.bound = current.ref
         return current
 
     @contextmanager
-    def authorize(self, requirements):
-        self.check(requirements)
-        token = _send_authority.set((self, requirements))
+    def authorize(self, requirements, digest=None):
+        self.check(requirements, digest)
+        token = _send_authority.set((self, requirements, digest))
         try:
             yield
         finally:
@@ -316,8 +331,15 @@ class SelectedCounter:
             input_tokens=profile.context_limit_tokens,
             count=CountRequirement(structured_schema_id=schema_id),
         )
-        with self.admission.authorize(requirements):
+        digest = None
+        if self.admission.fixture:
+            messages = tuple(messages)
+            digest = payload_digest(messages, response_schema)
+        with self.admission.authorize(requirements, digest):
             result = self.delegate.count_with_timeout(messages, timeout_seconds, **kwargs)
+            if self.admission.fixture:
+                revalidate_disclosure()
+                self.admission.check(requirements, digest)
         emit(Event.COUNT, State.OK, input_tokens=result.tokens, units="reported")
         return result
 
@@ -356,14 +378,15 @@ class SelectedGeneration:
             input_tokens=max(1, input_limit), output_tokens=max_output_tokens,
             structured_schema_id=schema_identity(schema),
         )
+        digest = payload_digest(messages, schema) if self.admission and self.admission.fixture else None
         if self.admission:
-            self.admission.check(requirements)
+            self.admission.check(requirements, digest)
         prepared = prepare_bounded_input(
             messages, self.counter, generator=self, input_limit=input_limit,
             timeout_seconds=timeout_seconds, response_schema=schema,
             inference_context=inference_context,
         )
-        return requirements.model_copy(update={"input_tokens": prepared.token_count.tokens}), prepared
+        return requirements.model_copy(update={"input_tokens": prepared.token_count.tokens}), prepared, digest
 
     def reasoning_policy(self, request):
         profile = self.admission.profile if self.admission else None
@@ -400,7 +423,10 @@ class SelectedGeneration:
         reasoning=None,
     ):
         start = monotonic()
-        requirements, prepared = await anyio.to_thread.run_sync(partial(
+        if self.admission and self.admission.fixture:
+            messages = tuple(messages)
+            timeout_seconds = _bounded_timeout(max_output_tokens, timeout_seconds, self.settings)
+        requirements, prepared, digest = await anyio.to_thread.run_sync(partial(
             self._prepare, messages, "streaming", max_output_tokens, timeout_seconds, inference_context,
             reasoning=reasoning,
         ))
@@ -420,8 +446,13 @@ class SelectedGeneration:
                 try:
                     # Do not leave a ContextVar binding suspended across yield.
                     if self.admission:
-                        with self.admission.authorize(requirements):
+                        with self.admission.authorize(requirements, digest):
+                            if self.admission.fixture:
+                                revalidate_disclosure()
                             event = await anext(iterator)
+                            if self.admission.fixture:
+                                revalidate_disclosure()
+                                self.admission.check(requirements, digest)
                     else:
                         event = await anext(iterator)
                 except StopAsyncIteration:
@@ -441,8 +472,11 @@ class SelectedGeneration:
 
     def _complete(self, messages, *, max_output_tokens, timeout_seconds, inference_context=None, response_schema=None):
         start = monotonic()
+        if self.admission and self.admission.fixture:
+            messages = tuple(messages)
+            timeout_seconds = _bounded_timeout(max_output_tokens, timeout_seconds, self.settings)
         operation = "structured_generation" if response_schema is not None else "bounded_generation"
-        requirements, prepared = self._prepare(
+        requirements, prepared, digest = self._prepare(
             messages, operation, max_output_tokens, timeout_seconds, inference_context, response_schema
         )
         kwargs = {
@@ -458,8 +492,12 @@ class SelectedGeneration:
             method = self.delegate.generate_structured
             kwargs["response_schema"] = response_schema
         if self.admission:
-            with self.admission.authorize(requirements):
-                return method(messages, **kwargs)
+            with self.admission.authorize(requirements, digest):
+                result = method(messages, **kwargs)
+                if self.admission.fixture:
+                    revalidate_disclosure()
+                    self.admission.check(requirements, digest)
+                return result
         return method(messages, **kwargs)
 
     def complete(self, messages, **kwargs):
@@ -479,7 +517,7 @@ class ExecutionPair:
     counter: SelectedCounter
 
 
-def compose_pair(settings, usage=None, *, profile=None):
+def compose_pair(settings, usage=None, *, profile=None, gemini_fixture: GeminiFixture | None = None):
     selected = profile or settings.inference_profile
     if settings.inference_cost_mode not in {"offline_fake", "strict_free", "local_only"}:
         raise LLMInvalidConfigurationError("paid dispatch requires enforceable monetary admission")
@@ -521,15 +559,25 @@ def compose_pair(settings, usage=None, *, profile=None):
 
         if usage is None or getattr(usage, "endpoint_profile_resolver", None) is None:
             raise LLMInvalidConfigurationError("canonical inference accounting is required")
-        ledger = SendAccounting(usage)
-        generator = GeminiLLMClient(settings, usage_accounting=ledger)
-        counter = LiteLLMTokenCounter(settings, usage_accounting=ledger)
+        if gemini_fixture is None or type(gemini_fixture.transport) is not httpx.MockTransport:
+            raise LLMInvalidConfigurationError("live strict-free Gemini admission is unavailable")
+        fixture_settings = settings.model_copy(update={"ai_api_key": SecretStr(FIXTURE_KEY)})
+        ledger = SendAccounting(usage, fixture_only=True)
+        transport_factory = lambda: gemini_fixture.transport
+        generator = GeminiLLMClient(
+            fixture_settings, usage_accounting=ledger, sync_transport_factory=transport_factory,
+            async_transport_factory=transport_factory,
+        )
+        counter = LiteLLMTokenCounter(
+            fixture_settings, usage_accounting=ledger, sync_transport_factory=transport_factory,
+        )
         credential = settings.ai_api_key.get_secret_value()
         admission = Admission(
             generator.endpoint_profile,
             usage,
             credential_getter=lambda: settings.ai_api_key.get_secret_value(),
             credential_fingerprint=sha256(credential.encode()).digest(),
+            fixture=gemini_fixture, settings=settings,
         )
     selected_counter = SelectedCounter(counter, admission)
     return ExecutionPair(

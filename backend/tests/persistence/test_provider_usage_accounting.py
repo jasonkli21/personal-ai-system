@@ -23,6 +23,7 @@ from personal_ai.usage.contracts import (
     UsageAdmissionDenied,
 )
 from personal_ai.usage.quota import QuotaObservation as QuotaBucket
+from tests.test_inference_execution import legacy  # noqa: F401 - reused pytest fixture.
 from tests.test_research_provider import operation as search_operation
 
 pytestmark = pytest.mark.persistence_integration
@@ -882,3 +883,52 @@ def test_shared_endpoint_reservation_and_settlement_follow_one_lock_order(postgr
         assert admitted.result(timeout=10).attempt_id == incoming_attempt.attempt_id
         settled.result(timeout=10)
     assert _bucket_state(postgres_database, bucket.bucket_id)[-2:] == (2, 1)
+
+
+def test_gemini_fixture_wire_shares_native_quota_and_blocks_after_unknown(postgres_database, legacy):  # noqa: F811
+    from personal_ai.auth.scope import (
+        bind_request_scope,
+        current_request_scope,
+        reset_request_scope,
+    )
+    from personal_ai.llm.errors import LLMRateLimitedError, LLMUnavailableError
+    from personal_ai.usage.profiles import EndpointProfileResolver
+    from tests.test_inference_execution import MESSAGES, PUBLIC, install_transport, response
+
+    def usage_factory(registry):
+        return PostgresProviderUsageAccounting(
+            postgres_database, endpoint_profile_resolver=EndpointProfileResolver(registry),
+        )
+
+    _, _, pair = legacy(usage_factory=usage_factory, quota_limit=2)
+    paths = []
+
+    def provider(request):
+        paths.append(request.url.path)
+        if request.url.path.endswith(":countTokens"):
+            return response(request)
+        raise httpx.ReadError("synthetic connection lost")
+
+    install_transport(pair, provider)
+    args = {"max_output_tokens": 10, "timeout_seconds": 15, "inference_context": PUBLIC}
+    with pytest.raises(LLMUnavailableError):
+        pair.generator.complete(MESSAGES, **args)
+    with pytest.raises(LLMUnavailableError, match="usage budget"):
+        pair.generator.complete(MESSAGES, **args)
+    token = bind_request_scope(current_request_scope().model_copy(update={"request_id": "fresh-root"}))
+    try:
+        with pytest.raises(LLMRateLimitedError):
+            pair.generator.complete(MESSAGES, **args)
+    finally:
+        reset_request_scope(token)
+    assert [path.rsplit(":", 1)[1] for path in paths] == ["countTokens", "generateContent"]
+    with postgres_database.connection() as connection:
+        rows = connection.execute(
+            "SELECT i.operation, a.status, r.state, r.reserved_units, r.settled_units "
+            "FROM provider_invocations i JOIN provider_attempts a USING(invocation_id) "
+            "JOIN provider_quota_reservations r USING(attempt_id) ORDER BY i.operation"
+        ).fetchall()
+    assert rows == [
+        ("bounded_generation", "unknown", "settled", 1, 1),
+        ("token_counting", "success", "settled", 1, 1),
+    ]

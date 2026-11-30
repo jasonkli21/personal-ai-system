@@ -136,6 +136,7 @@ class _TransportState:
     request_model_id: str | None = None
     sdk_usage_supplemented: bool = False
     required_schema: Mapping[str, object] | None = None
+    fixture_request: Mapping[str, object] | None = None
     deadline: float | None = None
     embedding_texts: tuple[str, ...] | None = None
     sse_line_buffer: bytearray = field(default_factory=bytearray)
@@ -160,6 +161,33 @@ class _TransportState:
     invocation_finalized: bool = False
     accounting_violation: str | None = None
 
+    @property
+    def fixture_only(self) -> bool:
+        return getattr(self.usage_accounting, "fixture_only", False) is True
+
+    def check_fixture_transport(self, inner) -> None:
+        if self.fixture_only and type(inner) is not httpx.MockTransport:
+            self.violation = "endpoint"
+            raise _TransportFault("endpoint")
+
+    def check_fixture_send(self) -> None:
+        if self.fixture_only:
+            self.usage_accounting.check_send(self.invocation)
+            self._check_deadline()
+
+    def check_fixture_usage(self, usage: UsageMetadata | None) -> None:
+        if not self.fixture_only:
+            return
+        units = dict(self.active_attempt.reservation_units) if self.active_attempt else {}
+        if (
+            usage is None or usage.source != "provider"
+            or usage.input_tokens is None or usage.output_tokens is None or usage.total_tokens is None
+            or usage.input_tokens != units.get("input_tokens")
+            or usage.output_tokens > units.get("output_tokens", 0)
+            or usage.total_tokens != usage.input_tokens + usage.output_tokens
+        ):
+            raise LLMInvalidResponseError("strict-free fixture usage is missing or exceeds its bound")
+
     def record_request(self, request: httpx.Request) -> None:
         if not _request_is_approved(
             request, self.profile, self.operation, self.streaming, self.request_model_id
@@ -174,6 +202,19 @@ class _TransportState:
         if content_length is not None and content_length > _MAX_REQUEST_BYTES:
             self.violation = "request_size"
             raise _TransportFault("request_size")
+        if self.fixture_only:
+            try:
+                approved = (
+                    len(request.content) <= _MAX_REQUEST_BYTES
+                    and self.fixture_request is not None
+                    and json.loads(request.content) == self.fixture_request
+                    and request.headers.get("x-goog-api-key") == self.profile.api_key
+                )
+            except (UnicodeDecodeError, json.JSONDecodeError, httpx.RequestNotRead):
+                approved = False
+            if not approved:
+                self.violation = "endpoint"
+                raise _TransportFault("endpoint")
         if self.required_schema is not None:
             try:
                 request_body = json.loads(request.content)
@@ -581,7 +622,10 @@ class _BoundedAsyncTransport(httpx.AsyncBaseTransport):
         self._state = state
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        self._state.check_fixture_transport(self._inner)
         await self._state.arecord_request(request)
+        if self._state.fixture_only:
+            await anyio.to_thread.run_sync(self._state.check_fixture_send)
         try:
             response = await self._inner.handle_async_request(request)
         except (httpx.ConnectError, httpx.RemoteProtocolError):
@@ -692,7 +736,9 @@ class _BoundedSyncTransport(httpx.BaseTransport):
         self._state = state
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
+        self._state.check_fixture_transport(self._inner)
         self._state.record_request(request)
+        self._state.check_fixture_send()
         response = self._inner.handle_request(request)
         try:
             self._state._check_deadline()

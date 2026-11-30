@@ -37,6 +37,8 @@ def _state_error_outcome(state: Any, error: BaseException) -> str:
         }:
             return "rate_limited"
         return "rejected"
+    if state.fixture_only and state.active_attempt is not None:
+        return "unknown"
     return _outcome_for_error(error, state.response_status)
 
 

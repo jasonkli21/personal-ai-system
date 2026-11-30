@@ -36,7 +36,7 @@ from personal_ai.storage import (
 )
 from personal_ai.usage.trace import Trace
 
-from .test_inference_execution import legacy, scope, settings
+from .test_inference_execution import gemini_fixture_pair, scope, settings
 from .test_local_inference import runtime as local_runtime  # noqa: F401 - shared fixture
 
 BUDGET = {
@@ -487,7 +487,7 @@ def test_local_canonical_physical_admission(local_runtime, monkeypatch, fault): 
     {"tier_verified": False}, {"quota_membership": "unknown"},
 ])
 def test_hosted_plain_and_native_are_unavailable_before_count(monkeypatch, facts):
-    config, ledger, pair = legacy(**facts)
+    config, ledger, pair = gemini_fixture_pair(**facts)
     config.reasoning_enabled = True
     service, _, messages, cid = setup(config, pair)
 

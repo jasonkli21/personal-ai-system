@@ -165,12 +165,13 @@ def _parse_generation_wire(
     *,
     streaming: bool,
     require_completed: bool,
+    include_thoughts: bool = False,
 ) -> _WireMetadata:
     if not require_completed or not raw:
         raise LLMInvalidResponseError("language model response was not fully received")
     if profile.provider == "gemini":
         payloads, _done = _parse_sse(raw) if streaming else (_json_payloads(raw), False)
-        return _parse_gemini_payloads(profile, payloads)
+        return _parse_gemini_payloads(profile, payloads, include_thoughts=include_thoughts)
     if streaming:
         payloads, done = _parse_sse(raw)
         return _parse_openai_payloads(profile, payloads, done=done)
@@ -234,7 +235,7 @@ def _consume_sse_event(
 
 
 def _parse_gemini_payloads(
-    profile: _ProviderProfile, payloads: Sequence[Mapping[str, Any]]
+    profile: _ProviderProfile, payloads: Sequence[Mapping[str, Any]], *, include_thoughts: bool,
 ) -> _WireMetadata:
     model: str | None = None
     reason: str | None = None
@@ -259,7 +260,10 @@ def _parse_gemini_payloads(
                             "language model emitted conflicting terminal metadata"
                         )
                     reason = candidate_reason
-        usage = _gemini_usage(payload.get("usageMetadata")) or usage
+        reported = _gemini_usage(payload.get("usageMetadata"), include_thoughts=include_thoughts)
+        if include_thoughts and "usageMetadata" in payload and reported is None:
+            raise LLMInvalidResponseError("language model reported invalid Gemini usage")
+        usage = reported or usage
     if model is None:
         raise LLMInvalidResponseError("language model response omitted its model identity")
     if refused:
@@ -338,11 +342,16 @@ def _gemini_reason(value: Any) -> str | None:
     return normalized if normalized not in {"", "NONE", "0"} else None
 
 
-def _gemini_usage(raw: Any) -> UsageMetadata | None:
+def _gemini_usage(raw: Any, *, include_thoughts: bool = False) -> UsageMetadata | None:
     if not isinstance(raw, Mapping):
         return None
     input_tokens = _parse_non_negative_int(raw.get("promptTokenCount"))
     output_tokens = _parse_non_negative_int(raw.get("candidatesTokenCount"))
+    if include_thoughts and "thoughtsTokenCount" in raw:
+        thoughts = _parse_non_negative_int(raw["thoughtsTokenCount"])
+        if thoughts is None or output_tokens is None:
+            raise LLMInvalidResponseError("language model reported invalid thought usage")
+        output_tokens += thoughts
     total_tokens = _parse_non_negative_int(raw.get("totalTokenCount"))
     if input_tokens is output_tokens is total_tokens is None:
         return None

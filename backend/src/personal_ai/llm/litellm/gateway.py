@@ -218,6 +218,8 @@ class LiteLLMGenerationClient:
                 max_output_tokens=max_output_tokens,
             ),
         )
+        if state.fixture_only:
+            state.fixture_request = _gemini_fixture_generation_body(self._profile, messages, max_output_tokens)
         handler, client = await self._make_async_handler(state, duration)
         stream: Any | None = None
         context_token = self._set_cloudflare_context(handler)
@@ -247,6 +249,7 @@ class LiteLLMGenerationClient:
                 bytes(state.raw_body),
                 streaming=True,
                 require_completed=state.response_complete,
+                include_thoughts=state.fixture_only,
             )
             status = wire.status
             if status == "success" and not has_non_whitespace_text:
@@ -262,6 +265,10 @@ class LiteLLMGenerationClient:
                 invocation_id=(str(state.invocation.invocation_id) if state.invocation else None),
                 attempt_ids=tuple(state.attempt_ids),
             )
+            if state.fixture_only:
+                if status != "success":
+                    raise LLMInvalidResponseError("strict-free fixture stream is incomplete")
+                state.check_fixture_usage(wire.usage)
             await state.asettle_current(
                 status,
                 error_code=metadata.error_code,
@@ -353,6 +360,8 @@ class LiteLLMGenerationClient:
                 max_output_tokens=max_output_tokens,
             ),
         )
+        if state.fixture_only:
+            state.fixture_request = _gemini_fixture_generation_body(self._profile, messages, max_output_tokens)
         handler, client = self._make_sync_handler(state, duration)
         context_token = self._set_cloudflare_context(handler)
         try:
@@ -373,6 +382,7 @@ class LiteLLMGenerationClient:
                 bytes(state.raw_body),
                 streaming=False,
                 require_completed=state.response_complete,
+                include_thoughts=state.fixture_only,
             )
             text = _sdk_completion_text(response)
             status = wire.status
@@ -404,6 +414,10 @@ class LiteLLMGenerationClient:
                     attempt_ids=tuple(state.attempt_ids),
                 ),
             )
+            if state.fixture_only:
+                if status != "success":
+                    raise LLMInvalidResponseError("strict-free fixture generation is incomplete")
+                state.check_fixture_usage(wire.usage)
             state.settle_current(
                 result.metadata.status,
                 error_code=result.metadata.error_code,
@@ -658,6 +672,8 @@ class LiteLLMTokenCounter:
             or timeout <= 0
         ):
             raise LLMInvalidRequestError("token count deadline is invalid")
+        timeout = min(timeout, self.settings.request_timeout_seconds)
+        deadline = monotonic() + timeout
         body = _gemini_generation_body(self._profile, messages, response_schema=response_schema)
         request_body = {
             "generateContentRequest": {
@@ -671,9 +687,11 @@ class LiteLLMTokenCounter:
             False,
             _MAX_COUNT_RESPONSE_BYTES,
             required_schema=response_schema,
-            deadline=monotonic() + timeout,
+            deadline=deadline,
             **self._usage_state_arguments(messages),
         )
+        if state.fixture_only:
+            state.fixture_request = request_body
         handler_type = _sdk_http_handler_types(_load_litellm())[1]
         handler = handler_type(timeout=timeout)
         handler.client.close()
@@ -711,6 +729,10 @@ class LiteLLMTokenCounter:
             token_count = payload.get("totalTokens", payload.get("total_tokens"))
             if isinstance(token_count, bool) or not isinstance(token_count, int) or token_count < 0:
                 raise LLMInvalidResponseError("provider token count was invalid")
+            if state.fixture_only and (
+                state.active_attempt is None or not 1 <= token_count <= state.active_attempt.reserved_tokens
+            ):
+                raise LLMInvalidResponseError("strict-free fixture count exceeds its bound")
             result = TokenCount(
                 token_count,
                 "provider",
@@ -963,6 +985,12 @@ async def _iterate_sdk_stream(stream: Any, deadline: float):
         except StopAsyncIteration:
             return
         yield chunk
+
+
+def _gemini_fixture_generation_body(profile, messages, max_output_tokens):
+    body = _gemini_generation_body(profile, messages, response_schema=None)
+    body.setdefault("generationConfig", {})["max_output_tokens"] = max_output_tokens
+    return body
 
 
 def _gemini_generation_body(

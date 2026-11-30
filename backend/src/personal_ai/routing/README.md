@@ -14,3 +14,10 @@ Routing tests live in `backend/tests/test_routing_*.py`, `backend/tests/test_pro
 Adaptive routing adds shadow recommendations behind `RoutingStrategy`. The normal persistence factory composes the registry, quota accounting, explicit authorization, and configured strategy. Its default remains the quota-aware baseline; shadow evaluation cannot dispatch. No user workflow consumes adaptive routing while membership/revocation and provider-neutral dispatch acceptance remain open.
 
 The synchronous strategy registry accepts only reviewed implementations declaring the bounded-pure execution contract. The measured 5 ms threshold is post-hoc and is not a timeout. Schema 6 records endpoint digests, bounded feature identity, and optional compact shadow metadata inside existing decision JSON. Historical schemas remain readable for deterministic replay and are excluded from feature training when decision-time identity is missing. No SQL schema change is needed. See the [ranking experiment](../../../../experiments/ranking/README.md).
+
+The [strict-free preflight fixture](../../../../docs/context-inference-integration/strict-free-inference.md)
+uses registry admission and exact owner/app narrowing for a single Gemini member.
+The selected pair owns physical count and generation reservations. Canonical route
+decisions and claim/replay are exercised separately with synthetic endpoints, so
+routing claims do not duplicate the selected pair's reservations. Live provider
+admission remains held.

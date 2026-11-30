@@ -19,6 +19,15 @@ If no verified free route exists, stop with an actionable, content-free `no_auth
 
 Quota exhaustion does not trigger paid or plan fallback. A new account makes zero paid and subscription calls by default.
 
+## Private strict-free execution witness
+
+The [preflight fixture](strict-free-inference.md) validates exact `inference-policy-v2`
+owner consent, current route grant, app narrowing, and verified synthetic profile
+facts for a source-free public Gemini Developer API turn. It accounts separately
+for count and generation. Normal selected-profile composition denies live Gemini
+admission. Groq and Workers AI remain blocked by the exact preflight counter
+requirement. No configuration flag grants live inference authority.
+
 ## Owner policy shape
 
 The following is a complete example of a future custom policy. It is not accepted by the current factory. Null values are explicit denial. `models` and `recipients` are additional restrictions and cannot expand the exact endpoint consent.
