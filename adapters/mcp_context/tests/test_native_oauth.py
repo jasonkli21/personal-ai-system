@@ -137,24 +137,30 @@ def test_scripted_issuer_contract(family):
             request = registration | {"grant_type": "authorization_code", "code_verifier": verifier}
             token_endpoint = metadata["token_endpoint"]
             code = await get_code()
+            client_auth = (issuer.client, issuer.secret) if issuer.secret else None
             if issuer.secret:
                 assert metadata["token_endpoint_auth_methods_supported"] == ["client_secret_basic"]
                 failure = await oauth.post(token_endpoint, data=request | {"code": code},
                                            auth=(issuer.client, "wrong-secret"))
-                assert failure.status_code == 401
+                assert failure.status_code == 401 and failure.json()["error"] == "invalid_client"
+                missing = await oauth.post(token_endpoint, data=request | {"code": code})
+                assert missing.status_code == 401 and missing.json()["error"] == "invalid_client"
             for mismatch in ({"client_id": "other"}, {"redirect_uri": redirect + "/other"},
                              {"resource": provider}, {"code_verifier": token_urlsafe(48)},
                              {"grant_type": "refresh_token"}):
-                assert (await oauth.post(token_endpoint, data=request | {"code": code} | mismatch)).status_code == 400
+                failure = await oauth.post(
+                    token_endpoint, data=request | {"code": code} | mismatch, auth=client_auth,
+                )
+                assert failure.status_code == 400 and failure.json()["error"] == "invalid_request"
             host.pas.now += timedelta(seconds=30)
-            assert (await oauth.post(token_endpoint, data=request | {"code": code})).status_code == 400
+            assert (await oauth.post(token_endpoint, data=request | {"code": code}, auth=client_auth)).status_code == 400
 
             async def exchange():
                 data = request | {"code": await get_code()}
                 exchanged = await oauth.post(token_endpoint, data=data,
-                                             auth=(issuer.client, issuer.secret) if issuer.secret else None)
+                                             auth=client_auth)
                 assert exchanged.status_code == 200 and "refresh_token" not in exchanged.json()
-                assert (await oauth.post(token_endpoint, data=data)).status_code == 400
+                assert (await oauth.post(token_endpoint, data=data, auth=client_auth)).status_code == 400
                 return exchanged.json()["access_token"]
 
             credential = await exchange()
@@ -162,7 +168,7 @@ def test_scripted_issuer_contract(family):
             assert (await invoke(resource, host.resource, query="Demo"))["structuredContent"]["results"]
             assert (await oauth.post(metadata["revocation_endpoint"], data={
                 "client_id": issuer.client, "token": credential,
-            })).status_code == 200
+            }, auth=client_auth)).status_code == 200
             assert (await post(resource, host.resource, "tools/list")).status_code == 401
             resource.headers["Authorization"] = f"Bearer {await exchange()}"
             assert (await invoke(resource, host.resource, query="Demo"))["structuredContent"]["results"]

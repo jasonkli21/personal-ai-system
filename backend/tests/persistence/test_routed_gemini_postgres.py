@@ -1,0 +1,255 @@
+"""Native joined witness through the authenticated shared consumer entry point."""
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
+import httpx
+import pytest
+
+from personal_ai.llm.client import InferenceContext
+from personal_ai.llm.errors import LLMInvalidRequestError
+from tests.app_context_support.routed_gemini import PROMPT, PUBLIC_MESSAGES, RoutedGemini
+from tests.app_context_support.shared import READING_APP, TRAVEL_APP
+from tests.persistence.test_shared_application_service_postgres import (
+    RecoveryWitness,
+    query,
+    shared_db,
+    shared_factory,
+    snapshot_database,
+)
+from tests.test_inference_execution import response
+from tests.test_shared_application_service import B, body, create, post, provision, status
+
+__all__ = ["shared_db", "shared_factory"]
+pytestmark = pytest.mark.persistence_integration
+
+
+def make_host(shared_factory, shared_db, receiver, **kwargs):
+    host = shared_factory(
+        selected=(READING_APP, TRAVEL_APP),
+        public_fixture=READING_APP.app,
+        generation=lambda host: RoutedGemini(host, shared_db, receiver, **kwargs),
+    )
+    target = provision(host, READING_APP, workspace=None, grant=False)
+    host.generation.approve(target.principal)
+    return host, target
+
+
+def attempts(database):
+    return query(
+        database,
+        """
+        SELECT i.operation, a.status, a.dispatch_claimed_at IS NOT NULL, a.reserved_tokens,
+               a.input_tokens, a.output_tokens, a.usage_confidence
+        FROM provider_attempts a JOIN provider_invocations i USING (invocation_id)
+        ORDER BY a.started_at
+    """,
+    )
+
+
+def test_joined_completion_and_original_key_replay(shared_factory, shared_db):
+    arrivals = []
+
+    def receiver(request):
+        arrivals.append((request.url, json.loads(request.content)))
+        return response(request)
+
+    host, target = make_host(shared_factory, shared_db, receiver)
+    conversation = create(host, target)
+    payload = body(content=PROMPT)
+    first = post(host, target, conversation, "continue", payload)
+    assert first.status_code == 200 and "response.completed" in first.text, first.text
+    observed = status(host, target, conversation, payload)
+    assert observed.status_code == 200 and observed.json()["state"] == "completed"
+    replayed = post(host, target, conversation, "continue", payload)
+    assert replayed.status_code == 200 and "response.completed" in replayed.text
+    assert len(arrivals) == 2
+    (count_url, counted), (generate_url, generated) = arrivals
+    assert count_url.path.endswith(":countTokens") and generate_url.path.endswith(
+        ":generateContent"
+    )
+    assert count_url.host == generate_url.host == "generativelanguage.googleapis.com"
+    assert counted["generateContentRequest"]["contents"] == generated["contents"]
+    assert attempts(shared_db) == [
+        ("token_counting", "success", True, 128, 35, None, "exact"),
+        ("bounded_generation", "success", True, 135, 35, 1, "exact"),
+    ]
+    assert query(shared_db, "SELECT status, auxiliary_calls_used FROM routing_decisions") == [
+        ("closed", 1)
+    ]
+    assert query(
+        shared_db,
+        """
+        SELECT state, settled_units FROM provider_quota_reservations ORDER BY settled_units
+    """,
+    ) == [("settled", 1), ("settled", 1), ("settled", 35), ("settled", 36)]
+    wrong = provision(host, READING_APP, B, workspace=None, grant=False)
+    host.generation.approve(wrong.principal)
+    assert status(host, wrong, conversation, payload).status_code == 404
+    crossed = provision(host, TRAVEL_APP, grant=False)
+    assert post(host, crossed, conversation, "continue", payload).status_code == 403
+    host.generation.grants = ()
+    assert status(host, target, conversation, payload).status_code == 403
+    assert post(host, target, conversation, "continue", payload).status_code == 403
+    assert len(arrivals) == 2
+
+
+@pytest.mark.parametrize(
+    "fault", ["changed-input", "revoke-after-count", "ambiguous", "usage", "quota"]
+)
+def test_partial_turn_cannot_repeat_physical_send(shared_factory, shared_db, fault):
+    arrivals = []
+    local = {}
+
+    def receiver(request):
+        operation = request.url.path.split(":")[-1]
+        arrivals.append(operation)
+        if fault == "revoke-after-count":
+            local["host"].generation.grants = ()
+        if operation == "generateContent":
+            if fault == "ambiguous":
+                raise httpx.ReadTimeout("synthetic response lost")
+            if fault == "usage":
+                returned = response(request).json()
+                del returned["usageMetadata"]
+                return httpx.Response(200, json=returned)
+        return response(request)
+
+    host, target = make_host(
+        shared_factory, shared_db, receiver, quota_limit=1 if fault == "quota" else 20
+    )
+    local["host"] = host
+    conversation = create(host, target)
+    payload = body(content="Different synthetic content." if fault == "changed-input" else PROMPT)
+    first = post(host, target, conversation, "continue", payload)
+    assert "response.completed" not in first.text
+    observed = status(host, target, conversation, payload)
+    assert observed.status_code == 403 or observed.json()["state"] == "unknown"
+    again = post(host, target, conversation, "continue", payload)
+    assert "response.completed" not in again.text
+    expected = {
+        "changed-input": [],
+        "revoke-after-count": ["countTokens"],
+        "ambiguous": ["countTokens", "generateContent"],
+        "usage": ["countTokens", "generateContent"],
+        "quota": ["countTokens"],
+    }
+    assert arrivals == expected[fault]
+    rows = attempts(shared_db)
+    assert len(rows) == len(arrivals)
+    if fault in {"ambiguous", "usage", "revoke-after-count"}:
+        assert rows[-1][1:3] == ("unknown", True)
+        assert query(
+            shared_db,
+            """
+            SELECT settled_units FROM provider_quota_reservations
+                WHERE unit = 'tokens' AND state = 'uncertain'
+        """,
+        ) == [(128 if fault == "revoke-after-count" else 135,)]
+
+
+def test_native_shared_project_contention_never_oversubscribes(shared_factory, shared_db):
+    arrivals = []
+    both_counts = Barrier(2, timeout=4)
+
+    def receiver(request):
+        operation = request.url.path.split(":")[-1]
+        arrivals.append(operation)
+        if operation == "countTokens":
+            both_counts.wait()
+        return response(request)
+
+    host, first = make_host(shared_factory, shared_db, receiver, quota_limit=3)
+    host.add_binding(READING_APP.app, audience="reading-second-client")
+    other = host.token(READING_APP, B, audience="reading-second-client")
+    second = provision(host, READING_APP, B, workspace=None, grant=False, token=other)
+    host.generation.approve(second.principal)
+    cases = [(target, create(host, target), body(content=PROMPT)) for target in (first, second)]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        pending = [
+            pool.submit(post, host, target, conversation, "continue", payload)
+            for target, conversation, payload in cases
+        ]
+        assert (
+            sum("response.completed" in future.result(timeout=15).text for future in pending) == 1
+        )
+    assert arrivals == ["countTokens", "countTokens", "generateContent"]
+    assert len(attempts(shared_db)) == 3
+    assert query(
+        shared_db,
+        """
+        SELECT consumed_units, reserved_units FROM provider_quota_bucket_windows
+        WHERE unit = 'requests'
+    """,
+    ) == [(len(arrivals), 0)]
+
+
+def test_joined_restore_quarantines_original_key(
+    shared_factory,
+    shared_db,
+    isolated_postgres_dsn,
+    tmp_path,
+):
+    witness = RecoveryWitness(tmp_path / "outside-database.json", shared_db)
+    arrivals = []
+
+    def receiver(request):
+        operation = request.url.path.split(":")[-1]
+        arrivals.append(operation)
+        if operation == "generateContent":
+            [(attempt_id,)] = query(
+                shared_db,
+                """
+                SELECT attempt_id FROM provider_attempts a JOIN provider_invocations i USING (invocation_id)
+                WHERE i.operation = 'bounded_generation' AND a.dispatch_claimed_at IS NOT NULL
+            """,
+            )
+            witness.write({"attempt": str(attempt_id), "tombstone": None})
+            raise httpx.ReadTimeout("synthetic reply lost")
+        return response(request)
+
+    host, target = make_host(shared_factory, shared_db, receiver, recovery_current=witness.current)
+    conversation, payload = create(host, target), body(content=PROMPT)
+    with snapshot_database(shared_db, isolated_postgres_dsn) as restored:
+        assert (
+            "response.completed" not in post(host, target, conversation, "continue", payload).text
+        )
+        assert status(host, target, conversation, payload).json()["state"] == "unknown"
+        assert attempts(restored) == []
+        assert attempts(shared_db)[-1][1:3] == ("unknown", True)
+        witness.database = restored
+        assert status(host, target, conversation, payload).status_code == 403
+        assert post(host, target, conversation, "continue", payload).status_code == 403
+    assert arrivals == ["countTokens", "generateContent"]
+
+
+def test_nested_selected_count_is_denied_before_a_second_reservation(shared_factory, shared_db):
+    arrivals = []
+
+    def receiver(request):
+        arrivals.append(request.url.path.split(":")[-1])
+        return response(request)
+
+    host, target = make_host(shared_factory, shared_db, receiver)
+    denied = []
+
+    def nested(operation):
+        if operation == "token_counting":
+            with pytest.raises(LLMInvalidRequestError, match="current routing claim"):
+                host.generation.pair.counter.count(
+                    PUBLIC_MESSAGES,
+                    inference_context=InferenceContext(
+                        effective_sensitivity="public",
+                        maximum_sensitivity="public",
+                        policy_version="test",
+                    ),
+                )
+            denied.append(operation)
+
+    host.generation.before_wire = nested
+    result = post(host, target, create(host, target), "continue", body(content=PROMPT))
+    assert "response.completed" in result.text
+    assert denied == ["token_counting"]
+    assert arrivals == ["countTokens", "generateContent"]
+    assert len(attempts(shared_db)) == 2

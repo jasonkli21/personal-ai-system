@@ -6,6 +6,7 @@ No routing, retries, dynamic imports, paid admission or additional ledger lives 
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from contextlib import aclosing, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
@@ -40,12 +41,36 @@ from personal_ai.reasoning.policy import Ceilings, deny, resolve_policy
 from personal_ai.routing.contracts import CountRequirement, EndpointCandidateRequirements
 from personal_ai.routing.registry import EndpointRegistryError
 from personal_ai.usage.accounting import unit_reservations
+from personal_ai.usage.context import ClaimedProviderSend, current_claimed_provider_send
+from personal_ai.usage.contracts import AttemptResult
+from personal_ai.usage.profiles import from_profile
 from personal_ai.usage.trace import Event, Reason, State, emit
 
 PROFILE_VERSION = "pi3-execution-v1"
 # Code-reviewed installed factories only. Neither requests nor manifests extend this set.
 PROFILES = frozenset({"offline_fake", "offline_fake_alt", "legacy_gemini", "local_llama"})
 _send_authority: ContextVar[tuple | None] = ContextVar("execution_send_authority", default=None)
+
+
+@dataclass(slots=True)
+class RoutedFixtureCall:
+    claim: ClaimedProviderSend
+    accounting: SendAccounting
+    digest: str
+    revalidate: Callable[[], None]
+    result: AttemptResult | None = None
+    bound: bool = False
+
+    def consume(self) -> None:
+        self.revalidate()
+        self.accounting.check_send(self.claim.invocation)
+        if current_claimed_provider_send() is not self.claim or not self.claim.consume():
+            raise LLMInvalidRequestError("strict-free fixture claim is unavailable")
+
+
+_routed_fixture_call: ContextVar[RoutedFixtureCall | None] = ContextVar(
+    "strict_free_routed_fixture_call", default=None,
+)
 
 
 def schema_identity(schema):
@@ -187,6 +212,26 @@ class SendAccounting:
             ):
                 raise LLMInvalidRequestError("inference accounting scope mismatch")
         return requirements
+
+    def routed_call(self, invocation, messages, response_schema):
+        call = _routed_fixture_call.get()
+        if call is None:
+            if current_claimed_provider_send() is not None:
+                raise LLMInvalidRequestError("strict-free fixture requires the current routing claim")
+            return None
+        if (
+            not self.fixture_only
+            or call.accounting is not self
+            or call.bound
+            or invocation.operation != call.claim.invocation.operation
+            or (invocation.output_tokens_bound or 0) != call.claim.invocation.output_tokens_bound
+            or replace(invocation.endpoint, registry_version=None, registry_revision=None)
+            != call.claim.invocation.endpoint
+            or payload_digest(messages, response_schema) != call.digest
+        ):
+            raise LLMInvalidRequestError("strict-free fixture claim does not match the request")
+        call.bound = True
+        return call
 
     def reserve_attempt(self, invocation, attempt, *, max_attempts):
         requirements = self.check_send(invocation)
@@ -584,6 +629,59 @@ def compose_pair(settings, usage=None, *, profile=None, gemini_fixture: GeminiFi
         SelectedGeneration(generator, selected_counter, settings, admission), selected_counter
     )
 
+
+
+def execute_claimed_gemini_fixture(
+    pair, invocation, attempt, *, messages, requirements, timeout_seconds,
+    inference_context, revalidate,
+):
+    """Execute one synchronous mock call under an already committed routing claim."""
+    admission = pair.generator.admission
+    if admission is None or admission.fixture is None:
+        raise LLMInvalidRequestError("strict-free fixture admission is required")
+    claim = current_claimed_provider_send()
+    operation = invocation.operation
+    messages = tuple(ChatMessage(message.role, message.content) for message in messages)
+    if (
+        claim is None
+        or claim.invocation is not invocation
+        or claim.attempt is not attempt
+        or invocation.routing_decision_id is None
+        or invocation.endpoint != from_profile(admission.profile)
+        or operation not in {"token_counting", "bounded_generation"}
+        or requirements.required_capabilities != {operation}
+        or inference_context.effective_sensitivity != requirements.sensitivity
+        or requirements.input_tokens != invocation.input_tokens_estimate
+        or (requirements.output_tokens or 0) != invocation.output_tokens_bound
+        or attempt.reservation_units != unit_reservations(
+            input_tokens=invocation.input_tokens_estimate,
+            output_tokens=invocation.output_tokens_bound,
+        )
+        or _routed_fixture_call.get() is not None
+    ):
+        raise LLMInvalidRequestError("strict-free fixture claim does not match the request")
+    delegate = pair.counter.delegate if operation == "token_counting" else pair.generator.delegate
+    digest = payload_digest(messages, None)
+    call = RoutedFixtureCall(claim, delegate._usage_accounting, digest, revalidate)
+    with admission.authorize(requirements, digest):
+        token = _routed_fixture_call.set(call)
+        try:
+            if operation == "token_counting":
+                value = delegate.count_with_timeout(
+                    messages, timeout_seconds, inference_context=inference_context,
+                )
+            else:
+                value = delegate.complete(
+                    messages, max_output_tokens=invocation.output_tokens_bound,
+                    timeout_seconds=timeout_seconds, inference_context=inference_context,
+                )
+            revalidate()
+            call.accounting.check_send(invocation)
+            if call.result is None or call.result.outcome != "success":
+                raise LLMInvalidRequestError("strict-free fixture result is unavailable")
+            return value, call.result
+        finally:
+            _routed_fixture_call.reset(token)
 
 def compose_summary(settings, pair):
     if settings.inference_summary_profile == "disabled":

@@ -39,11 +39,17 @@ payloads and personal data out of the registry, logs and evidence records.
 The selected pair reserves count and generation separately. Count reserves the
 approved input ceiling and one request. Generation reserves the exact prepared
 input, bounded output and its own request. Quota exhaustion stops the turn.
-Ambiguous responses retain the canonical unknown hold. The independent routing
-lifecycle owns route claim, original-key replay and authoritative unclaimed
-release. Use the original continuation key and existing status/reconciliation
-surfaces. Restore the offline profile for subsequent local development after
-draining any outstanding work.
+
+The private shared application fixture also joins the canonical route decision
+and the same pinned transport. It assembles the allowlisted public input
+locally, opens one bounded route, makes one claimed count, finalizes the exact
+prepared digest, and makes one claimed completion. The router owns both
+physical reservations, claims and settlements. The transport revalidates the
+fixture grant and the current route at the mock boundary and returns validated
+neutral usage. The joined completion is buffered before the consumer handler
+publishes it. Original-key status and replay use the existing consumer contract.
+The separate selected-pair SSE fixture exercises actual Gemini SSE parsing.
+[Free-first operator runbook](free-first-operator-runbook.md)
 
 ## Live acceptance prerequisites
 

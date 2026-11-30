@@ -6,9 +6,11 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
+from threading import Lock
 from uuid import UUID
 
 from personal_ai.auth.scope import current_application_scope, current_request_scope
+from personal_ai.usage.contracts import AttemptMetadata, InvocationMetadata
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,3 +89,42 @@ def resolve_execution_context(operation: str) -> UsageExecutionContext:
         invocation_id=explicit.invocation_id if explicit else None,
         send_number=explicit.send_number if explicit else None,
     )
+
+
+class ClaimedProviderSend:
+    """One physical send during the lifetime of a committed router callback."""
+
+    def __init__(self, invocation: InvocationMetadata, attempt: AttemptMetadata):
+        self.invocation = invocation
+        self.attempt = attempt
+        self._lock = Lock()
+        self._used = False
+
+    def consume(self) -> bool:
+        with self._lock:
+            if self._used:
+                return False
+            self._used = True
+            return True
+
+
+_claimed_send: ContextVar[ClaimedProviderSend | None] = ContextVar(
+    "personal_ai_claimed_provider_send", default=None,
+)
+
+
+@contextmanager
+def bind_claimed_provider_send(
+    invocation: InvocationMetadata, attempt: AttemptMetadata,
+) -> Iterator[None]:
+    claim = ClaimedProviderSend(invocation, attempt)
+    token = _claimed_send.set(claim)
+    try:
+        yield
+    finally:
+        claim.consume()
+        _claimed_send.reset(token)
+
+
+def current_claimed_provider_send() -> ClaimedProviderSend | None:
+    return _claimed_send.get()

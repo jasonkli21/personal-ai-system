@@ -363,6 +363,7 @@ class LiteLLMGenerationClient:
                     "structured_generation" if response_schema is not None else "bounded_generation"
                 ),
                 max_output_tokens=max_output_tokens,
+                response_schema=response_schema,
             ),
         )
         if state.fixture_only:
@@ -512,6 +513,7 @@ class LiteLLMGenerationClient:
         *,
         operation: str,
         max_output_tokens: int | None,
+        response_schema=None,
     ) -> dict:
         if self._usage_accounting is None:
             return {}
@@ -540,6 +542,11 @@ class LiteLLMGenerationClient:
             input_tokens_estimate=input_estimate,
             output_tokens_bound=max_output_tokens,
         )
+        routed = _routed_state_arguments(
+            self._usage_accounting, invocation, messages, response_schema
+        )
+        if routed:
+            return routed
         return {
             "usage_accounting": self._usage_accounting,
             "invocation": invocation,
@@ -698,7 +705,7 @@ class LiteLLMTokenCounter:
             _MAX_COUNT_RESPONSE_BYTES,
             required_schema=response_schema,
             deadline=deadline,
-            **self._usage_state_arguments(messages),
+            **self._usage_state_arguments(messages, response_schema),
         )
         if state.fixture_only:
             state.fixture_request = request_body
@@ -770,7 +777,7 @@ class LiteLLMTokenCounter:
             state.finish_invocation("unknown")
             _close_sync_client(http_client)
 
-    def _usage_state_arguments(self, messages: Sequence[ChatMessage]) -> dict:
+    def _usage_state_arguments(self, messages: Sequence[ChatMessage], response_schema) -> dict:
         if self._usage_accounting is None:
             return {}
         input_estimate = min(
@@ -797,6 +804,11 @@ class LiteLLMTokenCounter:
             quota_operation="token_counting",
             input_tokens_estimate=input_estimate,
         )
+        routed = _routed_state_arguments(
+            self._usage_accounting, invocation, messages, response_schema
+        )
+        if routed:
+            return routed
         return {
             "usage_accounting": self._usage_accounting,
             "invocation": invocation,
@@ -995,6 +1007,20 @@ async def _iterate_sdk_stream(stream: Any, deadline: float):
         except StopAsyncIteration:
             return
         yield chunk
+
+
+
+def _routed_state_arguments(accounting, invocation, messages, response_schema):
+    if getattr(accounting, "fixture_only", False) is not True:
+        return {}
+    call = accounting.routed_call(invocation, messages, response_schema)
+    if call is None:
+        return {}
+    return {
+        "usage_accounting": accounting,
+        "invocation": call.claim.invocation,
+        "routed_call": call,
+    }
 
 
 def _gemini_fixture_generation_body(profile, messages, max_output_tokens):

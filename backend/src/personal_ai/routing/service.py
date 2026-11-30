@@ -46,6 +46,7 @@ from personal_ai.routing.strategy import (
     strategy_dependencies as strategy_dependencies_for,
 )
 from personal_ai.usage.accounting import unit_reservations
+from personal_ai.usage.context import bind_claimed_provider_send
 from personal_ai.usage.contracts import AttemptMetadata, InvocationMetadata, UsageAdmissionDenied
 from personal_ai.usage.profiles import from_profile
 
@@ -1085,7 +1086,8 @@ class RoutingDecisionService:
 
     def _send_and_settle(self, profile, invocation, attempt, send):
         try:
-            value, result = send(profile, invocation, attempt)
+            with bind_claimed_provider_send(invocation, attempt):
+                value, result = send(profile, invocation, attempt)
             from personal_ai.usage.contracts import AttemptResult
 
             if (

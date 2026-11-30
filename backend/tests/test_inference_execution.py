@@ -233,9 +233,7 @@ def legacy():
         reset_verified_principal(principal_token)
 
 
-def gemini_fixture_pair(
-    *, payload=MESSAGES, usage_factory=None, quota_limit=1000, quota_buckets=None, **changes
-):
+def gemini_fixture_settings(*, quota_limit=1000, quota_buckets=None, **changes):
     default_quota_buckets = [{
         "bucket_id": "test:requests", "authority_scope_id": "test-project",
         "operations": ["token_counting", "bounded_generation", "streaming"],
@@ -266,6 +264,16 @@ def gemini_fixture_pair(
     config = config.model_copy(update={"inference_additional_endpoint_profiles": [
         {**profile, "profile_version": 2}
     ]})
+    return config
+
+
+def gemini_fixture_pair(
+    *, payload=MESSAGES, usage_factory=None, quota_limit=1000, quota_buckets=None, **changes
+):
+    config = gemini_fixture_settings(
+        quota_limit=quota_limit, quota_buckets=quota_buckets, **changes,
+    )
+    now = datetime.now(UTC)
     registry = EndpointRegistry(build_initial_endpoint_profiles(config))
     ledger = Ledger(registry)
     profile = next(p for p in registry.profiles if p.provider_id == "gemini")

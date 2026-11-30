@@ -70,7 +70,9 @@ async def dispatch_native(request, body, context, *, definitions, call_tool, ins
         # is no persisted lifecycle or cross-request cancellation channel.
         if method == "notifications/initialized":
             try:
-                types.InitializedNotificationParams.model_validate(params, by_alias=True, by_name=False)
+                types.InitializedNotification.model_validate(
+                    {"params": params}, by_alias=True, by_name=False,
+                )
             except ValidationError:
                 return Response(status_code=400, headers=_NO_STORE)
             return Response(status_code=202, headers=_NO_STORE)

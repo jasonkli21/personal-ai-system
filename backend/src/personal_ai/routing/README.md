@@ -17,7 +17,9 @@ The synchronous strategy registry accepts only reviewed implementations declarin
 
 The [strict-free preflight fixture](../../../../docs/context-inference-integration/strict-free-inference.md)
 uses registry admission and exact owner/app narrowing for a single Gemini member.
-The selected pair owns physical count and generation reservations. Canonical route
-decisions and claim/replay are exercised separately with synthetic endpoints, so
-routing claims do not duplicate the selected pair's reservations. Live provider
-admission remains held.
+The standalone selected pair owns its count and generation reservations. The
+private shared application fixture instead uses a single-stage canonical route.
+Its auxiliary count event and generation permit each authorize one mock send.
+The transport consumes the current claim and returns neutral usage to the
+router, which owns settlement. The isolated-root auxiliary denial and live
+provider gate remain in force.

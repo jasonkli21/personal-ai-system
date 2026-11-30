@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from time import monotonic
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
 
 import anyio
@@ -51,6 +51,9 @@ from personal_ai.usage.contracts import (
     ProviderUsageAccounting,
     UsageAdmissionDenied,
 )
+
+if TYPE_CHECKING:
+    from personal_ai.llm.execution import RoutedFixtureCall
 
 _MAX_COMPLETION_RESPONSE_BYTES = 1_048_576
 
@@ -148,6 +151,7 @@ class _TransportState:
     stream_error: LLMError | None = None
     usage_accounting: ProviderUsageAccounting | None = None
     invocation: InvocationMetadata | None = None
+    routed_call: RoutedFixtureCall | None = None
     invocation_started: bool = False
     max_attempts: int = 1
     reservation_units: tuple[tuple[str, int], ...] = (("requests", 1),)
@@ -172,7 +176,10 @@ class _TransportState:
 
     def check_fixture_send(self) -> None:
         if self.fixture_only:
-            self.usage_accounting.check_send(self.invocation)
+            if self.routed_call is None:
+                self.usage_accounting.check_send(self.invocation)
+            else:
+                self.routed_call.consume()
             self._check_deadline()
 
     def check_fixture_usage(
@@ -269,6 +276,12 @@ class _TransportState:
     def _admit_send(self) -> None:
         if self.usage_accounting is None or self.invocation is None:
             return
+        if self.routed_call is not None:
+            self.active_attempt = self.routed_call.claim.attempt
+            self.active_attempt_started_monotonic = monotonic()
+            self.last_attempt_id = self.active_attempt.attempt_id
+            self.attempt_ids.append(str(self.active_attempt.attempt_id))
+            return
         self.begin_invocation()
         if self.deadline is not None:
             _sync_remaining(self.deadline)
@@ -304,7 +317,10 @@ class _TransportState:
         )
 
     def begin_invocation(self) -> None:
-        if self.usage_accounting is None or self.invocation is None or self.invocation_started:
+        if (
+            self.usage_accounting is None or self.invocation is None
+            or self.invocation_started or self.routed_call is not None
+        ):
             return
         try:
             self.usage_accounting.begin_invocation(self.invocation)
@@ -364,6 +380,11 @@ class _TransportState:
             usage_confidence=confidence,  # type: ignore[arg-type]
             rate_limits=rate_limits or _rate_limit_metadata(self.response_headers),
         )
+        if self.routed_call is not None:
+            self.routed_call.result = result
+            self.active_attempt = None
+            self.active_attempt_started_monotonic = None
+            return
         try:
             self.usage_accounting.settle_attempt(invocation, attempt, result)
         except Exception as error:  # noqa: BLE001 - the reserved row remains an unresolved fence
@@ -381,7 +402,7 @@ class _TransportState:
         self.invocation_finalized = True
         if self.active_attempt is not None:
             self.settle_current("unknown", error_code="provider_outcome_unknown")
-        if self.invocation is None or self.usage_accounting is None:
+        if self.invocation is None or self.usage_accounting is None or self.routed_call is not None:
             return
         try:
             self.usage_accounting.complete_invocation(

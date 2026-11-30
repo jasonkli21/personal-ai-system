@@ -363,8 +363,11 @@ def test_frame_boundary_and_sequence():
     with writing, reading:
         sender, receiver = Channel(writing), Channel(reading)
         body = b"x" * MAX_PAYLOAD_BYTES
-        sender.write(PACKAGE, body)
-        assert receiver.read(PACKAGE) == (PACKAGE, body)
+        # The maximum frame can exceed the operating system's socket buffer.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            sent = pool.submit(sender.write, PACKAGE, body)
+            assert receiver.read(PACKAGE) == (PACKAGE, body)
+            sent.result(timeout=5)
         writing.sendall(FRAME_HEADER.pack(PACKAGE, 2, MAX_PAYLOAD_BYTES + 1))
         with pytest.raises(BridgeDenied):
             receiver.read(PACKAGE)

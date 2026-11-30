@@ -668,9 +668,38 @@ class SharedSlots:
                 del self.active[client]
 
 
-def make_application(config, authority, *, memory=False):
+def make_application(config, authority, *, memory=False, public_fixture=False):
     baseline = ApplicationContextPolicy()
     builtins = ("conversation_history", "ai_memory") if memory else ("conversation_history",)
+    policies = tuple(provider for provider in baseline.provider_policies if provider.provider_id in builtins)
+    if public_fixture:
+        from personal_ai.applications.contracts import SensitivityDefaults
+
+        history = baseline.operation("conversation_history", "history")
+        return ApplicationContribution(
+            (ApplicationDefinition(
+                application_id=config.app,
+                display_name=config.app,
+                workspace_kind=config.workspace_kind,
+                memory_namespace=config.app,
+                sensitivity_defaults=SensitivityDefaults(conversation="public"),
+                context_policy=ApplicationContextPolicy(
+                    maximum_model_sensitivity="public",
+                    provider_policies=(ContextProviderPolicy(
+                        provider_id="conversation_history",
+                        operations=(history.model_copy(update={
+                            "sensitivity": "public",
+                            "fields": tuple(
+                                field.model_copy(update={"sensitivity": "public"})
+                                for field in history.fields
+                            ),
+                        }),),
+                    ),),
+                ),
+            ),),
+            (),
+            workspace_authorizers={config.app: authority} if authority is not None else {},
+        )
     definition = ApplicationDefinition(
         application_id=config.app,
         display_name=config.app,
@@ -680,11 +709,7 @@ def make_application(config, authority, *, memory=False):
         context_policy=ApplicationContextPolicy(
             maximum_model_sensitivity="sensitive",
             provider_policies=(
-                *tuple(
-                    provider
-                    for provider in baseline.provider_policies
-                    if provider.provider_id in builtins
-                ),
+                *policies,
                 ContextProviderPolicy(
                     provider_id=config.source,
                     operations=(
@@ -725,6 +750,7 @@ class SharedService:
         recovery_current=lambda: True,
         without_workspace_authorizer=frozenset(),
         application_plan=False,
+        public_fixture=None,
     ):
         self.bindings = []
         self.policy_file = path / "application-clients.json"
@@ -806,6 +832,7 @@ class SharedService:
                     item,
                     None if item.app in without_workspace_authorizer else self.controls,
                     memory=application_plan,
+                    public_fixture=item.app == public_fixture,
                 ),
             )
             for item in selected
@@ -823,7 +850,7 @@ class SharedService:
                                 self.permissions,
                                 callers[item.app],
                             )
-                            for item in selected
+                            for item in selected if item.app != public_fixture
                         },
                         planning_rules=tuple(
                             ContextPlanningRule(
@@ -841,7 +868,7 @@ class SharedService:
                                 required=True,
                                 explanation="Use the explicitly shared application record.",
                             )
-                            for item in selected
+                            for item in selected if item.app != public_fixture
                         ),
                         permission_revalidators=(self.permissions,),
                     ),

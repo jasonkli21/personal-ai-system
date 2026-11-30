@@ -741,7 +741,7 @@ class PostgresProviderUsageAccounting:
             parent_attempt_id=row[13],
             send_number=row[12],
             started_at=row[10],
-            reservation_units=(),
+            reservation_units=expected_units,
             reserved_tokens=row[14],
         )
 
