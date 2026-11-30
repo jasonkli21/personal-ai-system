@@ -25,6 +25,8 @@ class _WireMetadata:
     status: Literal["success", "incomplete", "rejected"]
     usage: UsageMetadata | None = None
     refused: bool = False
+    candidate_output_tokens: int | None = None
+    usage_observations: tuple[UsageMetadata, ...] = ()
 
 
 def _sse_payload_has_text(payload: Mapping[str, Any], provider: str) -> bool:
@@ -240,6 +242,10 @@ def _parse_gemini_payloads(
     model: str | None = None
     reason: str | None = None
     usage: UsageMetadata | None = None
+    candidate_output_tokens: int | None = None
+    usage_observations: list[UsageMetadata] = []
+    previous_components: tuple[int, int, int, int] | None = None
+    terminal_usage_observed = False
     refused = False
     for payload in payloads:
         raw_model = payload.get("modelVersion", payload.get("model_version", payload.get("model")))
@@ -260,9 +266,49 @@ def _parse_gemini_payloads(
                             "language model emitted conflicting terminal metadata"
                         )
                     reason = candidate_reason
-        reported = _gemini_usage(payload.get("usageMetadata"), include_thoughts=include_thoughts)
-        if include_thoughts and "usageMetadata" in payload and reported is None:
-            raise LLMInvalidResponseError("language model reported invalid Gemini usage")
+        finish_reason = _sse_finish_reason(payload, "gemini")
+        raw_usage = payload.get("usageMetadata")
+        reported = _gemini_usage(raw_usage, include_thoughts=include_thoughts)
+        if include_thoughts:
+            if "usageMetadata" in payload:
+                if not isinstance(raw_usage, Mapping) or reported is None:
+                    raise LLMInvalidResponseError("language model reported invalid Gemini usage")
+                prompt = _parse_non_negative_int(raw_usage.get("promptTokenCount"))
+                candidates = _parse_non_negative_int(raw_usage.get("candidatesTokenCount"))
+                total = _parse_non_negative_int(raw_usage.get("totalTokenCount"))
+                reported_thoughts = (
+                    _parse_non_negative_int(raw_usage["thoughtsTokenCount"])
+                    if "thoughtsTokenCount" in raw_usage else None
+                )
+                if prompt is None or candidates is None or total is None:
+                    raise LLMInvalidResponseError("language model reported inconsistent Gemini usage")
+                # Gemini may omit thoughtsTokenCount. Derive that component
+                # only from complete provider-reported input, candidate, and
+                # total counts; never assume that omission means zero.
+                thoughts = total - prompt - candidates
+                if thoughts < 0 or (
+                    reported_thoughts is not None and reported_thoughts != thoughts
+                ):
+                    raise LLMInvalidResponseError("language model reported inconsistent Gemini usage")
+                reported = UsageMetadata(
+                    input_tokens=prompt,
+                    output_tokens=total - prompt,
+                    total_tokens=total,
+                    source="provider",
+                    confidence="reported",
+                )
+                components = (prompt, candidates, thoughts, total)
+                if previous_components is not None and any(
+                    current < previous for current, previous in zip(components, previous_components)
+                ):
+                    raise LLMInvalidResponseError("language model reported regressive Gemini usage")
+                previous_components = components
+                candidate_output_tokens = candidates
+                usage_observations.append(reported)
+            elif finish_reason is not None:
+                raise LLMInvalidResponseError("language model omitted final Gemini usage")
+            if finish_reason is not None:
+                terminal_usage_observed = "usageMetadata" in payload
         usage = reported or usage
     if model is None:
         raise LLMInvalidResponseError("language model response omitted its model identity")
@@ -274,7 +320,11 @@ def _parse_gemini_payloads(
         status = "rejected"
     else:
         status = "incomplete"
-    return _WireMetadata(model, status, usage, refused)
+    if include_thoughts and status == "success" and not terminal_usage_observed:
+        raise LLMInvalidResponseError("language model omitted final Gemini usage")
+    return _WireMetadata(
+        model, status, usage, refused, candidate_output_tokens, tuple(usage_observations)
+    )
 
 
 def _parse_openai_payloads(

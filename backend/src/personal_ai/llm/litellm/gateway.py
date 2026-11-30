@@ -268,7 +268,12 @@ class LiteLLMGenerationClient:
             if state.fixture_only:
                 if status != "success":
                     raise LLMInvalidResponseError("strict-free fixture stream is incomplete")
-                state.check_fixture_usage(wire.usage)
+                state.check_fixture_usage(
+                    wire.usage,
+                    candidate_output_tokens=wire.candidate_output_tokens,
+                    observations=wire.usage_observations,
+                    has_nonempty_text=has_non_whitespace_text,
+                )
             await state.asettle_current(
                 status,
                 error_code=metadata.error_code,
@@ -417,7 +422,12 @@ class LiteLLMGenerationClient:
             if state.fixture_only:
                 if status != "success":
                     raise LLMInvalidResponseError("strict-free fixture generation is incomplete")
-                state.check_fixture_usage(wire.usage)
+                state.check_fixture_usage(
+                    wire.usage,
+                    candidate_output_tokens=wire.candidate_output_tokens,
+                    observations=wire.usage_observations,
+                    has_nonempty_text=bool(text.strip()),
+                )
             state.settle_current(
                 result.metadata.status,
                 error_code=result.metadata.error_code,

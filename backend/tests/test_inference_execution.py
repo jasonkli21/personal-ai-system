@@ -233,7 +233,15 @@ def legacy():
         reset_verified_principal(principal_token)
 
 
-def gemini_fixture_pair(*, payload=MESSAGES, usage_factory=None, quota_limit=1000, **changes):
+def gemini_fixture_pair(
+    *, payload=MESSAGES, usage_factory=None, quota_limit=1000, quota_buckets=None, **changes
+):
+    default_quota_buckets = [{
+        "bucket_id": "test:requests", "authority_scope_id": "test-project",
+        "operations": ["token_counting", "bounded_generation", "streaming"],
+        "unit": "requests", "source": "operator_attestation", "confidence": "verified",
+        "evidence_reference": "test:quota", "limit": quota_limit, "window_seconds": 3600,
+    }]
     config = Settings(
         _env_file=None, ai_provider="gemini", ai_model="gemini-3.1-flash-lite", ai_api_key="synthetic",
         inference_profile="legacy_gemini", inference_cost_mode="strict_free",
@@ -242,12 +250,9 @@ def gemini_fixture_pair(*, payload=MESSAGES, usage_factory=None, quota_limit=100
         gemini_preflight_reference="test:free", gemini_counter_compatibility_verified=True,
         gemini_counter_preflight_reference="test:counter", gemini_quota_membership_verified=True,
         gemini_endpoint_context_limit_tokens=32768, gemini_endpoint_output_limit_tokens=4096,
-        gemini_quota_buckets=[{
-            "bucket_id": "test:requests", "authority_scope_id": "test-project",
-            "operations": ["token_counting", "bounded_generation", "streaming"],
-            "unit": "requests", "source": "operator_attestation", "confidence": "verified",
-            "evidence_reference": "test:quota", "limit": quota_limit, "window_seconds": 3600,
-        }],
+        gemini_quota_buckets=(
+            default_quota_buckets if quota_buckets is None else quota_buckets
+        ),
     )
     profile = build_initial_endpoint_profiles(config)[0].model_dump(mode="json")
     now = datetime.now(UTC)
@@ -327,6 +332,140 @@ def test_explicit_legacy_uses_separate_count_and_generation_attempts_and_prepare
     assert [i.operation for i, _ in ledger.attempts] == ["token_counting", "bounded_generation"]
     assert [a.reserved_tokens for _, a in ledger.attempts] == [32768, 45]
     assert ledger.results[-1].usage_confidence == "exact"
+
+
+def test_fixture_requires_operation_specific_project_quota_membership(legacy):
+    buckets = [
+        {
+            "bucket_id": "test:count-requests", "authority_scope_id": "test-project",
+            "operations": ["token_counting"], "unit": "requests",
+            "source": "operator_attestation", "confidence": "verified",
+            "evidence_reference": "test:count-quota", "limit": 100, "window_seconds": 3600,
+        },
+        {
+            "bucket_id": "test:generation-requests", "authority_scope_id": "test-project",
+            "operations": ["bounded_generation", "streaming"], "unit": "requests",
+            "source": "operator_attestation", "confidence": "verified",
+            "evidence_reference": "test:generation-quota", "limit": 100,
+            "window_seconds": 3600,
+        },
+    ]
+    _, ledger, pair = legacy(quota_buckets=buckets)
+    paths = []
+    install_transport(pair, lambda request: (paths.append(request.url.path), response(request))[1])
+    result = pair.generator.complete(
+        MESSAGES, max_output_tokens=10, timeout_seconds=10, inference_context=PUBLIC
+    )
+    assert result.require_success().text == "done"
+    assert paths == [
+        "/v1beta/models/gemini-3.1-flash-lite:countTokens",
+        "/v1beta/models/gemini-3.1-flash-lite:generateContent",
+    ]
+    assert [invocation.operation for invocation, _ in ledger.attempts] == [
+        "token_counting", "bounded_generation"
+    ]
+
+    _, denied_ledger, denied_pair = legacy(quota_buckets=buckets[:1])
+    install_transport(denied_pair, lambda _: pytest.fail("generation without quota membership"))
+    with pytest.raises(LLMError):
+        denied_pair.generator.complete(
+            MESSAGES, max_output_tokens=10, timeout_seconds=10, inference_context=PUBLIC
+        )
+    assert not denied_ledger.invocations and not denied_ledger.attempts
+
+
+@pytest.mark.parametrize("usage", [
+    {"promptTokenCount": 35, "candidatesTokenCount": 0, "totalTokenCount": 35},
+    {"promptTokenCount": 35, "candidatesTokenCount": 0, "thoughtsTokenCount": 2, "totalTokenCount": 37},
+])
+def test_fixture_rejects_nonempty_completion_without_candidate_usage(legacy, usage):
+    _, ledger, pair = legacy()
+    paths = []
+
+    def handle(request):
+        paths.append(request.url.path)
+        if request.url.path.endswith(":countTokens"):
+            return response(request)
+        body = response(request).json()
+        body["usageMetadata"] = usage
+        return httpx.Response(200, json=body)
+
+    install_transport(pair, handle)
+    with pytest.raises(LLMError):
+        pair.generator.complete(MESSAGES, max_output_tokens=10, timeout_seconds=10, inference_context=PUBLIC)
+    assert len(paths) == len(ledger.attempts) == 2
+    assert [result.outcome for result in ledger.results] == ["success", "unknown"]
+
+
+@pytest.mark.parametrize(
+    "case", ["regressive", "decreasing_thoughts", "malformed", "missing_final"]
+)
+def test_strict_gemini_parser_rejects_inconsistent_stream_usage(legacy, case):
+    from personal_ai.llm.errors import LLMInvalidResponseError
+    from personal_ai.llm.litellm.streaming import _parse_generation_wire
+
+    _, _, pair = legacy()
+    profile = pair.generator.delegate._profile
+    first = {
+        "modelVersion": "gemini-3.1-flash-lite",
+        "candidates": [{"content": {"parts": [{"text": "partial"}]}}],
+        "usageMetadata": {
+            "promptTokenCount": 35, "candidatesTokenCount": 20, "totalTokenCount": 55,
+        },
+    }
+    final = {
+        "modelVersion": "gemini-3.1-flash-lite",
+        "candidates": [{
+            "content": {"role": "model", "parts": [{"text": "done"}]},
+            "finishReason": "STOP",
+        }],
+        "usageMetadata": {
+            "promptTokenCount": 35, "candidatesTokenCount": 1, "totalTokenCount": 36,
+        },
+    }
+    if case == "decreasing_thoughts":
+        first["usageMetadata"].update(
+            candidatesTokenCount=1, thoughtsTokenCount=20, totalTokenCount=56,
+        )
+        final["usageMetadata"].update(thoughtsTokenCount=2, totalTokenCount=38)
+    elif case == "malformed":
+        first["usageMetadata"]["candidatesTokenCount"] = "unknown"
+    elif case == "missing_final":
+        del final["usageMetadata"]
+
+    with pytest.raises(LLMInvalidResponseError):
+        raw = "".join(f"data: {json.dumps(item)}\n\n" for item in (first, final))
+        raw += "data: [DONE]\n\n"
+        _parse_generation_wire(
+            profile, raw.encode(), streaming=True, require_completed=True, include_thoughts=True
+        )
+
+
+def test_strict_gemini_parser_accepts_monotone_usage_with_thoughts(legacy):
+    from personal_ai.llm.litellm.streaming import _parse_generation_wire
+
+    _, _, pair = legacy()
+    payload = {
+        "modelVersion": "gemini-3.1-flash-lite",
+        "candidates": [{
+            "content": {"role": "model", "parts": [{"text": "done"}]},
+            "finishReason": "STOP",
+        }],
+        "usageMetadata": {
+            "promptTokenCount": 35, "candidatesTokenCount": 1,
+            "thoughtsTokenCount": 2, "totalTokenCount": 38,
+        },
+    }
+    raw = f"data: {json.dumps(payload)}\n\ndata: [DONE]\n\n".encode()
+    wire = _parse_generation_wire(
+        pair.generator.delegate._profile,
+        raw,
+        streaming=True,
+        require_completed=True,
+        include_thoughts=True,
+    )
+    assert wire.status == "success"
+    assert wire.usage is not None and wire.usage.output_tokens == 3
 
 
 @pytest.mark.parametrize("change", [
@@ -602,6 +741,19 @@ def test_fixture_wire_preserves_roles_model_and_exact_prepared_content(legacy):
     assert [i.owner_id for i, _ in ledger.attempts] == ["test-owner"] * 2
     assert [i.endpoint.account_scope_id for i, _ in ledger.attempts] == ["test-account"] * 2
     assert len(set(result.metadata.attempt_ids)) == 1
+
+
+def test_fixture_delegate_cannot_send_without_selected_wrapper_authority(legacy):
+    _, ledger, pair = legacy()
+    calls = []
+    install_transport(pair, lambda request: (calls.append(request.url.path), response(request))[1])
+
+    with pytest.raises(LLMError):
+        pair.generator.delegate.complete(
+            MESSAGES, max_output_tokens=10, timeout_seconds=10, inference_context=PUBLIC
+        )
+
+    assert not calls and not ledger.attempts
 
 
 @pytest.mark.parametrize("denial", [

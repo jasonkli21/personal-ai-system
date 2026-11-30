@@ -175,16 +175,36 @@ class _TransportState:
             self.usage_accounting.check_send(self.invocation)
             self._check_deadline()
 
-    def check_fixture_usage(self, usage: UsageMetadata | None) -> None:
+    def check_fixture_usage(
+        self,
+        usage: UsageMetadata | None,
+        *,
+        candidate_output_tokens: int | None = None,
+        observations: tuple[UsageMetadata, ...] = (),
+        has_nonempty_text: bool = False,
+    ) -> None:
         if not self.fixture_only:
             return
         units = dict(self.active_attempt.reservation_units) if self.active_attempt else {}
+        reported = observations or ((usage,) if usage is not None else ())
         if (
             usage is None or usage.source != "provider"
             or usage.input_tokens is None or usage.output_tokens is None or usage.total_tokens is None
             or usage.input_tokens != units.get("input_tokens")
+            or usage.output_tokens <= 0 and has_nonempty_text
+            or has_nonempty_text and (candidate_output_tokens is None or candidate_output_tokens <= 0)
             or usage.output_tokens > units.get("output_tokens", 0)
             or usage.total_tokens != usage.input_tokens + usage.output_tokens
+            or not reported
+            or any(
+                item.source != "provider"
+                or item.input_tokens is None
+                or item.input_tokens != units.get("input_tokens")
+                or item.output_tokens is None
+                or item.total_tokens != item.input_tokens + item.output_tokens
+                or item.output_tokens > units.get("output_tokens", 0)
+                for item in reported
+            )
         ):
             raise LLMInvalidResponseError("strict-free fixture usage is missing or exceeds its bound")
 
