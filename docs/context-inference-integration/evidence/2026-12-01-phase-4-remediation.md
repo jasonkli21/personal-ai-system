@@ -93,6 +93,7 @@ candidate.
 | --- | --- | --- |
 | `py_compile` on changed Python files | Passed | Syntax only |
 | Ruff on changed Python files | Passed | Static lint |
+| `source_contract_check.py --check` | Failed as expected | GATE-01 drift remains in four runtime files pending approved successor identities |
 | Focused strict-free execution group under uvloop | 177 passed | `test_inference_execution.py`, `test_isolated_inference.py`, `test_routing_decision_lifecycle.py`, `test_quota_aware_routing.py`, `test_provider_usage.py`; zero denied Python network attempts |
 | SSE and parser selection under uvloop | 7 passed, 69 deselected | Positive synthetic stream and parser controls; zero denied Python network attempts |
 | Routed Gemini PostgreSQL witness | 11 skipped | No isolated PostgreSQL DSN; newly added regressions unexecuted |
@@ -103,6 +104,8 @@ candidate.
 | Opt-in process-delivery gate | 1 passed, 20 errors | All 20 opt-in cases stopped at the interface check (`eth0` and `eth1` present); one portable frame case passed |
 | Native PostgreSQL, paired app, installed package and release gates | Not run | Missing PostgreSQL service/DSN and compatible isolated process environment |
 
-These results establish only the stated local synthetic checks. No remote
-commit or push is included in this report until the source changes and required
-verification are committed and the remote update is confirmed.
+These results establish only the stated local synthetic checks. The code and
+regression commit `9dd66b01a48f9c92358ffd3b9596a44a5da61220`, parent
+`647d7097c71268cca24f772f5acfe498e561ea50`, was pushed normally to `main` as a
+fast-forward. A subsequent fetch resolved `origin/main` to that SHA; it remains
+on the two-commit ancestry from base `715f480afeca0e80a2b560cbe360c873154625e6`.
