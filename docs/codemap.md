@@ -13,7 +13,7 @@ Use the [documentation router](README.md) to find the contract and verification 
 | External consumers | [Python SDK](../sdk/python/README.md), [Reading Logbook](../examples/reading-logbook/README.md), [Project Checklist](../examples/project-checklist/README.md), [inbound MCP](../adapters/mcp_source/README.md), [outbound MCP](../adapters/mcp_context/README.md) and [Sites](../integrations/chatgpt_sites/README.md) each have their own install or transport boundary. |
 | Browser | [Chat UI and tests](../frontend/src/features/chat/README.md). The [Next.js proxy](../frontend/src/lib/conversation-proxy.ts) is the server-side network boundary for browser requests. |
 | Persistence and deployment | [Stores and migrations](../backend/src/personal_ai/persistence/README.md), [infrastructure](../infrastructure/README.md), [release verification](../stabilization/VERIFICATION.md). |
-| Evaluation | [Evaluation packages](../backend/src/personal_ai/evaluation/) contain fixtures, tooling and integrity identities. The [Makefile](../Makefile) separates source tests, installed checks, and opt-in native or external lanes. |
+| Evaluation | [Evaluation and frozen inputs](verification/evaluation.md) maps runners, scorers, fixtures, historical identities and installed checks. |
 
 Use `make backend-test-focused BACKEND_TEST_ARGS=tests/test_settings.py` to run a focused provider-free source test through the same harness as the full suite. The path is relative to `backend/`. [Verification guide](../stabilization/VERIFICATION.md)
 
