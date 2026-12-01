@@ -206,7 +206,10 @@ invariant = "Tie retained memory and derived context to consent, provenance and 
 
 [capabilities.operations]
 summary = "Local setup, workers, deployment prerequisites and release gates."
-entrypoints = ["Makefile", ".github/workflows/quality.yml", "backend/Dockerfile", "infrastructure/README.md"]
+entrypoints = [
+  "backend/src/personal_ai/main.py::create_app", "backend/src/personal_ai/settings.py::Settings",
+  "Makefile", ".github/workflows/quality.yml", "backend/Dockerfile", "infrastructure/README.md",
+]
 paths = ["stabilization/", "infrastructure/", ".github/", ".gitignore", "docker-compose.persistence.yml", "backend/src/personal_ai/worker.py"]
 tests = ["backend/scripts/test_release_*.py", "backend/tests/persistence/test_cloud_static_config.py"]
 contracts = ["docs/current-state.md", "docs/harness-excellence/release-operator-guide.md", "stabilization/OPERATIONS.md"]

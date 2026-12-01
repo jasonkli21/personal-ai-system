@@ -15,7 +15,7 @@ Open the linked snapshot to follow old relative links in their original context.
 | Chapter 2 | [Earlier planning source copies](https://github.com/jasonkli21/personal-ai-system/tree/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/personal-ai-chapter-2/personal-ai-next-scope-detailed-implementation-plans/source) and implementation guides 1, 2, 11–13, 16–19, and 21–24 in the [original chapter](https://github.com/jasonkli21/personal-ai-system/tree/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/personal-ai-chapter-2). The [in-tree plans and evidence](../personal-ai-chapter-2/README.md) retain pending work and original verification paths. |
 | Earlier retrieval and offline benchmark observations | [Original memory navigation measurements](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/memory/2026-11-04-retrieval-measurements.json), [developmental v1 observations](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/platform-independence/pi-6-benchmark-report.json), and [first, incomplete v2 run](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/platform-independence/pi-6-first-v2-measurement-2026-11-02.json). The [retrieval remediation](../memory/2026-11-04-retrieval-remediation-v2-measurements.json) and [benchmark record](../platform-independence/pi-6-benchmark-report.md) retain comparative evidence and holds. |
 
-Recover a file from a clone with the commit available:
+Run these commands in a clone that contains the snapshot.
 
 ```sh
 snapshot=482c8bb57c0c76f2a9b170ce8a3cbbd06b431952
