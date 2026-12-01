@@ -949,7 +949,10 @@ class RoutingDecisionService:
                 ),
             )
 
-    def _claim(self, *, owner_id, scope, permit, operation, admission=None):
+    def _claim(
+        self, *, owner_id, scope, permit, operation, admission=None,
+        require_count_binding=False,
+    ):
         permit = DispatchPermit.model_validate(permit.model_dump())
         with self.observations.transaction(owner_id=owner_id) as c:
             record = self.observations.lock_root(
@@ -958,6 +961,34 @@ class RoutingDecisionService:
             if record.status != "authorized" or record.events[-1].permit != permit:
                 raise RoutingFinalizationError("routing_permit_not_claimable")
             preparation = record.events[-1].preparation
+            if require_count_binding:
+                if operation != "bounded_generation" or preparation is None:
+                    raise RoutingFinalizationError("routing_preparation_count_link_invalid")
+                count_event_id = uuid5(
+                    record.decision.routing_decision_id,
+                    f"exact-count:{preparation.prepared_input_sha256}",
+                )
+                if not any(
+                    event.kind == "auxiliary" and event.event_id == count_event_id
+                    for event in record.events
+                ):
+                    raise RoutingFinalizationError("routing_preparation_count_link_invalid")
+                count_invocation_id = uuid5(
+                    record.decision.routing_decision_id, f"auxiliary:{count_event_id}"
+                )
+                count_attempt_id = uuid5(count_invocation_id, "provider-attempt:1")
+                try:
+                    outcome = self.usage.attempt_outcome_in_transaction(
+                        c, count_invocation_id, count_attempt_id
+                    )
+                except Exception as error:
+                    raise RoutingFinalizationError(
+                        "routing_preparation_count_unresolved"
+                    ) from error
+                if outcome != "success":
+                    raise RoutingFinalizationError(
+                        "routing_preparation_count_not_successful"
+                    )
             profile, evidence = self._check_dispatch(
                 c, owner_id, scope, record, preparation, operation, admission
             )
@@ -1012,7 +1043,10 @@ class RoutingDecisionService:
             raise RoutingFinalizationError("routing_permit_expired")
         return profile, invocation, attempt
 
-    def dispatch(self, *, owner_id, scope, permit, operation, send, validate=None):
+    def dispatch(
+        self, *, owner_id, scope, permit, operation, send, validate=None,
+        require_count_binding=False,
+    ):
         """Internal transport seam. Callback receives the exact committed attempt.
 
         Callback must perform one send and return (value, neutral AttemptResult).
@@ -1021,19 +1055,31 @@ class RoutingDecisionService:
         """
         return self._dispatch(
             owner_id=owner_id, scope=scope, permit=permit, operation=operation,
-            send=send, validate=validate,
+            send=send, validate=validate, require_count_binding=require_count_binding,
         )
 
-    def _dispatch(self, *, owner_id, scope, permit, operation, send, validate=None, admission=None):
+    def _dispatch(
+        self, *, owner_id, scope, permit, operation, send, validate=None, admission=None,
+        require_count_binding=False,
+    ):
         with self.observations.transaction(owner_id=owner_id) as c:
             record = self.observations.get_in_transaction(
                 c, owner_id=owner_id, scope=scope, decision_id=permit.decision_id, lock=True
             )
         if record.decision.task.cascade_policy is not None and validate is None:
             raise RoutingFinalizationError("cascade_validation_required")
-        profile, invocation, attempt = self._claim(
-            owner_id=owner_id, scope=scope, permit=permit, operation=operation, admission=admission
-        )
+        try:
+            profile, invocation, attempt = self._claim(
+                owner_id=owner_id, scope=scope, permit=permit, operation=operation,
+                admission=admission, require_count_binding=require_count_binding,
+            )
+        except Exception:
+            if require_count_binding:
+                try:
+                    self.cancel_unclaimed(owner_id=owner_id, scope=scope, permit=permit)
+                except RoutingFinalizationError:
+                    pass
+            raise
         if self.current_time(owner_id=owner_id) >= record.decision.root_deadline_at:
             # Keep the claimed attempt fenced; no callback has run, and an
             # incomplete dispatch event must not be replayed as a terminal result.
@@ -1041,7 +1087,17 @@ class RoutingDecisionService:
         try:
             if admission is not None:
                 admission.before_send(self, record, profile)
-            value, _result = self._send_and_settle(profile, invocation, attempt, send)
+            value, _result = self._send_and_settle(
+                profile, invocation, attempt, send,
+                preparation=record.events[-1].preparation,
+                auxiliary_event_id=(
+                    uuid5(
+                        permit.decision_id,
+                        f"exact-count:{record.events[-1].preparation.prepared_input_sha256}",
+                    )
+                    if require_count_binding else None
+                ),
+            )
         except BaseException:
             self.finish(owner_id=owner_id, scope=scope, decision_id=permit.decision_id)
             raise
@@ -1084,9 +1140,14 @@ class RoutingDecisionService:
             return None
         return value
 
-    def _send_and_settle(self, profile, invocation, attempt, send):
+    def _send_and_settle(
+        self, profile, invocation, attempt, send, *, preparation=None, auxiliary_event_id=None,
+    ):
         try:
-            with bind_claimed_provider_send(invocation, attempt):
+            with bind_claimed_provider_send(
+                invocation, attempt, preparation=preparation,
+                auxiliary_event_id=auxiliary_event_id,
+            ):
                 value, result = send(profile, invocation, attempt)
             from personal_ai.usage.contracts import AttemptResult
 
@@ -1215,7 +1276,9 @@ class RoutingDecisionService:
                 raise RoutingFinalizationError("routing_auxiliary_expired")
         if self.current_time(owner_id=owner_id) >= expiry:
             raise RoutingFinalizationError("routing_auxiliary_expired")
-        value, result = self._send_and_settle(profile, invocation, attempt, send)
+        value, result = self._send_and_settle(
+            profile, invocation, attempt, send, auxiliary_event_id=event_id,
+        )
         if result.outcome != "success":
             raise RoutingAuxiliaryFailure(
                 "routing_auxiliary_incomplete",

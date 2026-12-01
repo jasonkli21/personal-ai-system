@@ -9,8 +9,18 @@ from fastapi.testclient import TestClient
 from personal_ai_mcp_context.contracts import ContextMCPProfile
 from test_context_server import http, reads, rpc
 
+from tests.app_context_support.routed_gemini import RoutedGemini
+from tests.app_context_support.shared import READING_APP, TRAVEL_APP
+from tests.persistence.conftest import isolated_postgres_dsn  # noqa: F401
+from tests.persistence.test_shared_application_service_postgres import (
+    query,
+    shared_db,  # noqa: F401
+    shared_factory,  # noqa: F401
+)
 from tests.test_health_plan_preview import setup  # noqa: F401
+from tests.test_inference_execution import response as gemini_response
 from tests.test_private_dispatch import MEDIA_TYPE, LoopbackReceiver, install, pending
+from tests.test_shared_application_service import A, B, body, create, provision
 
 
 def test_crossed_credentials_deny_before_source_access(setup, tmp_path):  # noqa: F811
@@ -63,3 +73,87 @@ def test_crossed_credentials_deny_before_source_access(setup, tmp_path):  # noqa
                 assert reads(mcp) == before
 
             asyncio.run(check_mcp(mcp, profile))
+
+
+def test_combined_mcp_private_dispatch_and_inference_authority_swaps(
+    setup,  # noqa: F811
+    tmp_path,
+    shared_factory,  # noqa: F811
+    shared_db,  # noqa: F811
+):
+    private = setup(runtime_options={"model": "fake", "maximum_sensitivity": "restricted"})
+    private_receiver = LoopbackReceiver(1, Ed25519PrivateKey.generate().public_key())
+    _, creates, _, phases = install(private, private_receiver, tmp_path)
+    with TestClient(private.app) as client:
+        _, private_path, _, confirmation, _ = pending(private, client, creates)
+
+        async def deny_foreign_mcp_reads(token):
+            host = SyntheticHost()
+            async with http(host, token) as mcp_client:
+                result = await rpc(
+                    mcp_client,
+                    "tools/call",
+                    {"name": "search", "arguments": {"query": "Demo"}},
+                )
+                assert result.status_code == 401
+            assert reads(host) == 0
+
+        mcp = SyntheticHost()
+        mcp_token = mcp.token(client=TRAVEL_CLIENT)
+        private_token = private.headers["authorization"].removeprefix("Bearer ")
+        arrivals = []
+
+        def inference_receiver(request):
+            arrivals.append(request.url.path)
+            return gemini_response(request)
+
+        inference = shared_factory(
+            selected=(READING_APP, TRAVEL_APP),
+            public_fixture=READING_APP.app,
+            generation=lambda host: RoutedGemini(host, shared_db, inference_receiver),
+        )
+        target = provision(inference, READING_APP, workspace=None, grant=False)
+        inference.generation.approve(target.principal)
+        conversation = create(inference, target)
+        payload = body()
+
+        phases_before = list(phases)
+        calls_before = list(private.reverse.calls)
+        for token in (mcp_token, target.token):
+            denied = client.post(
+                private_path,
+                content=confirmation,
+                headers=private.headers | {
+                    "authorization": f"Bearer {token}",
+                    "content-type": MEDIA_TYPE,
+                },
+            )
+            assert denied.status_code in {401, 403, 404}
+        assert phases == phases_before and private.reverse.calls == calls_before
+
+        for token in (private_token, mcp_token):
+            denied = inference.http.post(
+                f"/v1/conversations/{conversation}/continue",
+                headers=target.headers | {"Authorization": f"Bearer {token}"},
+                json=payload,
+            )
+            assert denied.status_code in {401, 403, 404}
+        wrong_owner = inference.token(READING_APP, human=B)
+        denied = inference.http.post(
+            f"/v1/conversations/{conversation}/continue",
+            headers=target.headers | {"Authorization": f"Bearer {wrong_owner}"},
+            json=payload,
+        )
+        assert denied.status_code in {403, 404}
+        wrong_client = inference.token(TRAVEL_APP, human=A)
+        denied = inference.http.post(
+            f"/v1/conversations/{conversation}/continue",
+            headers=target.headers | {"Authorization": f"Bearer {wrong_client}"},
+            json=payload,
+        )
+        assert denied.status_code in {401, 403, 404}
+        assert arrivals == []
+        assert query(shared_db, "SELECT count(*) FROM provider_attempts") == [(0,)]
+
+        asyncio.run(deny_foreign_mcp_reads(private_token))
+        asyncio.run(deny_foreign_mcp_reads(target.token))

@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from functools import partial
 from hashlib import sha256
 from time import monotonic
-from uuid import uuid4
+from uuid import UUID, uuid4, uuid5
 
 import anyio
 import httpx
@@ -662,6 +662,33 @@ def execute_claimed_gemini_fixture(
         raise LLMInvalidRequestError("strict-free fixture claim does not match the request")
     delegate = pair.counter.delegate if operation == "token_counting" else pair.generator.delegate
     digest = payload_digest(messages, None)
+    if operation == "token_counting":
+        if claim.auxiliary_event_id != uuid5(
+            UUID(invocation.routing_decision_id), f"exact-count:{digest}"
+        ):
+            raise LLMInvalidRequestError("strict-free count payload does not match its event")
+    else:
+        preparation = claim.preparation
+        if (
+            preparation is None
+            or claim.auxiliary_event_id != uuid5(
+                UUID(invocation.routing_decision_id),
+                f"exact-count:{preparation.prepared_input_sha256}",
+            )
+            or preparation.prepared_input_sha256 != digest
+            or preparation.input_tokens != requirements.input_tokens
+            or (
+                preparation.endpoint.endpoint_profile_id,
+                preparation.endpoint.profile_version,
+            ) != (
+                invocation.endpoint.endpoint_profile_id,
+                invocation.endpoint.profile_version,
+            )
+            or preparation.serializer_id != invocation.endpoint.serializer_id
+        ):
+            raise LLMInvalidRequestError(
+                "strict-free generation payload does not match its committed preparation"
+            )
     call = RoutedFixtureCall(claim, delegate._usage_accounting, digest, revalidate)
     with admission.authorize(requirements, digest):
         token = _routed_fixture_call.set(call)

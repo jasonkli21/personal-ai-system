@@ -2,7 +2,9 @@
 
 import json
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 from threading import Barrier
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -52,7 +54,11 @@ def test_joined_completion_and_original_key_replay(shared_factory, shared_db):
     arrivals = []
 
     def receiver(request):
-        arrivals.append((request.url, json.loads(request.content)))
+        arrivals.append((
+            request.url,
+            json.loads(request.content),
+            sha256(request.content).hexdigest(),
+        ))
         return response(request)
 
     host, target = make_host(shared_factory, shared_db, receiver)
@@ -65,12 +71,17 @@ def test_joined_completion_and_original_key_replay(shared_factory, shared_db):
     replayed = post(host, target, conversation, "continue", payload)
     assert replayed.status_code == 200 and "response.completed" in replayed.text
     assert len(arrivals) == 2
-    (count_url, counted), (generate_url, generated) = arrivals
+    (count_url, counted, count_wire_sha256), (generate_url, generated, generate_wire_sha256) = arrivals
     assert count_url.path.endswith(":countTokens") and generate_url.path.endswith(
         ":generateContent"
     )
     assert count_url.host == generate_url.host == "generativelanguage.googleapis.com"
     assert counted["generateContentRequest"]["contents"] == generated["contents"]
+    normalized_sha256 = sha256(json.dumps(
+        generated["contents"], sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    ).encode()).hexdigest()
+    assert len(normalized_sha256) == len(count_wire_sha256) == len(generate_wire_sha256) == 64
+    assert count_wire_sha256 != generate_wire_sha256
     assert attempts(shared_db) == [
         ("token_counting", "success", True, 128, 35, None, "exact"),
         ("bounded_generation", "success", True, 135, 35, 1, "exact"),
@@ -93,6 +104,36 @@ def test_joined_completion_and_original_key_replay(shared_factory, shared_db):
     assert status(host, target, conversation, payload).status_code == 403
     assert post(host, target, conversation, "continue", payload).status_code == 403
     assert len(arrivals) == 2
+
+
+@pytest.mark.parametrize("mismatch", ["count-event-link", "wire-payload"])
+def test_committed_preparation_mismatch_never_generates_or_completes(
+    shared_factory, shared_db, mismatch,
+):
+    arrivals = []
+
+    def receiver(request):
+        arrivals.append(request.url.path.split(":")[-1])
+        return response(request)
+
+    host, target = make_host(shared_factory, shared_db, receiver)
+    if mismatch == "count-event-link":
+        host.generation.count_event_id_override = uuid4()
+    else:
+        from personal_ai.llm.client import ChatMessage
+
+        host.generation.generation_messages_override = (ChatMessage("user", "different payload"),)
+    conversation = create(host, target)
+    payload = body(content=PROMPT)
+    first = post(host, target, conversation, "continue", payload)
+    assert "response.completed" not in first.text
+    replay = post(host, target, conversation, "continue", payload)
+    assert "response.completed" not in replay.text
+    assert arrivals == ([] if mismatch == "count-event-link" else ["countTokens"])
+    rows = attempts(shared_db)
+    assert len(rows) == (1 if mismatch == "count-event-link" else 2)
+    if mismatch == "wire-payload":
+        assert rows[-1][1:3] == ("unknown", True)
 
 
 @pytest.mark.parametrize(

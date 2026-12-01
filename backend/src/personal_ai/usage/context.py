@@ -94,9 +94,14 @@ def resolve_execution_context(operation: str) -> UsageExecutionContext:
 class ClaimedProviderSend:
     """One physical send during the lifetime of a committed router callback."""
 
-    def __init__(self, invocation: InvocationMetadata, attempt: AttemptMetadata):
+    def __init__(
+        self, invocation: InvocationMetadata, attempt: AttemptMetadata, *,
+        preparation=None, auxiliary_event_id: UUID | None = None,
+    ):
         self.invocation = invocation
         self.attempt = attempt
+        self.preparation = preparation
+        self.auxiliary_event_id = auxiliary_event_id
         self._lock = Lock()
         self._used = False
 
@@ -115,9 +120,12 @@ _claimed_send: ContextVar[ClaimedProviderSend | None] = ContextVar(
 
 @contextmanager
 def bind_claimed_provider_send(
-    invocation: InvocationMetadata, attempt: AttemptMetadata,
+    invocation: InvocationMetadata, attempt: AttemptMetadata, *,
+    preparation=None, auxiliary_event_id: UUID | None = None,
 ) -> Iterator[None]:
-    claim = ClaimedProviderSend(invocation, attempt)
+    claim = ClaimedProviderSend(
+        invocation, attempt, preparation=preparation, auxiliary_event_id=auxiliary_event_id,
+    )
     token = _claimed_send.set(claim)
     try:
         yield

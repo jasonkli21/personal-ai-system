@@ -130,6 +130,8 @@ class RoutedGemini:
         self.identity = self.pair.generator.identity
         self.before_claim = lambda **_: None
         self.before_wire = lambda _: None
+        self.generation_messages_override = None
+        self.count_event_id_override = None
         host.directory.native = PostgresPrincipalDirectory(database)
         allows_request = host.app.state.external_conversation_access
 
@@ -264,7 +266,9 @@ class RoutedGemini:
         if decision.selected != self.profile.ref:
             raise ContextPreparationError(NO_AI)
         decision_id = decision.routing_decision_id
-        event_id = uuid5(decision_id, f"exact-count:{self.digest}")
+        event_id = self.count_event_id_override or uuid5(
+            decision_id, f"exact-count:{self.digest}"
+        )
 
         def physical(invocation, attempt, bounds, *, permit=None, preparation=None):
             self.before_wire(invocation.operation)
@@ -320,7 +324,12 @@ class RoutedGemini:
                 self.pair,
                 invocation,
                 attempt,
-                messages=messages,
+                messages=(
+                    self.generation_messages_override
+                    if invocation.operation == OPERATION
+                    and self.generation_messages_override is not None
+                    else messages
+                ),
                 requirements=bounds,
                 timeout_seconds=deadline - monotonic(),
                 inference_context=envelope,
@@ -379,6 +388,7 @@ class RoutedGemini:
                 if 0 < len(value.text.encode()) <= task.cascade_policy.max_output_bytes
                 else ("output_budget_exceeded",),
             ),
+            require_count_binding=True,
         )
 
     def _run(self, messages, output, timeout, envelope):
