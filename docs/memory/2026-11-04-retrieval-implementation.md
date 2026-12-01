@@ -64,7 +64,7 @@ Unknown rights/issuer, overflow, unsupported, timeout and cancellation are expli
   `49ebdf72adf5a8cc4a0c225740079f6681a3128d5fe28f3b83dcc5a1b48f8b6d`.
   Timing and ephemeral generation nonces are excluded; statuses, selected/packed
   identities, answers, attribution, token counts and scores must match.
-- [Retained machine-readable receipt](2026-11-04-retrieval-measurements.json)
+- [Retained machine-readable receipt](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/memory/2026-11-04-retrieval-measurements.json)
   includes all **400 attempted rows**, code/policy/scorer hashes, environment,
   failures, cancellations, timeouts, denials, unsupported rows and family deltas.
   Source/fixture/manifest mutation during execution fails the run. Unexpected

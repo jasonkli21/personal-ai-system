@@ -34,7 +34,7 @@ evaluator passed with 68/68 rows and complete coverage. Both full measurements
 had zero safety vetoes. The source report is
 [pi-6-benchmark-report-v2.json](pi-6-benchmark-report-v2.json); the first v2
 run with 13 evidence-incomplete arms is preserved at
-[pi-6-first-v2-measurement-2026-11-02.json](pi-6-first-v2-measurement-2026-11-02.json).
+[pi-6-first-v2-measurement-2026-11-02.json](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/platform-independence/pi-6-first-v2-measurement-2026-11-02.json).
 
 Other final checks include `make backend-lint`; `make pi5-check` (147 native
 tests and 34 signed HTTP tests); `make pi3-check` (788 tests); `make pi4-check`

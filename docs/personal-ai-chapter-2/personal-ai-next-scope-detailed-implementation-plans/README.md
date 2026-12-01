@@ -18,7 +18,7 @@ The 2026-10-07 reconciliation adds extensibility constraints and conformance cri
 
 Every phase must review the repository-root README for factual accuracy. Change it only for user/developer-visible current-state facts; implementation details remain in subsystem docs. Phase 10's required README architecture/setup/deployment reconciliation is recorded as complete in its implementation evidence.
 
-The `source/` directory preserves input planning documents for provenance. Their phase/status language describes the earlier planning snapshot and is not current implementation authority.
+The original planning inputs are accessible through the [history index](../../history/README.md). Their phase and status language describes the earlier planning snapshot.
 
 ## Plans
 

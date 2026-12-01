@@ -2,8 +2,8 @@
 
 Status: implemented and verified locally, default-off. The user explicitly
 requested plan review, documentation updates, implementation and scoped commits.
-The [reviewed plan](../phase-5-implementation-plan.md) and
-[guide](../phase-5-implementation-guide.md) document the accepted bounded scope.
+The [reviewed plan](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-5-implementation-plan.md) and
+[guide](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-5-implementation-guide.md) document the accepted bounded scope.
 
 Tested implementation revision: `1ed99740255293e2e5e9662227152d7850ed0d05`.
 Checks were run on the source content committed at that revision; this release

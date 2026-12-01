@@ -17,7 +17,7 @@ descriptions still depicted Phase 5 as pending, Pub/Sub as a research path, or
 travel and shopping as necessarily in-repository applications. The supplied
 `personal-ai-system-reconciled-docs/` package describes a useful longer-term
 direction but was written before the live Phase 5 completion evidence. The
-[Phase 5 guide](phase-5-implementation-guide.md),
+[Phase 5 guide](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-5-implementation-guide.md),
 [release record](releases/phase-5-source-grounded-research.md), and accepted
 [ADR 0011](decisions/0011-bounded-source-grounded-research.md) remain the
 authority for delivered research behavior. The supplied package was not edited.
@@ -26,15 +26,15 @@ authority for delivered research behavior. The supplied package was not edited.
 
 | Area | Updated documents | Clarification |
 | --- | --- | --- |
-| Status and handoff | [README](../README.md), [project brief](project-brief.md), [implementation plan](implementation-plan.md), [API contract](api-contract.md) | Phases 1–5 are delivered locally; external checks remain open; implementation is paused after Phase 5 and Phase 6 is not authorized. |
+| Status and handoff | [README](../README.md), [project brief](project-brief.md), [implementation plan](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/implementation-plan.md), [API contract](api-contract.md) | Phases 1–5 are delivered locally; external checks remain open; implementation is paused after Phase 5 and Phase 6 is not authorized. |
 | Runtime topology | [README](../README.md), [architecture](architecture.md), [GCP deployment](gcp-deployment.md), [research-agent model](research-agent.md) | Chat and bounded research use direct requests and SSE. Pub/Sub currently serves gated, durable Phase 4 memory-lifecycle jobs through the private worker. Phase 5 does not submit research jobs. |
-| Separate applications | [project brief](project-brief.md), [architecture](architecture.md), [implementation plan](implementation-plan.md), [research-agent model](research-agent.md), [Phase 7 plan](phase-7-implementation-plan.md) | The core owns reusable AI/research and optional thin domain intelligence. A future rich application may live elsewhere and own its authoritative trips, bookings, purchases, business rules, and UI. |
-| Phase 6 contract gate | [Phase 6 plan](phase-6-implementation-plan.md) | Canonical entities and claims are research representations. Decisions retain owner-scoped evidence provenance and a reconstructable snapshot while records are retained; a Phase 5 research-session reference is optional when another validated evidence path supplied the decision. Provider retention/deletion obligations apply to snapshots too. |
-| Storage, security, model examples | [GCP deployment](gcp-deployment.md), [implementation plan](implementation-plan.md) | Firestore remains the current store; canonical records and vector retrieval are separate portability concerns. Cloud Storage waits for a real blob need. Real private data triggers authentication, authorization, and provider-policy work regardless of phase number. `gemini-2.5-flash` stays the example/default pending opt-in compatibility checks for a newer stable Flash model; embedding migration is separate. |
+| Separate applications | [project brief](project-brief.md), [architecture](architecture.md), [implementation plan](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/implementation-plan.md), [research-agent model](research-agent.md), [Phase 7 plan](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-7-implementation-plan.md) | The core owns reusable AI/research and optional thin domain intelligence. A future rich application may live elsewhere and own its authoritative trips, bookings, purchases, business rules, and UI. |
+| Phase 6 contract gate | [Phase 6 plan](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-6-implementation-plan.md) | Canonical entities and claims are research representations. Decisions retain owner-scoped evidence provenance and a reconstructable snapshot while records are retained; a Phase 5 research-session reference is optional when another validated evidence path supplied the decision. Provider retention/deletion obligations apply to snapshots too. |
+| Storage, security, model examples | [GCP deployment](gcp-deployment.md), [implementation plan](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/implementation-plan.md) | Firestore remains the current store; canonical records and vector retrieval are separate portability concerns. Cloud Storage waits for a real blob need. Real private data triggers authentication, authorization, and provider-policy work regardless of phase number. `gemini-2.5-flash` stays the example/default pending opt-in compatibility checks for a newer stable Flash model; embedding migration is separate. |
 
 ## Boundary for upcoming work
 
-The [Phase 6 plan](phase-6-implementation-plan.md) remains a plan. Before its
+The [Phase 6 plan](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-6-implementation-plan.md) remains a plan. Before its
 schemas are implemented, P6.1 must make evidence references and owner checks
 explicit and test both a session-backed and an independently supplied,
 validated-evidence decision. Hard constraints remain deterministic; current
@@ -70,7 +70,7 @@ The status above records the repository and user-authorization state at the
 time of this documentation reconciliation. Later on 2026-10-02, Phase 6 was
 explicitly authorized and implemented locally. Current Phase 6 behavior,
 offline checks, default-off gates, and remaining external verification gaps are
-recorded in the [Phase 6 guide](phase-6-implementation-guide.md) and
+recorded in the [Phase 6 guide](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-6-implementation-guide.md) and
 [release evidence](releases/phase-6-decision-support.md). This update does not
 change the historical Phase 5 verification record or claim that emulator,
 provider, or deployment checks have passed.

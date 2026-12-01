@@ -24,7 +24,7 @@
   `backend/src/personal_ai/persistence/migrations/016_endpoint_registry.sql`
   and `backend/src/personal_ai/persistence/postgres_routing.py`.
 - Added Phase 18 contract, lifecycle, configuration, and repository tests, plus
-  the [implementation guide](phase-18-implementation-guide.md). The root README
+  the [implementation guide](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/personal-ai-chapter-2/phase-18-implementation-guide.md). The root README
   now describes the internal registry; application workflows remain Gemini-only.
 
 ## Verification

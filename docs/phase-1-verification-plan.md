@@ -98,6 +98,6 @@ only when evidence supports the new status. Phase 1 acceptance is closed when
 the persistence, disconnect, provider, and deployed checks all pass.
 
 Then, when the user advances the phase, begin
-[Phase 2](phase-2-implementation-plan.md) with synthetic long-thread baseline
+[Phase 2](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-2-implementation-plan.md) with synthetic long-thread baseline
 fixtures and context contracts. Do not add memory or research features as part
 of this verification work.

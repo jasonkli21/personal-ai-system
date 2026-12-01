@@ -69,7 +69,7 @@ within budget and select no superseded message content.
 - Synthetic deployed browser streaming/retry/cancellation and confirmation that
   inspector page/proxy/backend are disabled.
 
-Use the [Phase 2 guide](../phase-2-implementation-guide.md) for commands and the
+Use the [Phase 2 guide](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-2-implementation-guide.md) for commands and the
 [deployment guidance](../gcp-deployment.md) for deployment checks. The earlier
 [Phase 1 closeout](../phase-1-verification-plan.md) remains relevant. Phase 2 code
 is delivered locally; credentialed/deployed acceptance is still unverified.

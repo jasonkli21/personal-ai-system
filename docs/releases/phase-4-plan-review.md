@@ -8,7 +8,7 @@ Review covered the Phase 4 backlog, project brief, architecture, Phase 1–3
 implementation guides, current memory schema/retrieval/persistence, shared context
 assembler, post-terminal extraction and worker/deployment composition.
 
-Resolved gaps in the [Phase 4 plan](../phase-4-implementation-plan.md):
+Resolved gaps in the [Phase 4 plan](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-4-implementation-plan.md):
 
 - Multi-conversation derived provenance cannot masquerade as a v1 exact excerpt.
 - Lifecycle fallback cannot revive excluded records; baseline parity is conditional

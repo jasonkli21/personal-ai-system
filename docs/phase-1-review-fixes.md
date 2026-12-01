@@ -46,4 +46,4 @@ request/body cancellation; they do not prove browser cancellation on Cloud Run.
 The remaining [closeout plan](phase-1-verification-plan.md) still requires real
 emulator persistence across API restart, opt-in Gemini smoke testing, Docker CI
 results, and deployed synthetic browser flows. Phase 2 is now implemented locally; its later root-cut supersession and
-preparation changes are documented in the [Phase 2 guide](phase-2-implementation-guide.md).
+preparation changes are documented in the [Phase 2 guide](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-2-implementation-guide.md).

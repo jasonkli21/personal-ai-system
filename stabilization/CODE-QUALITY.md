@@ -1,7 +1,7 @@
 # Code quality and context assessment — 2026-10-14
 
 This is an implementation assessment for independent review. The reproducible
-[archived inventory](archive/2026-10-14/evidence/source-inventory.json) compares fixed baseline revisions with
+[archived inventory](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/stabilization/archive/2026-10-14/evidence/source-inventory.json) compares fixed baseline revisions with
 current tracked/task files. It excludes ignored private files and the named
 unrelated user documents. Run scripts/inventory.py with Python≥3.12. Metrics are
 bytes and nonblank physical lines, not statements or a universal quality score.
@@ -69,8 +69,7 @@ contracts and dependency locks remain outputs of owning generators. The inventor
 is generated diagnostic metadata, not runtime input. Do not compact or refresh
 frozen artifacts blindly: a representation/source change needs a deterministic
 generator, complete case parity and reviewed version/freeze evidence. Existing
-raw stabilization JSON now sits under `archive/2026-10-14/evidence/` and is outside
-the default documentation route; the current verification record retains the
+raw stabilization JSON is preserved at its original path in the [published snapshot](../docs/history/README.md); the current verification record retains the
 reproduction commands and digest summary.
 
 ## Direct answers for the separate reviewer

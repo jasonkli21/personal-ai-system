@@ -102,7 +102,7 @@ provide global atomic revocation-to-commit ordering.
 ### F5 — evidence and review context
 
 - Moved raw JSON evidence and superseded handoff/status/QA snapshots into
-  `stabilization/archive/2026-10-14/`. Kept canonical contracts, invariants,
+  the [October snapshot](../docs/history/README.md). Kept canonical contracts, invariants,
   operations, blockers, roadmap, current state, and concise verification in the
   active documentation route.
 - Inventory and isolated-contract generators now write under the dated archive

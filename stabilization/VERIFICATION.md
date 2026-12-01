@@ -68,8 +68,8 @@ checks and changed-document link checks are rerun before commit.
 Raw generated inventory and manifest output is reproducible through
 `stabilization/scripts/inventory.py` and
 `stabilization/scripts/check_isolated_contracts.py`. Current output is written
-under ignored `stabilization/evidence/`; dated files under
-`stabilization/archive/2026-10-14/evidence/` remain historical snapshots.
+under ignored `stabilization/evidence/`. The [history index](../docs/history/README.md)
+links to the original dated snapshots.
 The review source-inventory output SHA-256 is
 `566e069e546257b7d1256c95bc8a5ce9cea4a929108735fb6c6a99e6bc70ee21`; the
 isolated-manifest output SHA-256 is

@@ -2,9 +2,9 @@
 
 This is the execution plan for adding simple, durable personal memory across
 conversations. It builds on the delivered Phase 1 chat lifecycle and Phase 2
-bounded context layer. The [Phase 1 plan](phase-1-implementation-plan.md)
+bounded context layer. The [Phase 1 plan](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-1-implementation-plan.md)
 remains authoritative for ownership, append-only message history, persistence,
-and streaming. The [Phase 2 plan](phase-2-implementation-plan.md) remains
+and streaming. The [Phase 2 plan](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-2-implementation-plan.md) remains
 authoritative for token budgeting, branch-safe conversation summaries, and
 context inspection.
 
@@ -14,14 +14,14 @@ for the `memory`, `context`, and data-lifetime boundaries.
 
 ## Execution status (2026-10-02)
 
-P3.0–P3.8 are implemented locally; see the [implementation guide](phase-3-implementation-guide.md)
+P3.0–P3.8 are implemented locally; see the [implementation guide](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-3-implementation-guide.md)
 and [release evidence](releases/phase-3-simple-memory.md). Provider, emulator,
 production vector-index and deployed checks remain pending, and all gates default
 off. [ADR 0009](decisions/0009-simple-attributable-memory.md) clarifies extractive
 semantic summaries, deterministic similarity bands, source-turn provenance,
 optional-work deadlines, index ordering, and provider-free supplied-ID inspection.
 Inspection estimates possible fit; it does not claim semantic relevance or replay
-past requests. Phase 4 was subsequently implemented locally; see its [guide](phase-4-implementation-guide.md).
+past requests. Phase 4 was subsequently implemented locally; see its [guide](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-4-implementation-guide.md).
 
 ## Scope boundary
 

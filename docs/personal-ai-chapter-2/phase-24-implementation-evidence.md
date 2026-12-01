@@ -1,6 +1,6 @@
 # Phase 24 implementation evidence
 
-Date: 2026-10-09 (America/Los_Angeles). Tested revision: `10df3b31eb02b1093f27849d1d0f9a653b006e71` plus the focused review-fix working tree. This record establishes local contract behavior only. See the [guide](phase-24-implementation-guide.md) for interfaces, implementation map and architecture audit.
+Date: 2026-10-09 (America/Los_Angeles). Tested revision: `10df3b31eb02b1093f27849d1d0f9a653b006e71` plus the focused review-fix working tree. This record establishes local contract behavior only. See the [guide](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/personal-ai-chapter-2/phase-24-implementation-guide.md) for interfaces, implementation map and architecture audit.
 
 ## Delivered locally
 

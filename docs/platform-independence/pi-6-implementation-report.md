@@ -93,7 +93,7 @@ Same corpus/scorer/contract hashes bind calibration and held-out execution.
 ## Measurements and limits
 
 The [benchmark report](pi-6-benchmark-report.md) and
-[canonical machine report](pi-6-benchmark-report.json) contain 68 observations:
+[canonical machine report](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/platform-independence/pi-6-benchmark-report.json) contain 68 observations:
 64 paired-arm records and four standalone controls. Sixteen held-out pairs give
 2 wins, 14 ties, 0 losses; baseline succeeds 14/16, candidate 16/16. No final safety
 veto. This is scripted source availability, not real-model task lift. Templates

@@ -7,8 +7,8 @@ contains this evidence and phase-status updates; it does not change runtime beha
 Phase 4 is implemented locally and verified offline. Fixed retrieval and all
 mutation/inspection gates retain their disabled defaults. No experiment was promoted,
 no cloud deployment ran, and Phase 5 remains unauthorized. External acceptance
-checks below remain open. See the [guide](../phase-4-implementation-guide.md),
-[plan](../phase-4-implementation-plan.md) and [ADR 0010](../decisions/0010-experimental-memory-lifecycle.md).
+checks below remain open. See the [guide](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-4-implementation-guide.md),
+[plan](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-4-implementation-plan.md) and [ADR 0010](../decisions/0010-experimental-memory-lifecycle.md).
 
 ## Coherent commit map
 

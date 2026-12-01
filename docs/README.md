@@ -41,4 +41,4 @@ Code, executable contracts, migrations, and tests → dated verification/review 
 
 ## Evidence and history
 
-Use the owning code and tests first. Dated reports preserve what was checked at a particular revision; they do not override current behavior or close a gate without explicit acceptance. Historical plans and predecessor indexes remain discoverable under `docs/history/` and `docs/personal-ai-chapter-2/` but are not default context.
+Use the owning code and tests first. Dated reports preserve what was checked at a particular revision; they do not override current behavior or close a gate without explicit acceptance. Use the [history index](history/README.md) for archived snapshots and the [Chapter 2 planning index](personal-ai-chapter-2/README.md) for retained plans and evidence.

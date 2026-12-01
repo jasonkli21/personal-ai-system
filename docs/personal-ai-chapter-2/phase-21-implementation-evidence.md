@@ -44,4 +44,4 @@ The offline tests use synthetic profiles and fake Postgres behavior. They establ
 - Linked reselection and lifecycle logic are tested offline. Crash reconciliation across canonical P decisions, Phase 19 reservations/attempts, and future D turn attribution remains unverified and depends on later workflow integration.
 - No dedicated backend type-check target is defined in the repository's Makefile; Ruff, tests, and package build are the applicable local backend checks.
 
-Phase 21's **local deterministic routing foundation is delivered**. Full phase acceptance remains open at the explicit Phase 15 prerequisite and external persistence/provider/workflow gates. See the [guide](phase-21-implementation-guide.md) and [current state](../current-state.md).
+Phase 21's **local deterministic routing foundation is delivered**. Full phase acceptance remains open at the explicit Phase 15 prerequisite and external persistence/provider/workflow gates. See the [guide](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/personal-ai-chapter-2/phase-21-implementation-guide.md) and [current state](../current-state.md).

@@ -6,7 +6,7 @@ Tested code revision: `f4dfc3a6f2bc1164d14e5d583df5977597ff636e` plus the
 uncommitted Phase 7 remediation working tree described below.
 
 Status: implemented locally within the provider and comparison scope described
-in the [implementation guide](../phase-7-implementation-guide.md). Decision,
+in the [implementation guide](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-7-implementation-guide.md). Decision,
 domain, provider, and inspection gates remain disabled by default.
 
 Phase 7 adds internal versioned travel and shopping modules over shared Phase

@@ -4,10 +4,10 @@ Status: **local scripted evaluation complete; `not_promoted`**. PI-5 remains
 `blocked_unverified`; PI-6 production promotion remains `no_go`. The v2 result
 is a synthetic service/context proxy, not model quality, live price, deployment
 or population-level evidence. See the [v2 observations](pi-6-benchmark-report-v2.json),
-[preserved first v2 run](pi-6-first-v2-measurement-2026-11-02.json),
+[preserved first v2 run](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/platform-independence/pi-6-first-v2-measurement-2026-11-02.json),
 [verification ledger](pi-6-verification.json) and
 [benchmark contract](pi-6-benchmark-contract.md). The original v1 observations
-remain at [pi-6-benchmark-report.json](pi-6-benchmark-report.json).
+remain at [pi-6-benchmark-report.json](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/platform-independence/pi-6-benchmark-report.json).
 
 ## Frozen v2 measurement
 
