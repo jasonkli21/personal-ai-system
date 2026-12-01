@@ -1,6 +1,6 @@
 # Development instructions
 
-This is a reusable personal AI platform under active development, with capabilities around chat, context, memory, retrieval, evidence, and evaluation. Start at [the documentation router](docs/README.md), then read only the relevant task route, owning module README, executable contract, and adjacent tests. Use the [code map](docs/codemap.md) to locate owners and tests. Do not preload the documentation tree.
+Start at the [documentation router](docs/README.md). Use the [code map](docs/codemap.md) or `make context-map` to find the relevant implementation, contract and tests. Read only the task route and follow dependencies as needed.
 
 ## Authority and scope
 

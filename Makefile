@@ -426,3 +426,13 @@ hermetic-capability-check: hermetic-fence-check reasoning-check reasoning-orches
 	reasoning-adaptive-check reasoning-adaptive-conformance synthetic-reasoning-check \
 	memory-episode-check memory-consolidation-check memory-navigation-check memory-research-check \
 	memory-governance-check workflow-check
+
+.PHONY: context-map context-check inventory
+context-map:
+	python3 stabilization/scripts/context_map.py list
+
+context-check:
+	python3 -m unittest discover -s stabilization/scripts -p 'test_context_map.py'
+
+inventory:
+	python3 stabilization/scripts/inventory.py --pas

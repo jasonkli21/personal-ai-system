@@ -64,6 +64,7 @@ jobs:
         working-directory: backend
       - run: uv sync --locked --extra dev --group build --no-build-isolation
         working-directory: backend
+      - run: make context-check
       - run: make source-contract-check sdk-check naming-policy-check consumer-contract-check release-profile-check
 
   hermetic-capabilities:

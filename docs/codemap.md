@@ -1,20 +1,47 @@
 # Code map
 
-Use the [documentation router](README.md) to find the contract and verification for a specific change.
+Use the [task router](README.md) for contracts and the
+[capability map](../stabilization/context-map.toml) for implementation,
+test owners and adjacent authority. Commands run from the repository root
+with Git and Python 3.11 or later.
 
-| Area | Ownership and entry points |
-| --- | --- |
-| API and worker | [FastAPI composition](../backend/src/personal_ai/main.py) installs protected and public routes. [Settings](../backend/src/personal_ai/settings.py) validates the flat configuration surface. Find the maintenance worker and runtime prerequisites in [operations](../stabilization/OPERATIONS.md). |
-| Chat and context | [Chat service](../backend/src/personal_ai/services/chat/service.py) owns turn lifecycle and calls the [context assembler](../backend/src/personal_ai/context/assembler.py). Tests cover branch edits, budgets, source authorization and streamed terminal events. [API contract](api-contract.md) |
-| Inference and usage | [LLM contracts and adapters](../backend/src/personal_ai/llm/README.md) own endpoint identity, serialization and provider translation. [Routing](../backend/src/personal_ai/routing/README.md) owns selection, admission and accounting. |
-| Authentication | [Middleware](../backend/src/personal_ai/auth/middleware.py) resolves verified identity and scope before protected routes. [Security policy](../SECURITY.md) |
-| Memory and evidence | [Memory](../backend/src/personal_ai/memory/README.md) handles durable records. [Retrieval](../backend/src/personal_ai/retrieval/README.md) provides permission-scoped and time-bounded evidence. |
-| Applications and recovery | [Registry and contribution seam](../backend/src/personal_ai/applications/README.md), [reference apps](../reference-apps/README.md), [mutations](../backend/src/personal_ai/mutations/README.md) and [workflow](../backend/src/personal_ai/workflow/README.md) own composition, durable effects and reconciliation. |
-| External consumers | [Python SDK](../sdk/python/README.md), [Reading Logbook](../examples/reading-logbook/README.md), [Project Checklist](../examples/project-checklist/README.md), [inbound MCP](../adapters/mcp_source/README.md), [outbound MCP](../adapters/mcp_context/README.md) and [Sites](../integrations/chatgpt_sites/README.md) each have their own install or transport boundary. |
-| Browser | [Chat UI and tests](../frontend/src/features/chat/README.md). The [Next.js proxy](../frontend/src/lib/conversation-proxy.ts) is the server-side network boundary for browser requests. |
-| Persistence and deployment | [Stores and migrations](../backend/src/personal_ai/persistence/README.md), [infrastructure](../infrastructure/README.md), [release verification](../stabilization/VERIFICATION.md). |
-| Evaluation | [Evaluation and frozen inputs](verification/evaluation.md) maps runners, scorers, fixtures, historical identities and installed checks. |
+```sh
+make context-map
+python3 stabilization/scripts/context_map.py show outbound-mcp
+python3 stabilization/scripts/context_map.py scope outbound-mcp
+python3 stabilization/scripts/context_map.py impact --base origin/main
+make inventory
+```
 
-Use `make backend-test-focused BACKEND_TEST_ARGS=tests/test_settings.py` to run a focused provider-free source test through the same harness as the full suite. The path is relative to `backend/`. [Verification guide](../stabilization/VERIFICATION.md)
+## Reading a route
 
-`make check` runs static and source-identity checks. `make test` runs the provider-free backend suite with synthetic loopback. `make eval` runs the hermetic capability checks. `make release-check` runs release-profile, SDK installation, and installed-consumer checks, including synthetic HTTP. Native, hosted, and provider gates have separate commands. [Verification guide](../stabilization/VERIFICATION.md)
+Start with the named symbols, owning contract and focused tests. Inspect the
+listed neighbors when changing authorization, persistence, disclosure or
+dispatch. A test pattern is a discovery aid. For a concrete test, use
+`make backend-test-focused BACKEND_TEST_ARGS=tests/test_context_authorization.py`,
+with paths relative to `backend/`. Use the
+[release operator guide](harness-excellence/release-operator-guide.md) for
+verification prerequisites.
+
+`scope` lists tracked paths for the capability and its immediate neighbors.
+Omit the capability for a repository-wide view. Add `--include-eval`,
+`--include-history`, or `--include-generated` for those layers, or `--all` to
+open every layer within the selected scope. Use `scope --all` or ordinary
+`git grep` to search the full tracked checkout. The explicit `evaluation`
+route includes evaluation files and the [frozen inputs guide](verification/evaluation.md)
+explains when they are required. Use `scope --null` for scripts processing paths.
+
+## Reviewing changes
+
+`impact` compares two committed trees. `--head` defaults to `HEAD`. The
+report includes both sides of renames, unmapped paths and immediate downstream
+capabilities. Multiple owners are intentional for shared modules. Use `--json` with `show` or
+`impact` for structured output. The results are a lower bound for review.
+Follow imports and current contracts to choose the full set of required checks.
+
+`make context-check` validates the map against tracked files, symbols and
+Make targets. Update the map alongside a change to those entry points.
+`python3 stabilization/scripts/inventory.py --pas REV --paths` inventories
+the named committed tree, including bytes and physical lines by category.
+Omit `--paths` for summary metrics. The [history index](history/README.md)
+describes retention and retrieving archived files.
