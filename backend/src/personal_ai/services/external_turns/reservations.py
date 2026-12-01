@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from uuid import UUID
 
 from personal_ai.context.authorization import (
@@ -33,6 +34,7 @@ class ExternalTurnReservations:
         *,
         explicit_import: bool = False,
         latency_ms: int | None = None,
+        local_record=None,
     ) -> Message:
         message, reservation = self._current(conversation_id, message_id, package_hash)
         provenance = completion.provenance
@@ -63,6 +65,35 @@ class ExternalTurnReservations:
             or completion_bytes > reservation.max_output_bytes
         ):
             raise ConversationConflictError("completion_output_invalid")
+        if reservation.routing_operation_key is not None:
+            try:
+                expected_output = hashlib.sha256(
+                    completion.text.encode("utf-8", errors="strict")
+                ).hexdigest()
+                valid_record = (
+                    local_record is not None
+                    and local_record.owner_id == message.owner_id
+                    and local_record.application_id == self.context.scope.application_id
+                    and local_record.workspace_id == self.context.scope.workspace_id
+                    and local_record.original_key == reservation.routing_operation_key
+                    and local_record.root_id == reservation.routing_root
+                    and local_record.package_fingerprint == package_hash
+                    and local_record.runtime_id == reservation.audience
+                    and local_record.connection_id == reservation.connection_id
+                    and local_record.connection_revision == reservation.connection_revision
+                    and local_record.producer == "bridge_observed"
+                    and local_record.outcome == "success"
+                    and local_record.output_sha256 == expected_output
+                    and self.signer is not None
+                    and local_record.key_id == self.signer.key_id
+                    and self.signer.verify_local_terminal(
+                        local_record.signed_payload(), local_record.signature
+                    )
+                )
+            except (AttributeError, TypeError, ValueError):
+                valid_record = False
+            if not valid_record:
+                raise ConversationConflictError("local_terminal_receipt_mismatch")
         completion_hash = digest(
             {
                 "text": completion.text,

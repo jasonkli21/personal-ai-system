@@ -140,6 +140,10 @@ class TurnReservation(BaseModel):
     caller_id: UUID | None = None
     audience: UUID | None = None
     completion_digest: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    routing_root: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
+    routing_operation_key: UUID | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     source_message_ids: tuple[UUID, ...] = Field(default=(), max_length=10000)
     source_snapshots: tuple[ContextSourceSnapshot, ...] = Field(default=(), max_length=512)
     selected_memory_ids: tuple[UUID, ...] = Field(default=(), max_length=10000)
@@ -163,6 +167,10 @@ class TurnReservation(BaseModel):
             any(v is None for v in connected) or not self.provider_id or not self.model_id
         ):
             raise ValueError("connected_reservation_requires_binding")
+        if self.routing_operation_key is not None and self.routing_root is None:
+            raise ValueError("routing_operation_requires_root")
+        if self.state == "prepared" and self.routing_root is not None:
+            raise ValueError("prepared_reservation_has_routing_binding")
         if self.mode == "manual_external" and (self.provider_id is not None or self.model_id is not None):
             raise ValueError("manual_labels_belong_to_import")
         if (self.state == "completed") != (self.completion_digest is not None):
@@ -222,9 +230,25 @@ def transition_message(current, candidate):
         )
     next_reservation = candidate.execution
     if next_reservation is None or reservation.model_dump(
-        exclude={"state", "completion_digest"}
-    ) != next_reservation.model_dump(exclude={"state", "completion_digest"}):
+        exclude={"state", "completion_digest", "routing_root", "routing_operation_key"}
+    ) != next_reservation.model_dump(
+        exclude={"state", "completion_digest", "routing_root", "routing_operation_key"}
+    ):
         raise ValueError("reservation_binding_immutable")
+    routing_changed = (
+        reservation.routing_root != next_reservation.routing_root
+        or reservation.routing_operation_key != next_reservation.routing_operation_key
+    )
+    if routing_changed and (
+        reservation.state != "prepared"
+        or next_reservation.state != "dispatched"
+        or reservation.routing_root is not None
+        or reservation.routing_operation_key is not None
+        or next_reservation.routing_root is None
+    ):
+        raise ValueError("reservation_routing_binding_invalid")
+    if next_reservation.routing_root is None and next_reservation.routing_operation_key is not None:
+        raise ValueError("reservation_routing_binding_invalid")
     allowed = {
         "prepared": {"dispatched", "completed", "cancelled"},
         "dispatched": {"completed", "unknown"},

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Literal
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from personal_ai.local_bridge.status import CoarseUsage
 
@@ -58,6 +58,37 @@ class Registration(BaseModel):
     remote_revocation: Literal["unknown", "confirmed", "unconfirmed"] = "unknown"
 
 
+class LocalBridgeRecord(BaseModel):
+    """Issuer-signed identity and terminal facts for an isolated local turn."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    schema_version: Literal[1] = 1
+    owner_id: str = Field(min_length=1, max_length=200)
+    application_id: str = Field(min_length=2, max_length=42)
+    workspace_id: str | None
+    original_key: UUID
+    root_id: UUID
+    package_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+    runtime_id: UUID
+    connection_id: UUID
+    connection_revision: int = Field(ge=0, strict=True)
+    registration_binding: str = Field(pattern=r"^[a-f0-9]{64}$")
+    producer: Literal["bridge_observed"] = "bridge_observed"
+    outcome: Literal["pending", "success", "rejected"]
+    output_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    key_id: str = Field(min_length=1, max_length=100)
+    signature: str = Field(pattern=r"^[A-Za-z0-9_-]{86}$", repr=False)
+
+    @model_validator(mode="after")
+    def terminal_shape(self):
+        if (self.outcome == "pending") != (self.output_sha256 is None):
+            raise ValueError("local_terminal_shape_invalid")
+        return self
+
+    def signed_payload(self):
+        return self.model_dump(mode="json", exclude={"key_id", "signature"})
+
+
 class DispatchReceipt(BaseModel):
     """Durable one-send fence and safe reconciliation status."""
 
@@ -75,6 +106,7 @@ class DispatchReceipt(BaseModel):
     terminal_at: int | None = Field(default=None, ge=0, strict=True)
     acknowledged_at: int | None = Field(default=None, ge=0, strict=True)
     claim_token: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$", repr=False)
+    local_record: LocalBridgeRecord | None = None
 
 
 class LocalState(BaseModel):
@@ -317,6 +349,7 @@ class ProtectedLocalStore:
             identity
             for identity, receipt in state.receipts.items()
             if receipt.status in {"success", "failure", "rejected", "incomplete"}
+            and receipt.local_record is None
             and receipt.proof_expires_at <= now
             and (
                 receipt.acknowledged_at is not None
@@ -330,6 +363,7 @@ class ProtectedLocalStore:
             identity
             for identity, receipt in state.receipts.items()
             if receipt.status == "send_started"
+            and receipt.local_record is None
             and receipt.proof_expires_at <= now
             and receipt.updated_at + retained_seconds <= now
         ]
@@ -363,6 +397,10 @@ class ProtectedLocalStore:
             "origin_digest": hashlib.sha256((receipt.origin or "").encode()).hexdigest(),
             "connection_id": receipt.connection_id,
             "connection_revision": receipt.connection_revision,
+            "local_record": (
+                None if receipt.local_record is None
+                else receipt.local_record.model_dump(mode="json")
+            ),
         }
 
     def _read_send_fence(self, identity: str) -> dict[str, object] | None:
@@ -383,16 +421,15 @@ class ProtectedLocalStore:
             raise LocalStoreError("send_fence_invalid")
         try:
             value = json.loads(payload)
+            legacy_fields = {
+                "identity", "fingerprint", "origin_digest", "connection_id",
+                "connection_revision",
+            }
+            if isinstance(value, dict) and set(value) == legacy_fields:
+                value["local_record"] = None
             if (
                 not isinstance(value, dict)
-                or set(value)
-                != {
-                    "identity",
-                    "fingerprint",
-                    "origin_digest",
-                    "connection_id",
-                    "connection_revision",
-                }
+                or set(value) != legacy_fields | {"local_record"}
                 or value["identity"] != identity
                 or not isinstance(value["fingerprint"], str)
                 or not re.fullmatch(r"[a-f0-9]{64}", value["fingerprint"])
@@ -409,6 +446,8 @@ class ProtectedLocalStore:
                 )
             ):
                 raise ValueError()
+            if value["local_record"] is not None:
+                value["local_record"] = LocalBridgeRecord.model_validate(value["local_record"])
             return value
         except (ValueError, TypeError, json.JSONDecodeError):
             raise LocalStoreError("send_fence_invalid") from None
@@ -468,6 +507,7 @@ class ProtectedLocalStore:
         now: int | None = None,
         no_takeover: bool = False,
         related_identity: str | None = None,
+        local_record: LocalBridgeRecord | None = None,
     ) -> str:
         if not re.fullmatch(r"[a-f0-9]{64}", identity) or not re.fullmatch(
             r"[a-f0-9]{64}", fingerprint
@@ -486,6 +526,13 @@ class ProtectedLocalStore:
                     tx.save()
                 if current >= proof_expires_at:
                     raise LocalStoreError("dispatch_authority_expired")
+                if local_record is not None and (
+                    local_record.outcome != "pending"
+                    or local_record.package_fingerprint != fingerprint
+                    or local_record.connection_id != UUID(connection)
+                    or local_record.connection_revision != revision
+                ):
+                    raise LocalStoreError("local_terminal_binding_mismatch")
                 registration = tx.state.registrations.get(connection)
                 if (
                     registration is None
@@ -521,6 +568,7 @@ class ProtectedLocalStore:
                     updated_at=current,
                     proof_expires_at=proof_expires_at,
                     claim_token=token,
+                    local_record=local_record,
                 )
                 tx.save()
             with self._claim_fds_lock:
@@ -622,13 +670,40 @@ class ProtectedLocalStore:
         finally:
             self._release_pre_send(descriptor, claim_token)
 
-    def settle(self, identity: str, status: str, *, now: int | None = None):
+    def settle(
+        self, identity: str, status: str, *, now: int | None = None,
+        local_record: LocalBridgeRecord | None = None,
+    ):
         if status not in {"success", "failure", "rejected", "incomplete"}:
             raise LocalStoreError("dispatch_status_invalid")
         with self.transaction() as tx:
             receipt = tx.state.receipts.get(identity)
             if receipt is None or receipt.status != "send_started":
                 raise LocalStoreError("dispatch_already_settled")
+            if receipt.local_record is not None:
+                pending = receipt.local_record
+                if local_record is None or (
+                    local_record.schema_version != pending.schema_version
+                    or local_record.owner_id != pending.owner_id
+                    or local_record.application_id != pending.application_id
+                    or local_record.workspace_id != pending.workspace_id
+                    or local_record.original_key != pending.original_key
+                    or local_record.root_id != pending.root_id
+                    or local_record.package_fingerprint != pending.package_fingerprint
+                    or local_record.runtime_id != pending.runtime_id
+                    or local_record.connection_id != pending.connection_id
+                    or local_record.connection_revision != pending.connection_revision
+                    or local_record.registration_binding != pending.registration_binding
+                    or local_record.producer != pending.producer
+                    or local_record.key_id != pending.key_id
+                    or (status, local_record.outcome) not in {
+                        ("success", "success"), ("rejected", "rejected")
+                    }
+                ):
+                    raise LocalStoreError("local_terminal_binding_mismatch")
+                receipt.local_record = local_record
+            elif local_record is not None:
+                raise LocalStoreError("local_terminal_binding_mismatch")
             current = max(
                 tx.state.clock_high_water,
                 int(time.time()) if now is None else now,
@@ -638,6 +713,79 @@ class ProtectedLocalStore:
             receipt.terminal_at = current
             tx.state.clock_high_water = current
             tx.save()
+
+    def foreground_receipt(
+        self, original_key: UUID, connection_id: str, connection_revision: int, origin: str,
+        *, authorize=None,
+    ) -> DispatchReceipt:
+        with self.transaction() as tx:
+            if authorize is not None:
+                authorize(tx.state)
+            matches = [
+                receipt for receipt in tx.state.receipts.values()
+                if receipt.local_record is not None
+                and receipt.local_record.original_key == original_key
+            ]
+            if not matches:
+                directory = self.directory / "send-fences"
+                if directory.exists() or directory.is_symlink():
+                    self._check(directory, directory=True)
+                    fenced = []
+                    for path in directory.iterdir():
+                        if not re.fullmatch(r"[a-f0-9]{64}", path.name):
+                            raise LocalStoreError("send_fence_invalid")
+                        fence = self._read_send_fence(path.name)
+                        record = fence["local_record"] if fence is not None else None
+                        if record is not None and record.original_key == original_key:
+                            if (
+                                fence["fingerprint"] != record.package_fingerprint
+                                or
+                                fence["connection_id"] != connection_id
+                                or fence["connection_revision"] != connection_revision
+                                or fence["origin_digest"]
+                                != hashlib.sha256(origin.encode()).hexdigest()
+                            ):
+                                raise LocalStoreError("dispatch_receipt_not_found")
+                            current = tx.state.receipts.get(path.name)
+                            if current is not None:
+                                if current.fingerprint != fence["fingerprint"]:
+                                    raise LocalStoreError("dispatch_receipt_conflict")
+                                if current.local_record is None:
+                                    if current.status not in {"send_started", "claimed_pre_send"}:
+                                        raise LocalStoreError("dispatch_receipt_conflict")
+                                elif current.local_record != record:
+                                    raise LocalStoreError("dispatch_receipt_conflict")
+                            fenced.append((path.name, fence, record))
+                    if len(fenced) == 1:
+                        _identity, fence, record = fenced[0]
+                        return DispatchReceipt(
+                            fingerprint=fence["fingerprint"],
+                            status="send_started",
+                            origin=origin,
+                            connection_id=connection_id,
+                            connection_revision=connection_revision,
+                            created_at=0,
+                            updated_at=0,
+                            proof_expires_at=0,
+                            local_record=record,
+                        )
+                    if len(fenced) > 1:
+                        raise LocalStoreError("dispatch_receipt_conflict")
+            if len(matches) != 1:
+                raise LocalStoreError("dispatch_receipt_not_found")
+            receipt = matches[0]
+            record = receipt.local_record
+            if (
+                receipt.fingerprint != record.package_fingerprint
+                or
+                record.connection_id != UUID(connection_id)
+                or record.connection_revision != connection_revision
+                or receipt.connection_id != connection_id
+                or receipt.connection_revision != connection_revision
+                or receipt.origin != origin
+            ):
+                raise LocalStoreError("dispatch_receipt_not_found")
+            return receipt.model_copy(deep=True)
 
     def reconcile(
         self,

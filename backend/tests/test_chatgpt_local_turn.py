@@ -669,11 +669,13 @@ def test_policy_offer_fences_before_publication_and_stays_local(
         "none", "lost", "default", "app_narrowing", "legacy", "wrong_registration",
         "wrong_caller", "wrong_payload", "paid_credits", "unknown_cap", "managed",
         "documented", "exhausted", "expiry", "before_confirm", "before_send", "revoked",
-        "real_transport", "wrong_owner",
+        "real_transport", "wrong_owner", "known_rejection", "confirm_race",
     ],
 )
 def test_included_plan_preview_confirm_and_original_key_status(local_turn, change, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
     from contextlib import ExitStack
+    from contextvars import copy_context
 
     from personal_ai.auth.scope import (
         bind_request_scope,
@@ -776,7 +778,7 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
     def preview_plan():
         request = route_request()
         return coordinator.preview_plan(
-            route=exact, payload=payload, task=task(max_physical_attempts=1, deadline_ms=10_000),
+            route=exact, payload=payload, task=task(max_physical_attempts=1, deadline_ms=15_000),
             narrowing=frozenset() if change == "app_narrowing" else frozenset({exact}),
             request=request.model_copy(
                 update={"requirements": request.requirements.model_copy(update={"sensitivity": "sensitive"})}
@@ -806,6 +808,8 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
 
         preview = preview_plan()
         assert not provider.requests
+        assert not any(row[4] == "fenced" for row in repository.roots.values())
+        assert issuer.reconcile(cid, continuation.idempotency_key)["state"] == "prepared"
         with pytest.raises(PolicyDenied):
             _ = preview.proof
         with pytest.raises(PolicyDenied):
@@ -828,7 +832,26 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
             assert not provider.requests
             return
 
-        confirmed = preview.confirm(continuation.idempotency_key, preview.confirmation)
+        if change == "confirm_race":
+            with ThreadPoolExecutor(max_workers=2) as workers:
+                calls = [
+                    workers.submit(
+                        copy_context().run,
+                        preview.confirm,
+                        continuation.idempotency_key,
+                        preview.confirmation,
+                    )
+                    for _ in range(2)
+                ]
+                confirmations = [call.result(timeout=10) for call in calls]
+            assert all(
+                item.proof.claims.routing_root == preview.admission.root_id
+                for item in confirmations
+            )
+            confirmed = confirmations[0]
+        else:
+            preview.confirm(continuation.idempotency_key, preview.confirmation)
+            confirmed = preview.confirm(continuation.idempotency_key, preview.confirmation)
         bridge.root_authority = confirmed
         proof = confirmed.proof
         root_id = proof.claims.routing_root
@@ -848,6 +871,9 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
             authority.active = False
         if change == "lost":
             provider.events = [created(), delta()]
+        if change == "known_rejection":
+            provider.status = 429
+            provider.error = {"error": {"code": "subscription_sharing_usage_limit_exceeded"}}
 
         def send():
             return run_bridge(bridge, session, package, proof, foreground_root=root_id)
@@ -880,10 +906,16 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
         with pytest.raises(BridgeDenied, match="admission_denied"):
             run_bridge(bridge, session, package, resigned, foreground_root=root_id)
         assert not arrivals and not provider.requests
+        state_path = bridge.lifecycle.store.directory / "state.json"
+        before_send_state = state_path.read_bytes()
         events = send()
         with bridge.lifecycle.store.transaction() as tx:
             receipt = tx.state.receipts[package.dispatch_identity]
-            assert receipt.status == ("send_started" if change == "lost" else "success")
+            assert receipt.status == (
+                "send_started" if change == "lost"
+                else "rejected" if change == "known_rejection"
+                else "success"
+            )
         metadata = events[-1].metadata
         if change == "lost":
             assert metadata.error_code == "bridge_terminal_missing"
@@ -891,13 +923,51 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
             assert message.execution.state == "unknown"
             with pytest.raises(LocalStoreError, match="dispatch_already_claimed"):
                 send()
+        elif change == "known_rejection":
+            assert metadata.status == "rejected"
+            assert metadata.error_code == "bridge_usage_limit"
+            with bridge.lifecycle.store.transaction() as tx:
+                assert tx.state.receipts[package.dispatch_identity].local_record.outcome == "rejected"
         else:
             assert metadata.status == "success"
             assert metadata.provenance.fact_source == "bridge_observed"
             text = "".join(event.delta for event in events if event.kind == "delta")
-            message = issuer.finalize(
-                cid, package.reservation_id, package.fingerprint,
-                ExternalCompletion(text, metadata.provenance, metadata),
+            completion = ExternalCompletion(text, metadata.provenance, metadata)
+            receipt = bridge.foreground_recovery_receipt(
+                continuation.idempotency_key,
+                root_id=root_id,
+                package=package,
+                registration_binding=bridge.installation.registration_binding,
+                origin=session.origin,
+                authorization=session.authorization,
+            )
+            for field, value in (
+                ("root_id", uuid4()),
+                ("package_fingerprint", "b" * 64),
+                ("producer", "provider_reported"),
+                ("outcome", "rejected"),
+            ):
+                with pytest.raises(ConversationConflictError, match="local_terminal_receipt_mismatch"):
+                    issuer.finalize(
+                        cid,
+                        package.reservation_id,
+                        package.fingerprint,
+                        completion,
+                        local_record=receipt.local_record.model_copy(update={field: value}),
+                    )
+            with pytest.raises(ConversationConflictError, match="local_terminal_receipt_mismatch"):
+                issuer.finalize(
+                    cid,
+                    package.reservation_id,
+                    package.fingerprint,
+                    ExternalCompletion("different bounded text", metadata.provenance, metadata),
+                    local_record=receipt.local_record,
+                )
+            message = confirmed.finalize(
+                completion,
+                bridge=bridge,
+                origin=session.origin,
+                authorization=session.authorization,
             )
             assert message.content == text
         ((url, body),) = arrivals
@@ -915,9 +985,56 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
             )
 
         status = read_status(continuation.idempotency_key)
-        assert status["state"] == ("unknown" if change == "lost" else "completed")
+        expected_status = {
+            "lost": "unknown",
+            "known_rejection": "rejected",
+        }.get(change, "completed")
+        assert status["state"] == expected_status
         assert status["package_fingerprint"] == proof.claims.package_hash
         assert requests == provider.requests and len(arrivals) == 1 and not fallback
+        from personal_ai.local_bridge.runtime import LocalChatGPTBridge
+
+        restarted = LocalChatGPTBridge(
+            bridge.lifecycle,
+            bridge.provider,
+            bridge.verifier,
+            installation=bridge.installation,
+            gates=tuple(bridge.gates.values()),
+            clock=lambda: proof.claims.expires_at + 1,
+        )
+        fresh_session = restarted.approve_pairing(
+            session.origin, str(session.connection_id)
+        )
+        recovered = restarted.foreground_recovery_by_original_key(
+            continuation.idempotency_key,
+            origin=fresh_session.origin,
+            authorization=fresh_session.authorization,
+        )
+        assert recovered.status == (
+            "unknown" if change == "lost"
+            else "rejected" if change == "known_rejection"
+            else "success"
+        )
+        post_expiry = confirmed.status(
+            continuation.idempotency_key,
+            bridge=restarted,
+            origin=fresh_session.origin,
+            authorization=fresh_session.authorization,
+        )
+        assert post_expiry["state"] == expected_status
+        assert requests == provider.requests
+        if change in {"none", "known_rejection"}:
+            terminal_state = state_path.read_bytes()
+            state_path.write_bytes(before_send_state)
+            bridge.lifecycle.store = ProtectedLocalStore(bridge.lifecycle.store.directory)
+            restored = restarted.foreground_recovery_by_original_key(
+                continuation.idempotency_key,
+                origin=fresh_session.origin,
+                authorization=fresh_session.authorization,
+            )
+            assert restored.status == "unknown"
+            state_path.write_bytes(terminal_state)
+            bridge.lifecycle.store = ProtectedLocalStore(bridge.lifecycle.store.directory)
         with bridge.lifecycle.store.transaction() as tx:
             tx.state.receipts[package.dispatch_identity].fingerprint = "a" * 64
             tx.save()
@@ -926,6 +1043,21 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
         with bridge.lifecycle.store.transaction() as tx:
             tx.state.receipts[package.dispatch_identity].fingerprint = package.fingerprint
             tx.save()
+        if change != "lost":
+            with bridge.lifecycle.store.transaction() as tx:
+                terminal = tx.state.receipts[package.dispatch_identity].local_record
+                tx.state.receipts[package.dispatch_identity].local_record = None
+                tx.save()
+            with pytest.raises(PolicyDenied):
+                confirmed.status(
+                    continuation.idempotency_key,
+                    bridge=bridge,
+                    origin=session.origin,
+                    authorization=session.authorization,
+                )
+            with bridge.lifecycle.store.transaction() as tx:
+                tx.state.receipts[package.dispatch_identity].local_record = terminal
+                tx.save()
         with pytest.raises(PolicyDenied):
             read_status(uuid4())
         with pytest.raises(PolicyDenied):
@@ -942,4 +1074,10 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
             tx.save()
         with pytest.raises(PolicyDenied):
             read_status(continuation.idempotency_key)
+        with pytest.raises(BridgeDenied):
+            restarted.foreground_recovery_by_original_key(
+                continuation.idempotency_key,
+                origin=fresh_session.origin,
+                authorization=fresh_session.authorization,
+            )
         assert requests == provider.requests

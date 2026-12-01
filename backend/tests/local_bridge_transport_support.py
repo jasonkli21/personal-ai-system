@@ -201,13 +201,14 @@ def run_bridge(bridge, session, package, proof, *, foreground_root=None):
     execute = bridge.execute
     if foreground_root is not None:
         execute = partial(bridge._execute, foreground_root=foreground_root)
-    return asyncio.run(
-        collect(
-            execute(
-                package, proof, origin=session.origin, authorization=session.authorization
-            )
-        )
+    events = collect(
+        execute(package, proof, origin=session.origin, authorization=session.authorization)
     )
+    try:
+        import uvloop
+    except ImportError:
+        return asyncio.run(events)
+    return uvloop.run(events)
 
 
 class SlowStream(httpx.AsyncByteStream):

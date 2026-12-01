@@ -29,13 +29,24 @@ class ExternalTurnDispatch:
     def dispatch(
         self, conversation_id: UUID, prepared: PreparedExternalTurn, choice: ExecutionChoice,
         *, offer_deadline: datetime | None = None, routing_root: UUID | None = None,
+        routing_operation_key: UUID | None = None,
     ) -> SignedDispatchGrant:
         message, reservation = self._current(
             conversation_id, prepared.message_id, prepared.reservation.package_fingerprint
         )
+        resumed_routing_dispatch = (
+            routing_root is not None
+            and routing_operation_key is not None
+            and reservation.state == "dispatched"
+            and reservation.routing_root == routing_root
+            and reservation.routing_operation_key == routing_operation_key
+        )
         if (
+            (routing_operation_key is not None and routing_root is None)
+            or (routing_operation_key is not None and offer_deadline is None)
+            or
             reservation.mode != "connected_provider"
-            or reservation.state != "prepared"
+            or (reservation.state != "prepared" and not resumed_routing_dispatch)
             or prepared.connected_package is None
             or prepared.connected_package.fingerprint != reservation.package_fingerprint
             or choice.caller_id != reservation.caller_id
@@ -75,12 +86,30 @@ class ExternalTurnDispatch:
             local_chat=local_chat,
             routing_root=routing_root,
         )
-        self.chat.transition(
-            message,
-            message.model_copy(
-                update={"execution": reservation.model_copy(update={"state": "dispatched"})}
-            ),
-        )
+        if not resumed_routing_dispatch:
+            try:
+                self.chat.transition(
+                    message,
+                    message.model_copy(
+                        update={"execution": reservation.model_copy(update={
+                            "state": "dispatched",
+                            "routing_root": routing_root,
+                            "routing_operation_key": routing_operation_key,
+                        })}
+                    ),
+                )
+            except ConversationConflictError:
+                _, current = self._current(
+                    conversation_id, prepared.message_id, prepared.reservation.package_fingerprint
+                )
+                if not (
+                    routing_root is not None
+                    and routing_operation_key is not None
+                    and current.state == "dispatched"
+                    and current.routing_root == routing_root
+                    and current.routing_operation_key == routing_operation_key
+                ):
+                    raise
         return proof
 
     def dispatch_package(

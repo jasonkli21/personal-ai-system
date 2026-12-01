@@ -258,7 +258,7 @@ def test_foreground_send_uncertainty_survives_receipt_rollback(
     elif edge == "cancel":
         provider.stream = SlowStream()
     elif edge == "settle":
-        def fail_to_settle(*args):
+        def fail_to_settle(*args, **kwargs):
             raise LocalStoreError("receipt_write_failed")
 
         monkeypatch.setattr(store, "settle", fail_to_settle)

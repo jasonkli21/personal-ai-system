@@ -175,6 +175,20 @@ class DispatchGrantVerifier:
             raise InvalidDispatchGrant() from None
         return claims
 
+    def verify_local_terminal(self, payload: dict, *, key_id: str, signature: str) -> bool:
+        try:
+            key = self.keys[key_id]
+            encoded = base64.urlsafe_b64decode(signature + "==")
+            if base64.urlsafe_b64encode(encoded).decode().rstrip("=") != signature:
+                return False
+            body = b"personal-ai-local-terminal-v1\0" + json.dumps(
+                payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            ).encode("utf-8")
+            key.verify(encoded, body)
+            return True
+        except (KeyError, InvalidSignature, ValueError, TypeError, UnicodeError):
+            return False
+
 
 class DispatchGrantSigner:
     """Server-only signer. The orchestration service supplies already checked claims."""
@@ -232,3 +246,22 @@ class DispatchGrantSigner:
             .decode()
             .rstrip("="),
         )
+
+    def sign_local_terminal(self, payload: dict) -> str:
+        body = b"personal-ai-local-terminal-v1\0" + json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+        return base64.urlsafe_b64encode(self._key.sign(body)).decode().rstrip("=")
+
+    def verify_local_terminal(self, payload: dict, signature: str) -> bool:
+        try:
+            encoded = base64.urlsafe_b64decode(signature + "==")
+            if base64.urlsafe_b64encode(encoded).decode().rstrip("=") != signature:
+                return False
+            body = b"personal-ai-local-terminal-v1\0" + json.dumps(
+                payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+            ).encode("utf-8")
+            self._key.public_key().verify(encoded, body)
+            return True
+        except (InvalidSignature, ValueError, TypeError, UnicodeError):
+            return False

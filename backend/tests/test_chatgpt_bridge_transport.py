@@ -268,6 +268,18 @@ def test_valid_terminal_commits_before_eof_and_ignores_unread_post_terminal_even
             "rejected",
             "bridge_unsupported_request",
         ),
+        (403, {"error": {"code": "subscription_sharing_route_not_supported"}}, "rejected", "bridge_admission_denied"),
+        (401, {"error": {"code": "subscription_sharing_invalid_user"}}, "rejected", "bridge_auth_required"),
+        (403, {"error": {"code": "chatpass_v2_scope_not_authorized"}}, "rejected", "bridge_permission_denied"),
+        (403, {"error": {"code": "chatpass_v2_invalid_authorization_context"}}, "rejected", "bridge_permission_denied"),
+        (500, {"error": {"code": "subscription_sharing_usage_limit_exceeded"}}, "incomplete", "bridge_transport_unknown"),
+        (400, {"error": {"code": "subscription_sharing_user_not_eligible"}}, "incomplete", "bridge_transport_unknown"),
+        (429, {"error": {"code": "subscription_sharing_route_not_supported"}}, "incomplete", "bridge_transport_unknown"),
+        (403, {"error": {"code": "subscription_sharing_invalid_user"}}, "incomplete", "bridge_transport_unknown"),
+        (401, {"error": {"code": "chatpass_v2_scope_not_authorized"}}, "incomplete", "bridge_transport_unknown"),
+        (403, {"error": {"code": "subscription_sharing_unsupported_capability"}}, "incomplete", "bridge_transport_unknown"),
+        (500, {"error": {"code": "subscription_sharing_usage_unavailable"}}, "incomplete", "bridge_transport_unknown"),
+        (401, {"error": {"code": "chatpass_v2_invalid_authorization_context"}}, "incomplete", "bridge_transport_unknown"),
     ],
 )
 def test_admission_and_usage_errors_are_normalized_without_body_or_billing_fallback(

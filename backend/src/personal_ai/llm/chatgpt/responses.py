@@ -7,6 +7,7 @@ import json
 import re
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 
 import httpx
 
@@ -50,6 +51,18 @@ DEFINITE_REJECTION_CODES = frozenset(
         "subscription_sharing_invalid_user",
         "chatpass_v2_scope_not_authorized",
         "chatpass_v2_invalid_authorization_context",
+    }
+)
+DEFINITE_REJECTION_STATUSES = MappingProxyType(
+    {
+        "subscription_sharing_user_not_eligible": 403,
+        "subscription_sharing_usage_limit_exceeded": 429,
+        "subscription_sharing_usage_unavailable": 503,
+        "subscription_sharing_unsupported_capability": 400,
+        "subscription_sharing_route_not_supported": 403,
+        "subscription_sharing_invalid_user": 401,
+        "chatpass_v2_scope_not_authorized": 403,
+        "chatpass_v2_invalid_authorization_context": 403,
     }
 )
 
@@ -346,6 +359,8 @@ class ChatGPTResponses:
                         isinstance(raw_error, dict)
                         and isinstance(raw_error.get("code"), str)
                         and raw_error["code"] in DEFINITE_REJECTION_CODES
+                        and DEFINITE_REJECTION_STATUSES.get(raw_error["code"])
+                        == response.status_code
                     )
                     if not documented:
                         yield terminal(

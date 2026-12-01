@@ -25,26 +25,30 @@ topology, current app-specific cap and disabled usage credits. Unknown,
 exhausted, revoked, stale and documented-only observations cannot admit a turn.
 Identity-only sign-in never supplies the direct-use scope.
 
-The owner confirms the original key and exact digest over the proof and
-observation. The local bridge verifies the signature and rechecks the fenced
-root, current owner policy, exact observation, issuer disclosure and registry.
-Its existing protected-send transaction checks the current OAuth registration
-and pairing again before recording send-start. The only approved test transport
-is the provider's pinned HTTP mock seam. The payload uses the existing
-text-only Responses serializer with `store:false` and `stream:true`. PAS
-bounds local time, input and output handling. Upstream output and allowance
-consumption are not bounded by PAS's local token estimate.
+The preview leaves the PAS reservation prepared and the routing root open. The
+owner confirms the original key and exact digest over the proof and observation
+before the root is fenced and a signed send proof is issued. The local bridge
+rechecks the fenced root, current owner policy, exact observation, issuer
+disclosure and registry. Its protected-send transaction checks the current
+OAuth registration and pairing again before recording send-start. The only
+approved test transport is the provider's pinned HTTP mock seam. The payload
+uses the existing text-only Responses serializer with `store:false` and
+`stream:true`. PAS bounds local time, input and output handling. Upstream output
+and allowance consumption are not bounded by PAS's local token estimate.
 
-Original-key status repeats the owner, receipt, registration and root checks.
-A missing terminal leaves the send fence and returns unknown through
-reconciliation. A changed observation, policy, account or receipt makes status
-unavailable. Keep the original key for recovery. Unknown outcomes do not
-trigger a retry, model change, paid fallback or release of the fence. The
-in-process preview authority is short-lived. Durable receipt and restore tests
-exercise the protected fence separately. Local terminal provenance is
-`bridge_observed`; it does not establish provider-attested settlement or
-externally verified delivery. The existing private ApplicationPlan SDK remains
-a separate compatibility witness.
+Original-key recovery requires a fresh exact local pairing and reads only the
+protected receipt. It does not require the expired send proof and performs no
+provider discovery, refresh, POST, fallback, lease or fence release. The
+issuer-signed local record binds the original key, routing root, exact package,
+runtime, connection revision, registration, terminal outcome and bounded
+output digest. Missing terminals remain unknown. Contradictory receipt restores,
+changed observation, policy, account or registration make status unavailable.
+Completion requires the matching successful terminal record; status-only v1
+receipts remain insufficient for this joined completion. Unknown outcomes do
+not trigger a retry, model change, paid fallback or release of the fence. Local
+terminal provenance is `bridge_observed`; it does not establish provider
+attestation or externally verified delivery. The existing private ApplicationPlan
+SDK remains a separate compatibility witness.
 
 Live eligibility would require separate owner authorization and confirmation of
 the approved program and exact application registration, local token custody,

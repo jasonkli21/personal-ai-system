@@ -157,13 +157,12 @@ def create_loopback_app(
     async def reconcile(request: Request):
         try:
             submitted = await receipt_input(request)
-            return asdict(
-                await bridge.reconcile(
-                    submitted.dispatch_identity,
-                    submitted.fingerprint,
-                    **caller(request),
-                )
+            receipt = await bridge.reconcile(
+                submitted.dispatch_identity,
+                submitted.fingerprint,
+                **caller(request),
             )
+            return {"status": receipt.status, "output_available": receipt.output_available}
         except LocalStoreError:
             return JSONResponse({"error": "dispatch_receipt_not_found"}, status_code=404)
         except (ValueError, RecursionError, TimeoutError, UnicodeError):
@@ -175,13 +174,12 @@ def create_loopback_app(
     async def acknowledge(request: Request):
         try:
             submitted = await receipt_input(request)
-            return asdict(
-                await bridge.acknowledge(
-                    submitted.dispatch_identity,
-                    submitted.fingerprint,
-                    **caller(request),
-                )
+            receipt = await bridge.acknowledge(
+                submitted.dispatch_identity,
+                submitted.fingerprint,
+                **caller(request),
             )
+            return {"status": receipt.status, "output_available": receipt.output_available}
         except LocalStoreError:
             return JSONResponse({"error": "dispatch_receipt_not_found"}, status_code=404)
         except (ValueError, RecursionError, TimeoutError, UnicodeError):

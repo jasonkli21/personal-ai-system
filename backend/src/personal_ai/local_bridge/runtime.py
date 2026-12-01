@@ -8,7 +8,7 @@ import json
 import secrets
 import threading
 import time
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import Literal, Protocol
 from urllib.parse import urlsplit
@@ -41,6 +41,7 @@ from personal_ai.llm.client import (
 from personal_ai.llm.external import ExecutionProfileIdentity, PreparedExecution
 from personal_ai.local_bridge.disclosure import CredentialEcho, LocalOutputGuard
 from personal_ai.local_bridge.lifecycle import CredentialLifecycle
+from personal_ai.local_bridge.store import LocalBridgeRecord
 from personal_ai.routing.contracts import DataUsePolicy
 from personal_ai.storage.async_io import sync_call
 
@@ -114,6 +115,7 @@ class CallerSession:
 class ReceiptStatus:
     status: str
     output_available: bool = False
+    local_record: LocalBridgeRecord | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -403,7 +405,7 @@ class LocalChatGPTBridge:
         """The in-process fixture can pin one approved local root and retain its fence."""
         plan = proof.claims.application_plan is not None
         retain_fence = plan or proof.claims.routing_root is not None
-        worker = sync_call if plan else anyio.to_thread.run_sync
+        worker = sync_call if plan or foreground_root is not None else anyio.to_thread.run_sync
         require_dispatch = partial(
             self._require_dispatch,
             package,
@@ -415,6 +417,7 @@ class LocalChatGPTBridge:
         messages = package.chat_messages()
         serialize(messages, package.model_id)
         send_started = False
+        output_parts = []
         try:
             loop = asyncio.get_running_loop()
             if plan:
@@ -446,7 +449,8 @@ class LocalChatGPTBridge:
                     def require_registration():
                         with self.lifecycle.store.transaction() as tx:
                             self.installation.require_registration(
-                                tx.state, tx.state.registrations.get(str(session.connection_id))
+                                tx.state,
+                                tx.state.registrations.get(str(session.connection_id)),
                             )
 
                     await worker(require_registration)
@@ -490,6 +494,19 @@ class LocalChatGPTBridge:
                     # Own the claim and its cleanup in one worker even if the reader is cancelled.
                     store = self.lifecycle.store
                     identity, fingerprint = package.dispatch_identity, package.fingerprint
+                    local_record = None
+                    record_factory = getattr(self.root_authority, "local_record", None)
+                    if callable(record_factory):
+                        local_record = record_factory(package)
+                        if (
+                            local_record.key_id != self.installation.signer_key_id
+                            or not self.verifier.verify_local_terminal(
+                                local_record.signed_payload(),
+                                key_id=local_record.key_id,
+                                signature=local_record.signature,
+                            )
+                        ):
+                            raise BridgeDenied("bridge_admission_denied")
                     claim = store.claim(
                         identity,
                         fingerprint,
@@ -498,6 +515,7 @@ class LocalChatGPTBridge:
                         proof.claims.expires_at,
                         origin=session.origin,
                         now=int(self.clock()),
+                        local_record=local_record,
                     )
                     try:
                         store.mark_send_started(
@@ -544,11 +562,13 @@ class LocalChatGPTBridge:
                         if event.kind == "delta":
                             safe_delta = guard.feed(event.delta)
                             if safe_delta:
+                                output_parts.append(safe_delta)
                                 yield GenerationEvent.text_delta(safe_delta)
                             continue
                         if event.kind == "terminal":
                             safe_tail = guard.finish()
                             if safe_tail:
+                                output_parts.append(safe_tail)
                                 yield GenerationEvent.text_delta(safe_tail)
                             metadata = _sanitize_provider_error(event.metadata, guard)
                             event = GenerationEvent.terminal(metadata)
@@ -559,17 +579,43 @@ class LocalChatGPTBridge:
                                 metadata.error_code,
                                 metadata.status == "success",
                             )
-                            if metadata.error_code not in {
+                            has_local_record = callable(
+                                getattr(self.root_authority, "local_record", None)
+                            )
+                            should_settle = metadata.error_code not in {
                                 "bridge_timeout_unknown",
                                 "bridge_transport_unknown",
                                 "bridge_terminal_missing",
                                 "bridge_protocol_invalid",
                                 "bridge_output_bound",
-                            }:
+                            } and (not has_local_record or metadata.status in {"success", "rejected"})
+                            if should_settle:
+                                local_record = None
+                                if has_local_record:
+                                    output_sha256 = hashlib.sha256(
+                                        "".join(output_parts).encode("utf-8", errors="strict")
+                                    ).hexdigest()
+                                    local_record = self.root_authority.local_record(
+                                        package,
+                                        outcome=metadata.status,
+                                        output_sha256=output_sha256,
+                                    )
+                                    if (
+                                        local_record.key_id != self.installation.signer_key_id
+                                        or not self.verifier.verify_local_terminal(
+                                            local_record.signed_payload(),
+                                            key_id=local_record.key_id,
+                                            signature=local_record.signature,
+                                        )
+                                    ):
+                                        raise BridgeDenied("bridge_admission_denied")
                                 await worker(
-                                    self.lifecycle.store.settle,
-                                    package.dispatch_identity,
-                                    metadata.status,
+                                    partial(
+                                        self.lifecycle.store.settle,
+                                        package.dispatch_identity,
+                                        metadata.status,
+                                        local_record=local_record,
+                                    )
                                 )
                         yield event
                 finally:
@@ -607,7 +653,114 @@ class LocalChatGPTBridge:
             session.connection_revision,
             session.origin,
         )
-        return ReceiptStatus(state)
+        with store.transaction() as tx:
+            receipt = tx.state.receipts.get(package.dispatch_identity)
+            terminal = receipt.local_record if receipt is not None else None
+        return ReceiptStatus(state, local_record=terminal)
+
+    def foreground_recovery_receipt(
+        self, original_key, *, root_id, package, registration_binding, origin, authorization,
+    ):
+        """Read a retained rooted receipt after a fresh exact local re-pairing."""
+        session = self.authorize(origin, authorization)
+        scope = self.installation.scope
+        if (
+            not isinstance(scope, LocalChatScope)
+            or session.origin != self.installation.origin
+            or session.connection_id != self.installation.connection_id
+            or session.connection_revision != self.installation.connection_revision
+            or registration_binding != self.installation.registration_binding
+            or package.owner_id != scope.owner_id
+            or package.application_id != scope.application_id
+            or package.workspace_id != scope.workspace_id
+            or package.connection_id != session.connection_id
+            or package.connection_revision != session.connection_revision
+        ):
+            raise BridgeDenied("bridge_admission_denied")
+        store = self.lifecycle.store
+
+        def authorize_current(state):
+            self.installation.require_registration(
+                state, state.registrations.get(str(session.connection_id)),
+            )
+
+        receipt = store.foreground_receipt(
+            original_key,
+            str(session.connection_id),
+            session.connection_revision,
+            session.origin,
+            authorize=authorize_current,
+        )
+        record = receipt.local_record
+        if record is None or (
+            record.original_key != original_key
+            or record.root_id != root_id
+            or record.package_fingerprint != package.fingerprint
+            or record.runtime_id != self.installation.runtime_id
+            or record.connection_id != session.connection_id
+            or record.connection_revision != session.connection_revision
+            or record.registration_binding != self.installation.registration_binding
+            or record.key_id != self.installation.signer_key_id
+            or record.owner_id != scope.owner_id
+            or record.application_id != scope.application_id
+            or record.workspace_id != scope.workspace_id
+            or not self.verifier.verify_local_terminal(
+                record.signed_payload(), key_id=record.key_id, signature=record.signature,
+            )
+            or (record.outcome == "pending" and receipt.status != "send_started")
+            or (record.outcome == "success" and receipt.status != "success")
+            or (record.outcome == "rejected" and receipt.status != "rejected")
+        ):
+            raise BridgeDenied("bridge_admission_denied")
+        status = "unknown" if record.outcome == "pending" else record.outcome
+        return ReceiptStatus(status, local_record=record)
+
+    def foreground_recovery_by_original_key(self, original_key, *, origin, authorization):
+        """Recover only bounded receipt status using a fresh exact local pairing."""
+        session = self.authorize(origin, authorization)
+        scope = self.installation.scope
+        if (
+            not isinstance(scope, LocalChatScope)
+            or session.origin != self.installation.origin
+            or session.connection_id != self.installation.connection_id
+            or session.connection_revision != self.installation.connection_revision
+        ):
+            raise BridgeDenied("bridge_admission_denied")
+        store = self.lifecycle.store
+
+        def authorize_current(state):
+            self.installation.require_registration(
+                state, state.registrations.get(str(session.connection_id)),
+            )
+
+        receipt = store.foreground_receipt(
+            original_key,
+            str(session.connection_id),
+            session.connection_revision,
+            session.origin,
+            authorize=authorize_current,
+        )
+        record = receipt.local_record
+        if record is None or (
+            record.original_key != original_key
+            or record.runtime_id != self.installation.runtime_id
+            or record.connection_id != session.connection_id
+            or record.connection_revision != session.connection_revision
+            or record.registration_binding != self.installation.registration_binding
+            or record.key_id != self.installation.signer_key_id
+            or record.owner_id != scope.owner_id
+            or record.application_id != scope.application_id
+            or record.workspace_id != scope.workspace_id
+            or not self.verifier.verify_local_terminal(
+                record.signed_payload(), key_id=record.key_id, signature=record.signature,
+            )
+            or (record.outcome == "pending" and receipt.status != "send_started")
+            or (record.outcome == "success" and receipt.status != "success")
+            or (record.outcome == "rejected" and receipt.status != "rejected")
+        ):
+            raise BridgeDenied("bridge_admission_denied")
+        status = "unknown" if record.outcome == "pending" else record.outcome
+        return ReceiptStatus(status, local_record=record)
 
     async def reconcile(self, identity, fingerprint, *, origin, authorization):
         session = self.authorize(origin, authorization)
