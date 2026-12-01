@@ -1,10 +1,12 @@
 """Internal, source-free composition. Application factories never construct it."""
 
 import hashlib
+import hmac
 import json
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+from typing import TYPE_CHECKING
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from personal_ai.auth.scope import ApplicationScope
@@ -14,6 +16,11 @@ from .decision_models import PreparationIdentity, RoutingEvent
 from .owner_policy import ExactRoute, PolicyDenied, order_candidates, read_policy
 from .price import PaidExposure
 from .service import ISOLATED_RUN_PREFIX, RoutingFinalizationError
+from .subscription_entitlements import IncludedPlanEvidence
+
+if TYPE_CHECKING:
+    from personal_ai.auth.dispatch_grants import SignedDispatchGrant
+    from personal_ai.local_bridge.runtime import LocalChatInstallation
 
 OPERATION = "bounded_generation"
 NO_ROUTE = "no_authorized_external_inference_route"
@@ -212,6 +219,141 @@ class SyntheticOffer:
     conversation_id: object
     prepared: object
     choice: object
+    installation: "LocalChatInstallation | None" = field(default=None, repr=False)
+
+
+@dataclass(frozen=True, repr=False)
+class LocalPlanPreview:
+    """One private source-free offer. The local runtime rechecks it under its send fence."""
+
+    admission: _Admission
+    offer: SyntheticOffer
+    evidence: IncludedPlanEvidence
+    original_key: UUID
+    _proof: "SignedDispatchGrant"
+    _confirmed: bool = False
+
+    @property
+    def confirmation(self):
+        return _hash(
+            [
+                str(self.original_key),
+                self._proof.claims.model_dump(mode="json"),
+                self.evidence.model_dump(mode="json"),
+            ]
+        )
+
+    def _require_owner(self):
+        scope = self.admission.coordinator.settings.verified_scope()
+        if (
+            scope.owner_id,
+            scope.acting_user_id,
+            scope.application_id,
+            scope.workspace_id,
+        ) != (
+            self.admission.owner_id,
+            self.admission.actor_id,
+            self.admission.scope.application_id,
+            self.admission.scope.workspace_id,
+        ):
+            raise PolicyDenied(NO_ROUTE)
+
+    def _require_current(self):
+        admission = self.admission
+        coordinator = admission.coordinator
+        package = self.offer.prepared.connected_package
+        with coordinator.routing.observations.transaction(owner_id=admission.owner_id) as conn:
+            now = coordinator.routing.observations.current_time(conn)
+            row = admission.root(conn, now, state="fenced")
+            coordinator.require_authority(conn, admission, now)
+            current = coordinator.authority.plan_offer(
+                conn, admission, package, self.offer.choice, now
+            )
+            if (
+                row[5] is not None
+                or type(current) is not IncludedPlanEvidence
+                or current != self.evidence
+                or current.status(now) != "eligible_fixture"
+                or now.timestamp() >= self._proof.claims.expires_at
+            ):
+                raise PolicyDenied(NO_ROUTE)
+        issuer = self.offer.issuer
+        _, reservation = issuer._current(
+            self.offer.conversation_id, package.reservation_id, package.fingerprint
+        )
+        issuer._recheck(
+            self.offer.conversation_id, reservation, self.offer.choice, source_free=True
+        )
+        profile = issuer._profile(self.offer.choice, package.effective_sensitivity)
+        if not admission.route.matches(profile) or not any(
+            candidate == profile for candidate in coordinator.routing.registry.refresh().profiles
+        ):
+            raise PolicyDenied(NO_ROUTE)
+
+    def confirm(self, original_key: UUID, confirmation: str):
+        self._require_owner()
+        if (
+            original_key != self.original_key
+            or type(confirmation) is not str
+            or not confirmation.isascii()
+            or not hmac.compare_digest(confirmation, self.confirmation)
+        ):
+            raise PolicyDenied(NO_ROUTE)
+        self._require_current()
+        return replace(self, _confirmed=True)
+
+    @property
+    def proof(self):
+        if not self._confirmed:
+            raise PolicyDenied(NO_ROUTE)
+        return self._proof
+
+    def authorize(self, *, root_id, package, claims, installation, session):
+        if (
+            not self._confirmed
+            or root_id != self.admission.root_id
+            or package != self.offer.prepared.connected_package
+            or claims != self._proof.claims
+            or installation != self.offer.installation
+            or session.caller_id != claims.caller_id
+            or session.origin != installation.origin
+            or session.connection_id != claims.connection_id
+            or session.connection_revision != installation.connection_revision
+        ):
+            return False
+        self._require_current()
+        return True
+
+    def status(self, original_key: UUID, *, bridge, origin, authorization):
+        """Reauthorize original-key status without opening a new execution."""
+        from personal_ai.local_bridge.runtime import LocalChatGPTBridge
+
+        self._require_owner()
+        if (
+            not self._confirmed
+            or original_key != self.original_key
+            or type(bridge) is not LocalChatGPTBridge
+            or bridge.root_authority is not self
+        ):
+            raise PolicyDenied(NO_ROUTE)
+        try:
+            receipt = bridge.foreground_receipt(
+                self.offer.prepared.connected_package,
+                self._proof,
+                root_id=self.admission.root_id,
+                origin=origin,
+                authorization=authorization,
+            )
+            status = self.offer.issuer.reconcile(self.offer.conversation_id, original_key)
+        except Exception:  # noqa: BLE001 - keep receipt and registration details private
+            raise PolicyDenied(NO_ROUTE) from None
+        if (status["state"], receipt.status) not in {
+            ("completed", "success"),
+            ("unknown", "unknown"),
+            ("dispatched", "unknown"),
+        }:
+            raise PolicyDenied(NO_ROUTE)
+        return status
 
 
 class IsolatedInferenceRouting:
@@ -465,7 +607,29 @@ class IsolatedInferenceRouting:
                 advance=may_advance,
             )
 
+    def preview_plan(self, *, route, request, task, payload, prepare_candidate, narrowing):
+        """Offer a single explicit local route, with no other candidate to advance to."""
+        if route.route_class != "subscription" or type(narrowing) is not frozenset:
+            raise PolicyDenied(NO_ROUTE)
+
+        def prepare_local(candidate, decision):
+            offer = prepare_candidate(candidate, decision)
+            if type(offer) is not SyntheticOffer or offer.installation is None:
+                raise PolicyDenied(NO_ROUTE)
+            return offer
+
+        return self.prepare(
+            request=request,
+            task=task,
+            payload=payload,
+            ranked=(route,),
+            recipient=route.recipient,
+            prepare_candidate=prepare_local,
+            narrowing=narrowing,
+        )
+
     def _offer(self, admission, offer):
+        from personal_ai.local_bridge.runtime import LocalChatInstallation
         from personal_ai.services.external_turns.service import ExternalTurnService
 
         if (
@@ -494,25 +658,50 @@ class IsolatedInferenceRouting:
             row = admission.require(connection, now)
             grant = self.require_authority(connection, admission, now)
             evidence = self.authority.plan_offer(connection, admission, package, offer.choice, now)
-            if (
-                row[5] is not None
-                or type(evidence) is not PlanOfferEvidence
-                or not evidence.matches(admission, package, offer.choice)
-            ):
+            if row[5] is not None:
                 raise PolicyDenied(NO_ROUTE)
-            if not evidence.eligible(now):
-                admission.change(connection, advance=True)
-                return None
+            installation = offer.installation
+            if installation is None:
+                # Historical fixture authority. The explicit preview entry point
+                # requires the exact observation and cannot select this branch.
+                if type(evidence) is not PlanOfferEvidence or not evidence.matches(
+                    admission, package, offer.choice
+                ):
+                    raise PolicyDenied(NO_ROUTE)
+                if not evidence.eligible(now):
+                    admission.change(connection, advance=True)
+                    return None
+            else:
+                if (
+                    type(installation) is not LocalChatInstallation
+                    or type(evidence) is not IncludedPlanEvidence
+                    or evidence.route != admission.route
+                    or evidence.package_sha256 != package.fingerprint
+                    or evidence.registration_sha256 != installation.registration_binding
+                    or evidence.caller_id != offer.choice.caller_id
+                    or installation.scope != offer.issuer.local_chat.scope
+                    or installation.connection_id != package.connection_id
+                    or installation.connection_revision != package.connection_revision
+                    or installation.runtime_id != offer.choice.audience
+                    or installation.signer_key_id != offer.issuer.signer.key_id
+                    or reservation.source_snapshots
+                    or evidence.status(now) != "eligible_fixture"
+                ):
+                    raise PolicyDenied(NO_ROUTE)
+                original_key = UUID(json.loads(admission.payload)["idempotency_key"])
             admission.change(connection, state="fenced")
         # The canonical issuer repeats its local-installation/source check and
         # fences the signed grant before returning it. Any error keeps this root fenced.
-        return offer.issuer.dispatch(
+        proof = offer.issuer.dispatch(
             offer.conversation_id,
             offer.prepared,
             offer.choice,
             offer_deadline=min(admission.deadline, grant.valid_until, evidence.valid_until),
             routing_root=admission.root_id,
         )
+        if installation is None:
+            return proof
+        return LocalPlanPreview(admission, offer, evidence, original_key, proof)
 
     def prepare(
         self,

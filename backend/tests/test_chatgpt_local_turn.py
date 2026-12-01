@@ -661,3 +661,285 @@ def test_policy_offer_fences_before_publication_and_stays_local(
         dispatch()
     assert [req.method for req in provider.requests] == ["GET", "POST", "GET"]
     assert not fallback
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "none", "lost", "default", "app_narrowing", "legacy", "wrong_registration",
+        "wrong_caller", "wrong_payload", "paid_credits", "unknown_cap", "managed",
+        "documented", "exhausted", "expiry", "before_confirm", "before_send", "revoked",
+        "real_transport", "wrong_owner",
+    ],
+)
+def test_included_plan_preview_confirm_and_original_key_status(local_turn, change, monkeypatch):
+    from contextlib import ExitStack
+
+    from personal_ai.auth.scope import (
+        bind_request_scope,
+        bind_verified_principal,
+        reset_request_scope,
+        reset_verified_principal,
+    )
+    from personal_ai.routing import RoutingDecisionService
+    from personal_ai.routing.isolated import (
+        IsolatedInferenceRouting,
+        PlanOfferEvidence,
+        SyntheticOffer,
+    )
+    from personal_ai.routing.owner_policy import OwnerInferenceSettings, PolicyDenied
+    from personal_ai.routing.subscription_entitlements import IncludedPlanEvidence
+    from tests.test_isolated_inference import Authority, MemorySettings, binding, policy
+    from tests.test_routing_decision_lifecycle import MemoryRepository, task
+    from tests.test_routing_decision_lifecycle import request as route_request
+
+    issuer, _, continuation, bridge, provider, session, fallback = local_turn
+    cid, now = uuid4(), datetime.now(UTC)
+    issuer.authority.conversations.create(
+        Conversation(
+            id=cid, owner_id=issuer.context.scope.owner_id, title="Public fixture",
+            created_at=now, updated_at=now,
+        )
+    )
+    continuation = continuation.model_copy(update={"content": FOREGROUND_PROMPT})
+    profile = issuer.registry.profiles[0].model_copy(
+        update={
+            "model_id": continuation.choice.model_id,
+            "credential_scope_id": "fixture-local-revision",
+            "account_scope_id": "fixture-local-account",
+        }
+    )
+    issuer.registry = EndpointRegistry([profile])
+    exact = binding(profile, "subscription")
+    document = continuation.model_dump(mode="json")
+    for key in ("federation_context", "launch_context", "retrieval_context"):
+        document.pop(key)
+    payload = json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+
+    class LocalAuthority(Authority):
+        evidence = None
+
+        def plan_offer(self, connection, admission, package, choice, now):
+            if self.evidence is None:
+                if change == "legacy":
+                    return PlanOfferEvidence(
+                        exact, package.fingerprint, choice.audience, choice.connection_id,
+                        choice.connection_revision, now + timedelta(minutes=1), True, True, True, True,
+                    )
+                changes = {
+                    "wrong_registration": {"registration_sha256": "a" * 64},
+                    "wrong_caller": {"caller_id": uuid4()},
+                    "wrong_payload": {"package_sha256": "b" * 64},
+                    "paid_credits": {"credit_control": "enabled"},
+                    "unknown_cap": {"application_cap": "unknown"},
+                    "managed": {"topology": "managed"},
+                    "documented": {"provenance": "documented"},
+                    "exhausted": {"state": "exhausted"},
+                    "expiry": {"valid_until": now},
+                }
+                facts = {
+                    "route": exact,
+                    "program": "siwc_open_source",
+                    "topology": "user_local",
+                    "package_sha256": package.fingerprint,
+                    "registration_sha256": bridge.installation.registration_binding,
+                    "caller_id": session.caller_id,
+                    "provenance": "fixture",
+                    "revision": 1,
+                    "state": "active",
+                    "application_cap": "verified",
+                    "credit_control": "disabled",
+                    "observed_at": now - timedelta(seconds=1),
+                    "valid_until": now + timedelta(minutes=2),
+                }
+                self.evidence = IncludedPlanEvidence(**(facts | changes.get(change, {})))
+            return self.evidence
+
+    authority = LocalAuthority(maximum_sensitivity="sensitive")
+    repository = MemorySettings()
+    coordinator = IsolatedInferenceRouting(
+        RoutingDecisionService(issuer.registry, MemoryRepository()),
+        OwnerInferenceSettings(repository, issuer.registry, is_member=lambda _: False),
+        authority=authority,
+    )
+    package = None
+
+    def prepare_candidate(*_):
+        nonlocal package
+        prepared = issuer.prepare(cid, continuation)
+        package = prepared.connected_package
+        assert package.effective_sensitivity == "sensitive"
+        assert not prepared.reservation.source_snapshots
+        assert not prepared.reservation.selected_memory_ids
+        return SyntheticOffer(issuer, cid, prepared, continuation.choice, bridge.installation)
+
+    def preview_plan():
+        request = route_request()
+        return coordinator.preview_plan(
+            route=exact, payload=payload, task=task(max_physical_attempts=1, deadline_ms=10_000),
+            narrowing=frozenset() if change == "app_narrowing" else frozenset({exact}),
+            request=request.model_copy(
+                update={"requirements": request.requirements.model_copy(update={"sensitivity": "sensitive"})}
+            ),
+            prepare_candidate=prepare_candidate,
+        )
+
+    with ExitStack() as stack:
+        stack.callback(reset_request_scope, bind_request_scope(issuer.context.scope))
+        stack.callback(reset_verified_principal, bind_verified_principal(issuer.authority.principal))
+        if change != "default":
+            coordinator.settings.update(
+                expected_revision=0, payload=policy(exact).model_dump_json().encode()
+            )
+        if change in {
+            "default", "app_narrowing", "legacy", "wrong_registration", "wrong_caller",
+            "wrong_payload", "paid_credits", "unknown_cap", "managed", "documented",
+            "exhausted", "expiry",
+        }:
+            with pytest.raises(PolicyDenied):
+                preview_plan()
+            assert not provider.requests and not fallback
+            assert not any(row[4] == "fenced" for row in repository.roots.values())
+            if change in {"default", "app_narrowing"}:
+                assert package is None
+            return
+
+        preview = preview_plan()
+        assert not provider.requests
+        with pytest.raises(PolicyDenied):
+            _ = preview.proof
+        with pytest.raises(PolicyDenied):
+            preview.confirm(uuid4(), preview.confirmation)
+        with pytest.raises(PolicyDenied):
+            preview.confirm(continuation.idempotency_key, "0" * 64)
+        if change == "wrong_owner":
+            token = bind_request_scope(issuer.context.scope.model_copy(update={"owner_id": "other"}))
+            try:
+                with pytest.raises(PolicyDenied):
+                    preview.confirm(continuation.idempotency_key, preview.confirmation)
+            finally:
+                reset_request_scope(token)
+            assert not provider.requests
+            return
+        if change == "before_confirm":
+            authority.evidence = authority.evidence.model_copy(update={"revision": 2})
+            with pytest.raises(PolicyDenied):
+                preview.confirm(continuation.idempotency_key, preview.confirmation)
+            assert not provider.requests
+            return
+
+        confirmed = preview.confirm(continuation.idempotency_key, preview.confirmation)
+        bridge.root_authority = confirmed
+        proof = confirmed.proof
+        root_id = proof.claims.routing_root
+        assert proof.claims.package_hash == package.fingerprint
+        assert repository.roots[root_id, package.owner_id][4] == "fenced"
+        if change == "before_send":
+            mark = bridge.lifecycle.store.mark_send_started
+
+            def change_credit_control(*args, **kwargs):
+                authority.evidence = authority.evidence.model_copy(update={"credit_control": "enabled"})
+                return mark(*args, **kwargs)
+
+            monkeypatch.setattr(bridge.lifecycle.store, "mark_send_started", change_credit_control)
+        if change == "real_transport":
+            monkeypatch.setattr(bridge.provider, "transport", None)
+        if change == "revoked":
+            authority.active = False
+        if change == "lost":
+            provider.events = [created(), delta()]
+
+        def send():
+            return run_bridge(bridge, session, package, proof, foreground_root=root_id)
+
+        if change in {"before_send", "revoked", "real_transport"}:
+            with pytest.raises(BridgeDenied):
+                send()
+            assert [r.method for r in provider.requests] == (["GET"] if change == "before_send" else [])
+            with bridge.lifecycle.store.transaction() as tx:
+                assert package.dispatch_identity not in tx.state.receipts
+            return
+
+        # Observe the physical POST independently of routing and receipt objects.
+        arrivals = []
+        handle = provider.handle
+
+        def observe(request):
+            if request.method == "POST":
+                with bridge.lifecycle.store.transaction() as tx:
+                    assert tx.state.receipts[package.dispatch_identity].status == "send_started"
+                arrivals.append((str(request.url), json.loads(request.content)))
+            return handle(request)
+
+        monkeypatch.setattr(bridge.provider.transport, "handler", observe)
+        resigned = issuer.signer.sign(
+            package, caller_id=session.caller_id, audience=bridge.installation.runtime_id,
+            now=datetime.now(UTC), expires_at=datetime.now(UTC) + timedelta(seconds=5),
+            routing_root=root_id, local_chat=bridge.installation.scope,
+        )
+        with pytest.raises(BridgeDenied, match="admission_denied"):
+            run_bridge(bridge, session, package, resigned, foreground_root=root_id)
+        assert not arrivals and not provider.requests
+        events = send()
+        with bridge.lifecycle.store.transaction() as tx:
+            receipt = tx.state.receipts[package.dispatch_identity]
+            assert receipt.status == ("send_started" if change == "lost" else "success")
+        metadata = events[-1].metadata
+        if change == "lost":
+            assert metadata.error_code == "bridge_terminal_missing"
+            message = issuer.abandon(cid, package.reservation_id, package.fingerprint)
+            assert message.execution.state == "unknown"
+            with pytest.raises(LocalStoreError, match="dispatch_already_claimed"):
+                send()
+        else:
+            assert metadata.status == "success"
+            assert metadata.provenance.fact_source == "bridge_observed"
+            text = "".join(event.delta for event in events if event.kind == "delta")
+            message = issuer.finalize(
+                cid, package.reservation_id, package.fingerprint,
+                ExternalCompletion(text, metadata.provenance, metadata),
+            )
+            assert message.content == text
+        ((url, body),) = arrivals
+        assert url == "https://api.openai.com/v1/responses"
+        assert set(body) == {"model", "input", "store", "stream"}
+        assert body["store"] is False and body["stream"] is True
+        assert body["model"] == continuation.choice.model_id
+        assert [item["content"] for item in body["input"] if item["role"] != "developer"] == [
+            FOREGROUND_PROMPT
+        ]
+        requests = list(provider.requests)
+        def read_status(key, authorization=session.authorization):
+            return confirmed.status(
+                key, bridge=bridge, origin=session.origin, authorization=authorization,
+            )
+
+        status = read_status(continuation.idempotency_key)
+        assert status["state"] == ("unknown" if change == "lost" else "completed")
+        assert status["package_fingerprint"] == proof.claims.package_hash
+        assert requests == provider.requests and len(arrivals) == 1 and not fallback
+        with bridge.lifecycle.store.transaction() as tx:
+            tx.state.receipts[package.dispatch_identity].fingerprint = "a" * 64
+            tx.save()
+        with pytest.raises(PolicyDenied):
+            read_status(continuation.idempotency_key)
+        with bridge.lifecycle.store.transaction() as tx:
+            tx.state.receipts[package.dispatch_identity].fingerprint = package.fingerprint
+            tx.save()
+        with pytest.raises(PolicyDenied):
+            read_status(uuid4())
+        with pytest.raises(PolicyDenied):
+            read_status(continuation.idempotency_key, "unpaired-caller")
+        with pytest.raises(ConversationConflictError, match="reservation_exists"):
+            issuer.prepare(cid, continuation)
+        authority.evidence = authority.evidence.model_copy(update={"state": "revoked"})
+        with pytest.raises(PolicyDenied):
+            read_status(continuation.idempotency_key)
+        authority.evidence = authority.evidence.model_copy(update={"state": "active"})
+        with bridge.lifecycle.store.transaction() as tx:
+            reg = tx.state.registrations[str(session.connection_id)]
+            reg.revision += 1
+            tx.save()
+        with pytest.raises(PolicyDenied):
+            read_status(continuation.idempotency_key)
+        assert requests == provider.requests

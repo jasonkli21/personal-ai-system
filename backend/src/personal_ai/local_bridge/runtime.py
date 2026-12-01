@@ -588,6 +588,27 @@ class LocalChatGPTBridge:
             code = "bridge_timeout_unknown" if send_started else "bridge_unavailable"
             raise BridgeDenied(code) from None
 
+    def foreground_receipt(self, package, proof, *, root_id, origin, authorization):
+        """Read the exact local receipt under current foreground and registration authority."""
+        if type(root_id) is not UUID:
+            raise BridgeDenied("bridge_admission_denied")
+        session = self._require_dispatch(
+            package, proof, origin=origin, authorization=authorization, foreground_root=root_id,
+        )
+        store = self.lifecycle.store
+        with store.transaction() as tx:
+            self.installation.require_registration(
+                tx.state, tx.state.registrations.get(str(session.connection_id)),
+            )
+        state = store.reconcile(
+            package.dispatch_identity,
+            package.fingerprint,
+            str(session.connection_id),
+            session.connection_revision,
+            session.origin,
+        )
+        return ReceiptStatus(state)
+
     async def reconcile(self, identity, fingerprint, *, origin, authorization):
         session = self.authorize(origin, authorization)
         status = await anyio.to_thread.run_sync(

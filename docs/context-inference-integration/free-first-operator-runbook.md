@@ -84,3 +84,14 @@ Two independently eligible native Free accounts and two actually accepted
 free APIs remain the product target. No live API or normal-chat Free account
 has been accepted. Hosting cost and production admission are separate owner
 decisions. [Delivery and acceptance](delivery-and-acceptance.md)
+
+## Optional subscription checks
+
+Use the [subscription integration procedure](subscription-integration.md) to
+inspect the separate native host, local plan and developer credit authorities.
+The local plan candidate uses explicit original-key confirmation and pinned
+fixture transport. Inspect its PAS status together with the matching protected
+receipt. Treat expiry, changed authority and unknown delivery as reasons to stop
+that turn. API credit acceptance tests end at eligibility and carry no spend
+authority. Consult the [dated verification](evidence/2026-12-01-subscription-entitlements.md)
+for native accounting, release holds and outstanding owner decisions.
