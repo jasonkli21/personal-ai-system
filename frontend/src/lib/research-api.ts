@@ -1,6 +1,6 @@
-import { ApiError, applicationScopeHeaders, type ApplicationScopeRequest } from "./api";
-import { authenticatedFetch } from "./auth";
-import { readSseFrames, SseError } from "./sse";
+import { ApiError, type ApplicationScopeRequest } from "./api/common";
+import { createResearchRequest, researchProgressFrames } from "./research-transport";
+import { SseError } from "./sse";
 
 export type ResearchState = "pending" | "running" | "completed" | "insufficient" | "failed" | "expired";
 export type ResearchCitation = {
@@ -18,18 +18,7 @@ export type ResearchProgress = {
   query_count?: number; source_count?: number; evidence_count?: number;
 };
 
-async function response(path: string, init?: RequestInit, scope?: ApplicationScopeRequest) {
-  const res = await authenticatedFetch(`/api/research${path}`, {
-    ...init,
-    cache: "no-store",
-    headers: { "Content-Type": "application/json", ...applicationScopeHeaders(scope), ...init?.headers },
-  });
-  if (!res.ok) {
-    const error = await res.json().catch(() => ({}));
-    throw new ApiError(error.error?.message ?? "Research is unavailable. Please retry.", res.status);
-  }
-  return res;
-}
+const response = createResearchRequest("/api/research", "Research is unavailable. Please retry.");
 
 const states = new Set(["pending", "running", "completed", "insufficient", "failed", "expired"]);
 const events = new Set(["started", "planned", "attempt", "evidence", "selected", "terminal"]);
@@ -48,11 +37,9 @@ export const researchApi = {
   },
   async run(id: string, onProgress: (event: string, data: ResearchProgress) => void, signal?: AbortSignal, scope?: ApplicationScopeRequest) {
     const res = await response(`/${encodeURIComponent(id)}/run`, { method: "POST", signal }, scope);
-    if (!res.body || !res.headers.get("content-type")?.startsWith("text/event-stream")) {
-      throw new ApiError("Research progress could not be read.");
-    }
+    const frames = researchProgressFrames(res);
     try {
-      for await (const { event: name, data: dataText } of readSseFrames(res, { frameCharacters: 8192, totalBytes: 65536 })) {
+      for await (const { event: name, data: dataText } of frames) {
         const data = JSON.parse(dataText) as ResearchProgress;
         const kind = name.replace(/^research\./, "");
         if (!name.startsWith("research.") || !events.has(kind) ||

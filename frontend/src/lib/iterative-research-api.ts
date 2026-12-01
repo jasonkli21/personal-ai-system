@@ -1,7 +1,7 @@
-import { ApiError, applicationScopeHeaders, type ApplicationScopeRequest } from "./api";
+import { ApiError, type ApplicationScopeRequest } from "./api/common";
 import type { ResearchSession } from "./research-api";
-import { authenticatedFetch } from "./auth";
-import { readSseFrames, SseError } from "./sse";
+import { createResearchRequest, researchProgressFrames } from "./research-transport";
+import { SseError } from "./sse";
 
 export type IterativeRunState =
   | "pending" | "assessing" | "planning" | "searching" | "extracting" | "synthesizing"
@@ -159,32 +159,19 @@ function validRun(value: unknown): value is IterativeRun {
   return value.events.every((event, index) => record(event) && event.sequence === index && eventTypes.has(String(event.event_type)) && timestamp(event.occurred_at));
 }
 
-async function response(path: string, init?: RequestInit, scope?: ApplicationScopeRequest) {
-  const res = await authenticatedFetch(`/api/research/iterative${path}`, {
-    ...init,
-    cache: "no-store",
-    headers: { "Content-Type": "application/json", ...applicationScopeHeaders(scope), ...init?.headers },
-  });
-  if (!res.ok) {
-    const error = await res.json().catch(() => ({}));
-    throw new ApiError(error.error?.message ?? "Iterative research is unavailable. Please retry.", res.status);
-  }
-  return res;
-}
+const response = createResearchRequest("/api/research/iterative", "Iterative research is unavailable. Please retry.");
 
 async function readProgress(
   res: Response,
   onProgress: (data: IterativeProgress) => void,
   options: { after: number; expectedRunId?: string; terminalRequired: boolean },
 ) {
-  if (!res.body || !res.headers.get("content-type")?.startsWith("text/event-stream")) {
-    throw new ApiError("Research progress could not be read.");
-  }
+  const frames = researchProgressFrames(res);
   let terminal = false;
   let runId = options.expectedRunId;
   let lastSequence = options.after;
   try {
-    for await (const { event: eventName, id: eventId, data: dataText } of readSseFrames(res, { frameCharacters: 8192, totalBytes: 65536 })) {
+    for await (const { event: eventName, id: eventId, data: dataText } of frames) {
       if (!eventName.startsWith("research.iterative.") || !dataText || !eventId) {
         throw new ApiError("Invalid iterative research progress.");
       }
