@@ -23,3 +23,14 @@ Its auxiliary count event and generation permit each authorize one mock send.
 The transport consumes the current claim and returns neutral usage to the
 router, which owns settlement. The isolated-root auxiliary denial and live
 provider gate remain in force.
+
+
+## Private offer selection
+
+The joined strict-free fixture evaluates the exact authorized route through
+the canonical registry and quota-aware deterministic strategy. Advisory
+selection reads capacity without writing quota windows or decisions. The
+private owner projection orders eligible fixture offers by the current CAS
+policy and removes options outside exact app narrowing. Local included-plan
+offers use a separate explicit preview and confirmation. Automatic routing
+continues to accept only strict-free execution.

@@ -7,7 +7,9 @@ from uuid import uuid5
 import httpx
 
 from personal_ai.auth.scope import ApplicationScope, current_request_scope
+from personal_ai.context import ContextAssembler
 from personal_ai.context.providers import ContextPreparationError
+from personal_ai.context.tokens import FakeTokenCounter
 from personal_ai.llm.client import ChatMessage, GenerationEvent
 from personal_ai.llm.disclosure import current_disclosure_source_references, revalidate_disclosure
 from personal_ai.llm.errors import LLMError
@@ -210,7 +212,15 @@ class RoutedGemini:
         ):
             raise ContextPreparationError(NO_AI)
         owner_scope = {"owner_id": current.owner_id, "scope": self.scope}
-        input_limit = 128
+        local_counter = FakeTokenCounter()
+        context = ContextAssembler(self.settings, local_counter).with_input_ceiling(
+            context_tokens=self.profile.context_limit_tokens,
+            output_reserve=output,
+            input_ceiling=128,
+        )
+        input_limit = context.input_budget()
+        if local_counter.count(messages).tokens > input_limit:
+            raise ContextPreparationError(NO_AI)
         deadline = monotonic() + timeout
         requirements = EndpointCandidateRequirements(
             required_capabilities={OPERATION, "token_counting"},
@@ -262,8 +272,11 @@ class RoutedGemini:
         revalidate_disclosure()
         admission.check(requirements, self.digest)
         admission.check(count_requirements, self.digest)
+        selected = self.fixture.select(self.routing, request, task, self.digest, self.settings)
+        if selected is None:
+            raise ContextPreparationError(NO_AI)
         decision = self.routing.route(**owner_scope, task=task, request=request)
-        if decision.selected != self.profile.ref:
+        if decision.selected != selected.profile:
             raise ContextPreparationError(NO_AI)
         decision_id = decision.routing_decision_id
         event_id = self.count_event_id_override or uuid5(

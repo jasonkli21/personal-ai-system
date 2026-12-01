@@ -304,6 +304,20 @@ def test_native_operation_sdk_expiry_noncontiguous_and_bounds():
     assert resolve_native(profile, sdk, "streaming", "medium", 64, capabilities=(proof,))[1].effort == "low"
 
 
+def test_native_duplicate_and_invalid_evidence_fail_closed():
+    proof = synthetic_reasoning._PROOF
+    now = datetime.now(UTC)
+    expired = replace(proof, valid_until=now)
+    naive = replace(proof, valid_until=now.replace(tzinfo=None))
+    future = replace(proof, observed_at=now + timedelta(seconds=1))
+    duplicate_setting = replace(proof, settings=proof.settings + (proof.settings[0],))
+    for evidence in ((proof, expired), (naive,), (future,), (duplicate_setting,)):
+        assert resolve_native(
+            proof.profile, proof.sdk_id, proof.operation, "high", 64,
+            capabilities=evidence, now=now,
+        ) is None
+
+
 @pytest.mark.parametrize("wire_value", [None, "unknown", "extended"])
 def test_transformed_native_wire_fails_closed(monkeypatch, wire_value):
     service, pair, _, cid = setup(settings(reasoning_enabled=True))

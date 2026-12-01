@@ -437,6 +437,7 @@ class PostgresProviderUsageAccounting:
         operation,
         now,
         check_capacity=True,
+        read_only=False,
     ):
         """Project candidate runtime state after acquiring a global quota lock order.
 
@@ -494,17 +495,31 @@ class PostgresProviderUsageAccounting:
         if check_capacity:
             for bucket_id in sorted(canonical_buckets):
                 bucket = canonical_buckets[bucket_id]
-                start, reset, window_confidence = _select_quota_window(connection, bucket, now)
-                _lock_or_seed_bucket(connection, bucket, start, reset, window_confidence, now)
+                if read_only:
+                    start, reset, window_confidence = _select_quota_window(
+                        connection, bucket, now, lock=False
+                    )
+                else:
+                    start, reset, window_confidence = _select_quota_window(connection, bucket, now)
+                    _lock_or_seed_bucket(connection, bucket, start, reset, window_confidence, now)
                 row = connection.execute(
                     "SELECT authority_scope_id,unit,window_seconds,reset_at,source,confidence,"
                     "evidence_reference,limit_units,reported_remaining,observed_at,fresh_until,"
                     "consumed_units,reserved_units FROM provider_quota_bucket_windows "
-                    "WHERE bucket_id=%s AND window_start=%s FOR UPDATE",
+                    "WHERE bucket_id=%s AND window_start=%s"
+                    + ("" if read_only else " FOR UPDATE"),
                     (bucket_id, start),
                 ).fetchone()
                 if row is None:
-                    raise RuntimeError("provider_quota_state_missing")
+                    if not read_only:
+                        raise RuntimeError("provider_quota_state_missing")
+                    # A new configured window has no local charges yet. Unknown
+                    # observations below are never treated as available capacity.
+                    row = (
+                        bucket.authority_scope_id, bucket.unit, bucket.window_seconds, reset,
+                        bucket.source, window_confidence, bucket.evidence_reference, bucket.limit,
+                        bucket.remaining, bucket.observed_at, bucket.fresh_until, 0, 0,
+                    )
                 (
                     authority_scope,
                     unit,
@@ -522,6 +537,20 @@ class PostgresProviderUsageAccounting:
                 ) = row
                 if authority_scope != bucket.authority_scope_id or unit != bucket.unit:
                     raise ValueError("provider_quota_bucket_identity_conflict")
+                if read_only:
+                    if (
+                        (bucket.observed_at is not None and (
+                            observed_at is None or bucket.observed_at > observed_at
+                        ))
+                        or (bucket.reset_at is not None and bucket.reset_at != reset_at)
+                        or (bucket.window_seconds is not None and window_seconds is not None
+                            and bucket.window_seconds != window_seconds)
+                    ):
+                        confidence = "unknown"
+                    if bucket.limit is not None:
+                        limit_units = (
+                            min(bucket.limit, limit_units) if limit_units is not None else bucket.limit
+                        )
                 known = (
                     confidence != "unknown"
                     and (limit_units is not None or reported_remaining is not None)
@@ -569,13 +598,17 @@ class PostgresProviderUsageAccounting:
                         and snapshot.remaining_units < requirement.reservation_units
                     ):
                         reasons_by_profile[profile_id].append("endpoint_quota_exhausted")
+                    elif read_only and requirement.reservation_units != 0 and (
+                        snapshot.remaining_units is None or requirement.reservation_units is None
+                    ):
+                        reasons_by_profile[profile_id].append("provider_quota_capacity_unknown")
 
         # Do not interleave endpoint locks with bucket locks. Settlement updates
         # quota rows first, then health, so every participant sees the same order.
         health_by_profile = {}
         for profile in profiles:
             endpoint = from_profile(profile)
-            if check_capacity:
+            if check_capacity and not read_only:
                 _lock_endpoint_health(connection, endpoint)
                 query = (
                     "SELECT health_status,cooldown_until,failure_streak FROM provider_endpoint_health "

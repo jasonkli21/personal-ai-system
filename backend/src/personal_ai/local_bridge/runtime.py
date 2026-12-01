@@ -119,6 +119,26 @@ class ReceiptStatus:
 
 
 @dataclass(frozen=True, slots=True, repr=False)
+class SelectedModelObservation:
+    registration_binding: str
+    caller_id: UUID
+    model_id: str
+    observed_at: int
+
+    @property
+    def expires_at(self):
+        return self.observed_at + 60
+
+    def current(self, *, registration_binding, caller_id, model_id, now):
+        return (
+            (self.registration_binding, self.caller_id, self.model_id)
+            == (registration_binding, caller_id, model_id)
+            and type(self.observed_at) is int
+            and self.observed_at <= now < self.expires_at
+        )
+
+
+@dataclass(frozen=True, slots=True, repr=False)
 class LocalChatInstallation:
     """Trusted fixture pairing policy, supplied outside browser IPC."""
 
@@ -306,6 +326,45 @@ class LocalChatGPTBridge:
         ):
             raise BridgeDenied("bridge_connection_changed")
         return models
+
+    async def observe_selected_model(self, model_id, *, origin, authorization):
+        """Capture one exact model from authorized account discovery for a fixture offer."""
+        observed_at = int(self.clock())
+        session = self.authorize(origin, authorization)
+        models = await self.models(origin=origin, authorization=authorization)
+        if model_id not in {model.slug for model in models}:
+            raise BridgeDenied("bridge_model_unavailable")
+        return SelectedModelObservation(
+            self.installation.registration_binding, session.caller_id, model_id, observed_at,
+        )
+
+    def require_foreground_preview(self, package, *, caller_id, origin, authorization):
+        """Check current local metadata without refreshing credentials or model discovery."""
+        self._require_offline_transport()
+        session = self.authorize(origin, authorization)
+        if (
+            not isinstance(self.installation.scope, LocalChatScope)
+            or not self.installation.scope.matches_package(package)
+            or session.caller_id != caller_id
+            or session.connection_id != package.connection_id
+            or session.connection_revision != package.connection_revision
+        ):
+            raise BridgeDenied("bridge_admission_denied")
+        self._gate(package.connection_id, package.execution_profile, package.model_id).require_package(
+            package, now=int(self.clock()),
+        )
+        if not self.provider.supports_profile(package.execution_profile):
+            raise BridgeDenied("bridge_execution_profile_unsupported")
+        with self.lifecycle.store.transaction(read_only=True) as tx:
+            registration = tx.state.registrations.get(str(session.connection_id))
+            self.installation.require_registration(tx.state, registration)
+            credentials = registration.credentials
+            if not credentials or credentials.expires_at <= self.clock() or registration.refresh_pending:
+                raise BridgeDenied("bridge_connection_changed")
+            LocalOutputGuard((
+                credentials.access_token, credentials.refresh_token, credentials.id_token,
+                registration.subject, registration.client_id,
+            )).check(package.model_id)
 
     def _require_dispatch(self, package, proof, *, origin, authorization, foreground_root=None):
         self._require_offline_transport()

@@ -6,7 +6,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -23,6 +23,9 @@ from personal_ai.contracts.execution import (
 from personal_ai.entities.turn_execution import TurnReservation
 from personal_ai.llm.external import PreparedExecution, PreparedMessage
 
+if TYPE_CHECKING:
+    from personal_ai.context.contracts import BudgetReport
+
 
 def digest(value) -> str:
     return hashlib.sha256(
@@ -38,6 +41,9 @@ class PreparedExternalTurn:
     connected_package: PreparedExecution | None
     context_package: ContextPackage | None = None
     count_kind: Literal["estimated"] = "estimated"
+    local_context_budget: BudgetReport | None = None
+    local_input_ceiling: int | None = None
+    local_output_reserve: int | None = None
 
     @property
     def portable_prompt(self) -> str:

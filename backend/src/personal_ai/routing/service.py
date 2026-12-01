@@ -201,6 +201,7 @@ class RoutingDecisionService:
         parent_decision_id=None,
         dependency_expires_at=None,
         admission=None,
+        preview_routes=None,
     ):
         task = RoutingTaskProfile.model_validate(task.model_dump())
         request = RoutingRequestFacts.model_validate(request.model_dump())
@@ -292,12 +293,14 @@ class RoutingDecisionService:
                         ),
                     }
                 )
-            try:
-                existing = self.observations.get_in_transaction(
-                    c, owner_id=owner_id, scope=scope, decision_id=decision_id, lock=True
-                )
-            except LookupError:
-                existing = None
+            existing = None
+            if preview_routes is None:
+                try:
+                    existing = self.observations.get_in_transaction(
+                        c, owner_id=owner_id, scope=scope, decision_id=decision_id, lock=True
+                    )
+                except LookupError:
+                    pass
             if existing:
                 if admission is not None:
                     admission.require(c, now)
@@ -323,6 +326,9 @@ class RoutingDecisionService:
                     (
                         assessment for assessment in static.assessments
                         if admission is None or assessment.profile.ref == admission.route.profile
+                        if preview_routes is None or any(
+                            route.matches(assessment.profile) for route in preview_routes
+                        )
                     ),
                     key=lambda item: (
                         item.profile.endpoint_profile_id,
@@ -387,6 +393,7 @@ class RoutingDecisionService:
                             request.requirements,
                             operation=request.operation,
                             now=now,
+                            **({"read_only": True} if preview_routes is not None else {}),
                         )
                         if set(runtime_by_profile) != {
                             profile.endpoint_profile_id for profile in authorized_profiles
@@ -594,7 +601,10 @@ class RoutingDecisionService:
             shadow = None
             shadow_omission_reason = None
             if view.candidates and not quota_snapshot_overflow:
-                ranking, shadow, shadow_omission_reason = self._rank_candidates(view)
+                if preview_routes is not None:
+                    ranking = QuotaAwareDeterministicStrategy().select(view)
+                else:
+                    ranking, shadow, shadow_omission_reason = self._rank_candidates(view)
                 if not ranking:
                     reason = "routing-strategy-contract-invalid"
             if dependency_expires_at is not None:
@@ -606,6 +616,8 @@ class RoutingDecisionService:
                     replay_until = min(replay_until, dependency_expires_at)
             if self.observations.current_time(c) >= deadline:
                 reason, ranking = "routing-deadline-expired", ()
+            if preview_routes is not None:
+                return ranking
             strategy_dependencies = strategy_dependencies_for(self.strategy)
             strategy_implementation = implementation_sha256_for(self.strategy)
             decision_fields = {

@@ -171,16 +171,18 @@ class ProtectedLocalStore:
             raise LocalStoreError("unsafe_local_store")
 
     @contextmanager
-    def transaction(self):
+    def transaction(self, *, read_only=False):
         self._check(self.directory, directory=True)
         lock_path = self.directory / "runtime.lock"
-        descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+        access = os.O_RDONLY if read_only else os.O_CREAT | os.O_RDWR
+        descriptor = os.open(lock_path, access | os.O_NOFOLLOW, 0o600)
         try:
             self._check(lock_path)
             deadline = time.monotonic() + 10
             while True:
                 try:
-                    fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    lock = fcntl.LOCK_SH if read_only else fcntl.LOCK_EX
+                    fcntl.flock(descriptor, lock | fcntl.LOCK_NB)
                     break
                 except BlockingIOError:
                     if time.monotonic() >= deadline:
@@ -211,10 +213,14 @@ class ProtectedLocalStore:
                         if str(UUID(connection_id)) != registration.connection_id:
                             raise ValueError()
                     if migrated:
+                        if read_only:
+                            raise LocalStoreError("local_store_upgrade_required")
                         self._write(state)
                 except (ValueError, TypeError, KeyError, json.JSONDecodeError):
                     raise LocalStoreError("local_store_invalid") from None
             else:
+                if read_only:
+                    raise LocalStoreError("local_store_invalid")
                 state = LocalState(host_id=f"urn:uuid:{uuid4()}", runtime_id=str(uuid4()))
                 self._write(state)
             yield LocalTransaction(self, state)

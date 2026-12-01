@@ -95,3 +95,33 @@ receipt. Treat expiry, changed authority and unknown delivery as reasons to stop
 that turn. API credit acceptance tests end at eligibility and carry no spend
 authority. Consult the [dated verification](evidence/2026-12-01-subscription-entitlements.md)
 for native accounting, release holds and outstanding owner decisions.
+
+
+### Inspect private fixture preferences
+
+Leave the owner policy in `free_only` for zero optional allowance use. For an
+authorized synthetic subscription test, write an exact custom route with the
+current owner revision, then narrow it to the app and workspace. Inspect
+`requires_preflight` for a selected strict-free fixture and
+`owner_confirmation_required` for a current local offer. A missing choice
+means the fixture lacks current authority or capacity. Check the exact route
+revision, current registration and model observation, included-only controls,
+app cap and quota evidence at their owning surfaces. The projection does not
+refresh these observations.
+
+An unsupported requested effort has no effective native setting. Proceed
+with the direct fixture only when that is acceptable. Confirm a local offer
+under its original key. For an uncertain receipt or expired proof use
+original-key recovery with a fresh pairing. When no eligible route remains,
+use the manual workflow. Paid credit eligibility remains read-only.
+
+Run the offline local selection, confirmation, and recovery example from the
+repository root.
+
+```sh
+TMPDIR=/dev/shm make backend-test-offline PLATFORM_PYTHON=backend/.venv/bin/python \
+  BACKEND_TEST_ARGS='-q tests/test_chatgpt_local_turn.py -k included_plan_preview'
+```
+
+See the [capability and context witness](evidence/2026-12-01-inference-capabilities.md)
+for the native strict-free example, measured context scenarios and release holds.

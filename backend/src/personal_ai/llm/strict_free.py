@@ -12,6 +12,7 @@ import httpx
 from personal_ai.auth.scope import ApplicationScope
 from personal_ai.llm.disclosure import current_disclosure_source_references
 from personal_ai.llm.errors import LLMInvalidConfigurationError, LLMInvalidRequestError
+from personal_ai.routing.capability_status import FixtureCapabilityStatus
 from personal_ai.routing.owner_policy import (
     ExactRoute,
     OwnerInferenceSettings,
@@ -148,3 +149,41 @@ class GeminiFixture:
             )
         ):
             raise LLMInvalidRequestError("strict-free fixture route is unauthorized")
+        return self.route
+
+    def capability_status(
+        self, profile, requirements, digest, settings, now, *, requested_effort=None
+    ):
+        """Project exact fixture eligibility. Runtime quota still requires routing."""
+        route = self.check(profile, requirements, digest, settings, now)
+        self.owner_settings.registry.revalidate_selected(route.profile, requirements, now=now)
+        return FixtureCapabilityStatus(
+            "free_api", route.model, "requires_preflight", requested_effort=requested_effort,
+        )
+
+    def select(self, routing, request, task, digest, settings):
+        """Read-only selection for the private joined fixture."""
+        identity = self.owner_settings.verified_scope()
+        scope = ApplicationScope(
+            application_id=identity.application_id, workspace_id=identity.workspace_id,
+        )
+        now = routing.current_time(owner_id=identity.owner_id)
+        profile = self.owner_settings.registry.revalidate_selected(
+            self.route.profile, request.requirements, now=now,
+        )
+        self.check(profile, request.requirements, digest, settings, now)
+        ranking = routing._route(
+            owner_id=identity.owner_id,
+            scope=scope,
+            task=task,
+            request=request,
+            preview_routes=(self.route,),
+        )
+        if not ranking or ranking[0].endpoint != self.route.profile:
+            return None
+        # Re-read both owner authority and the exact profile before returning a status.
+        self.capability_status(
+            profile, request.requirements, digest, settings,
+            routing.current_time(owner_id=identity.owner_id),
+        )
+        return self.route

@@ -50,7 +50,7 @@ def attempts(database):
     )
 
 
-def test_joined_completion_and_original_key_replay(shared_factory, shared_db):
+def test_joined_completion_and_original_key_replay(shared_factory, shared_db, monkeypatch):
     arrivals = []
 
     def receiver(request):
@@ -62,6 +62,18 @@ def test_joined_completion_and_original_key_replay(shared_factory, shared_db):
         return response(request)
 
     host, target = make_host(shared_factory, shared_db, receiver)
+    fixture_type = type(host.generation.fixture)
+    select = fixture_type.select
+
+    def select_without_publication(fixture, *args, **kwargs):
+        selected = select(fixture, *args, **kwargs)
+        assert selected == host.generation.route
+        assert not arrivals and not attempts(shared_db)
+        for table in ("routing_decisions", "provider_quota_bucket_windows"):
+            assert query(shared_db, f"SELECT COUNT(*) FROM {table}") == [(0,)]
+        return selected
+
+    monkeypatch.setattr(fixture_type, "select", select_without_publication)
     conversation = create(host, target)
     payload = body(content=PROMPT)
     first = post(host, target, conversation, "continue", payload)

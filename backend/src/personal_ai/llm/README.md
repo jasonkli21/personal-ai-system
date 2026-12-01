@@ -92,3 +92,11 @@ at its E1 receiving boundary against an exact immutable profile proof. The
 local adapter uses its existing bounded plain-completion protocol and
 accounting. Hosted profiles have no eligible effort mapping or bounded opt-in
 fallback.
+
+
+Native effort proof binds the exact profile, SDK and operation. The resolver
+rejects conflicting, expired and invalid evidence before mapping a setting,
+and checks the selected output bound. The Gemini and SIWC fixtures use
+direct text with unsupported native effort. Their local context estimates
+are distinct from Gemini's accounted exact count and from SIWC's opaque
+provider usage.

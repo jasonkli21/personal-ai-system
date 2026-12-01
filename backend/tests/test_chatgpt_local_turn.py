@@ -1,5 +1,6 @@
 """One source-free PAS turn through the canonical issuer and injected local transport."""
 
+import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs
@@ -670,6 +671,7 @@ def test_policy_offer_fences_before_publication_and_stays_local(
         "wrong_caller", "wrong_payload", "paid_credits", "unknown_cap", "managed",
         "documented", "exhausted", "expiry", "before_confirm", "before_send", "revoked",
         "real_transport", "wrong_owner", "known_rejection", "confirm_race",
+        "wrong_catalog", "stale_catalog", "catalog_disappears", "budget_before_confirm",
     ],
 )
 def test_included_plan_preview_confirm_and_original_key_status(local_turn, change, monkeypatch):
@@ -683,6 +685,7 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
         reset_request_scope,
         reset_verified_principal,
     )
+    from personal_ai.local_bridge.runtime import SelectedModelObservation
     from personal_ai.routing import RoutingDecisionService
     from personal_ai.routing.isolated import (
         IsolatedInferenceRouting,
@@ -765,15 +768,32 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
         authority=authority,
     )
     package = None
+    catalog_reads = ["GET"] if change == "none" else []
 
-    def prepare_candidate(*_):
+    def prepare_candidate(*_, input_ceiling, output_reserve):
         nonlocal package
-        prepared = issuer.prepare(cid, continuation)
+        prepared = issuer.prepare(
+            cid, continuation, local_input_ceiling=input_ceiling,
+            local_output_reserve=output_reserve,
+        )
         package = prepared.connected_package
         assert package.effective_sensitivity == "sensitive"
         assert not prepared.reservation.source_snapshots
         assert not prepared.reservation.selected_memory_ids
-        return SyntheticOffer(issuer, cid, prepared, continuation.choice, bridge.installation)
+        if change == "none":
+            observation = asyncio.run(bridge.observe_selected_model(
+                continuation.choice.model_id, origin=session.origin,
+                authorization=session.authorization,
+            ))
+        else:
+            observation = SelectedModelObservation(
+                bridge.installation.registration_binding, session.caller_id,
+                "other-visible-model" if change == "wrong_catalog" else provider.catalog[0]["slug"],
+                int(bridge.clock()) - (60 if change == "stale_catalog" else 0),
+            )
+        return SyntheticOffer(
+            issuer, cid, prepared, continuation.choice, bridge.installation, observation,
+        )
 
     def preview_plan():
         request = route_request()
@@ -781,7 +801,9 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
             route=exact, payload=payload, task=task(max_physical_attempts=1, deadline_ms=15_000),
             narrowing=frozenset() if change == "app_narrowing" else frozenset({exact}),
             request=request.model_copy(
-                update={"requirements": request.requirements.model_copy(update={"sensitivity": "sensitive"})}
+                update={"requirements": request.requirements.model_copy(update={
+                    "sensitivity": "sensitive", "input_tokens": 3000,
+                })}
             ),
             prepare_candidate=prepare_candidate,
         )
@@ -796,7 +818,7 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
         if change in {
             "default", "app_narrowing", "legacy", "wrong_registration", "wrong_caller",
             "wrong_payload", "paid_credits", "unknown_cap", "managed", "documented",
-            "exhausted", "expiry",
+            "exhausted", "expiry", "wrong_catalog", "stale_catalog",
         }:
             with pytest.raises(PolicyDenied):
                 preview_plan()
@@ -807,7 +829,32 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
             return
 
         preview = preview_plan()
-        assert not provider.requests
+        if change == "none":
+            from dataclasses import asdict
+
+            status = coordinator.preference_status(
+                narrowing=frozenset({exact}),
+                local_plan=preview,
+                bridge=bridge,
+                origin=session.origin,
+                authorization=session.authorization,
+                requested_effort="high",
+            )
+            assert len(status) == 1
+            assert asdict(status[0]) == {
+                "route_class": "subscription",
+                "model": "account-visible-model",
+                "status": "owner_confirmation_required",
+                "requested_effort": "high",
+                "effective_effort": None,
+                "estimated_input_tokens": preview.offer.prepared.local_context_budget.selected_total,
+                "input_ceiling_tokens": 3000,
+            }
+            assert status[0].effort_status == "unsupported"
+            assert coordinator.preference_status(
+                narrowing=frozenset(), local_plan=preview,
+            ) == ()
+        assert [request.method for request in provider.requests] == catalog_reads
         assert not any(row[4] == "fenced" for row in repository.roots.values())
         assert issuer.reconcile(cid, continuation.idempotency_key)["state"] == "prepared"
         with pytest.raises(PolicyDenied):
@@ -828,6 +875,14 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
         if change == "before_confirm":
             authority.evidence = authority.evidence.model_copy(update={"revision": 2})
             with pytest.raises(PolicyDenied):
+                preview.confirm(continuation.idempotency_key, preview.confirmation)
+            assert not provider.requests
+            return
+        if change == "budget_before_confirm":
+            settings = issuer.chat._context.settings
+            monkeypatch.setattr(settings, "context_safety_margin_tokens",
+                                settings.context_safety_margin_tokens + 1)
+            with pytest.raises(ConversationConflictError, match="context_budget_changed"):
                 preview.confirm(continuation.idempotency_key, preview.confirmation)
             assert not provider.requests
             return
@@ -867,6 +922,8 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
             monkeypatch.setattr(bridge.lifecycle.store, "mark_send_started", change_credit_control)
         if change == "real_transport":
             monkeypatch.setattr(bridge.provider, "transport", None)
+        if change == "catalog_disappears":
+            provider.catalog = []
         if change == "revoked":
             authority.active = False
         if change == "lost":
@@ -878,10 +935,11 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
         def send():
             return run_bridge(bridge, session, package, proof, foreground_root=root_id)
 
-        if change in {"before_send", "revoked", "real_transport"}:
+        if change in {"before_send", "revoked", "real_transport", "catalog_disappears"}:
             with pytest.raises(BridgeDenied):
                 send()
-            assert [r.method for r in provider.requests] == (["GET"] if change == "before_send" else [])
+            expected_reads = ["GET"] if change in {"before_send", "catalog_disappears"} else []
+            assert [r.method for r in provider.requests] == expected_reads
             with bridge.lifecycle.store.transaction() as tx:
                 assert package.dispatch_identity not in tx.state.receipts
             return
@@ -905,7 +963,7 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
         )
         with pytest.raises(BridgeDenied, match="admission_denied"):
             run_bridge(bridge, session, package, resigned, foreground_root=root_id)
-        assert not arrivals and not provider.requests
+        assert not arrivals and [request.method for request in provider.requests] == catalog_reads
         state_path = bridge.lifecycle.store.directory / "state.json"
         before_send_state = state_path.read_bytes()
         events = send()

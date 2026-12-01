@@ -46,6 +46,59 @@ def record(active, content="Launch color is amber.", **overrides):
     return ConversationSummary(**values)
 
 
+@pytest.mark.parametrize(
+    "scenario,turns,context,reserve,cap,baseline,expected",
+    [
+        ("short", 1, 700, 100, 600, 313, 313),
+        ("long-branch", 6, 650, 100, 530, 660, 487),
+        ("redundant-history", 6, 620, 100, 410, 660, 313),
+        ("output-reserve", 6, 650, 220, 530, 660, 313),
+        ("revoked-history", 6, 650, 100, 530, 139, 139),
+        ("mandatory-overflow", 6, 650, 100, 300, 610, None),
+    ],
+)
+def test_model_ceiling_efficiency_corpus(scenario, turns, context, reserve, cap, baseline, expected):
+    history, pending, _ = build_fixture({
+        "name": scenario,
+        "turns": turns,
+        "words_per_message": 6,
+        "pending_words": 32 if expected is None else 2,
+        "required_old_facts": [],
+    })
+    if scenario == "redundant-history":
+        history = [
+            message.model_copy(update={"content": history[index % 2].content})
+            if index < len(history) - 2 else message
+            for index, message in enumerate(history)
+        ]
+    exclusions = {}
+    if scenario == "revoked-history":
+        exclusions = {message.id: "source_permission_revoked" for message in history}
+        history = []
+    counter = EstimatedTokenCounter()
+    original = ContextAssembler(fixture_settings(
+        max_context_tokens=820, max_response_tokens=100, context_safety_margin_tokens=20,
+    ), counter)
+    narrowed = original.with_input_ceiling(
+        context_tokens=context, output_reserve=reserve, input_ceiling=cap,
+    )
+    before = original.assemble(history, pending, history_exclusions=exclusions)
+    assert before.budget.selected_total == baseline
+    if expected is None:
+        with pytest.raises(ContextError, match="context_message_too_large"):
+            narrowed.assemble(history, pending, history_exclusions=exclusions)
+        return
+    after = narrowed.assemble(history, pending, history_exclusions=exclusions)
+    assert after.budget.counter_kind == "estimated"
+    assert after.budget.selected_total == expected
+    assert after.budget.selected_total <= after.budget.input_budget <= cap
+    assert after.messages[-1].content == pending.content
+    assert after.selected_message_ids[-1] == pending.id
+    if len(after.messages) > 1:
+        assert after.selected_message_ids[-3:-1] == tuple(message.id for message in history[-2:])
+    assert set(dict(after.excluded).values()) <= {"budget", "source_permission_revoked"}
+
+
 def test_fixture_suite_reproduces_baseline_and_passes_bounded_context():
     rows = evaluate()
     assert all(row["result"] == "passed" for row in rows)

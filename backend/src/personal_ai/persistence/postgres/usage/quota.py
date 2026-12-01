@@ -307,15 +307,16 @@ def _same_shared_bucket_observation(left: QuotaBucket, right: QuotaBucket) -> bo
     return all(getattr(left, name) == getattr(right, name) for name in fields)
 
 
-def _select_quota_window(connection, bucket: QuotaBucket, now: datetime):
-    connection.execute(
-        "SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",
-        (f"provider-quota:{bucket.bucket_id}",),
-    )
+def _select_quota_window(connection, bucket: QuotaBucket, now: datetime, *, lock=True):
+    if lock:
+        connection.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",
+            (f"provider-quota:{bucket.bucket_id}",),
+        )
     latest = connection.execute(
         "SELECT window_start,reset_at,authority_scope_id,unit,confidence,source,fresh_until "
         "FROM provider_quota_bucket_windows WHERE bucket_id=%s "
-        "ORDER BY window_start DESC LIMIT 1 FOR UPDATE",
+        "ORDER BY window_start DESC LIMIT 1" + (" FOR UPDATE" if lock else ""),
         (bucket.bucket_id,),
     ).fetchone()
     if latest is None:

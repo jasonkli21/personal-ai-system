@@ -10,9 +10,10 @@ from personal_ai.applications.contracts import (
 )
 from personal_ai.auth.scope import scope_matches
 from personal_ai.context.authorization import (
+    authorize_base_disclosure,
     authorize_effective_sensitivity,
 )
-from personal_ai.context.contracts import fingerprint
+from personal_ai.context.contracts import ContextError, fingerprint
 from personal_ai.contracts.execution import (
     ContinuationRequest,
 )
@@ -34,7 +35,10 @@ from personal_ai.storage.errors import (
 
 
 class ExternalTurnPreparation:
-    def prepare(self, conversation_id: UUID, request: ContinuationRequest) -> PreparedExternalTurn:
+    def prepare(
+        self, conversation_id: UUID, request: ContinuationRequest, *,
+        local_input_ceiling: int | None = None, local_output_reserve: int | None = None,
+    ) -> PreparedExternalTurn:
         choice = request.choice
         if choice.mode == "automatic":
             raise ConversationConflictError("automatic_execution_uses_existing_routing_lane")
@@ -50,6 +54,13 @@ class ExternalTurnPreparation:
         )
         request_hash = request.intent_digest
         excluded_source_classes, source_free = self._request_sources(request, disclosure)
+        budget_profile = None
+        if source_free:
+            budget_profile = self._profile(choice, authorize_base_disclosure(self.context))
+            if budget_profile.context_limit_tokens is None:
+                raise ConversationConflictError("provider_context_budget_unavailable_or_exceeded")
+        elif local_input_ceiling is not None or local_output_reserve is not None:
+            raise ConversationConflictError("local_chat_source_context_denied")
         try:
             existing = self.chat.get_message(conversation_id, identity)
         except ResourceNotFoundError:
@@ -108,6 +119,7 @@ class ExternalTurnPreparation:
                 if (
                     profile.context_limit_tokens is None
                     or assembled.budget.selected_total > profile.context_limit_tokens
+                    or (budget_profile is not None and profile != budget_profile)
                 ):
                     raise ConversationConflictError(
                         "provider_context_budget_unavailable_or_exceeded"
@@ -240,7 +252,12 @@ class ExternalTurnPreparation:
             if len(context_package.model_dump_json().encode("utf-8")) > 262144:
                 raise ConversationConflictError("context_package_too_large")
             result.append(
-                PreparedExternalTurn(identity, reservation, messages, package, context_package)
+                PreparedExternalTurn(
+                    identity, reservation, messages, package, context_package,
+                    local_context_budget=assembled.budget if source_free else None,
+                    local_input_ceiling=local_input_ceiling,
+                    local_output_reserve=local_output_reserve,
+                )
             )
             return assistant.model_copy(
                 update={"execution": reservation, "status": MessageStatus.PENDING}
@@ -262,10 +279,39 @@ class ExternalTurnPreparation:
             history_authorizer=lambda ids: self._snapshot(conversation_id, choice, ids),
             continuation_digest=request_hash,
             context_assembler=self.context_assembler,
+            model_context_tokens=budget_profile.context_limit_tokens if budget_profile else None,
+            input_ceiling=local_input_ceiling,
+            output_reserve=local_output_reserve,
             excluded_source_classes=excluded_source_classes,
             maximum_context_sensitivity=disclosure.maximum_sensitivity,
         )
         return result[0]
+
+    def _require_local_context_budget(self, prepared, profile):
+        report = prepared.local_context_budget
+        if report is None or profile.context_limit_tokens is None:
+            raise ConversationConflictError("provider_context_budget_unavailable_or_exceeded")
+        try:
+            assembler = self.chat.external_context_assembler(
+                self.context_assembler, profile.context_limit_tokens,
+                input_ceiling=prepared.local_input_ceiling,
+                output_reserve=prepared.local_output_reserve,
+            )
+        except ContextError:
+            raise ConversationConflictError(
+                "provider_context_budget_unavailable_or_exceeded"
+            ) from None
+        settings = assembler.settings
+        if (
+            (report.capacity, report.response_reserve, report.safety_margin, report.input_budget)
+            != (
+                settings.max_context_tokens, settings.max_response_tokens,
+                settings.context_safety_margin_tokens, assembler.input_budget(),
+            )
+            or report.selected_total > report.input_budget
+            or report.counter_kind != "estimated"
+        ):
+            raise ConversationConflictError("provider_context_budget_changed")
 
     def _current(self, conversation_id, message_id, package_hash):
         message = self.chat.get_message(conversation_id, message_id)

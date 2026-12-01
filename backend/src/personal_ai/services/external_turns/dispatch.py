@@ -67,6 +67,8 @@ class ExternalTurnDispatch:
             or reservation.selected_memory_ids
         ):
             raise ConversationConflictError("local_chat_source_context_denied")
+        if routing_operation_key is not None:
+            self._require_local_context_budget(prepared, profile)
         self._recheck(conversation_id, reservation, choice, source_free=local_chat is not None)
         if self.signer is None:
             raise ConversationConflictError("dispatch_signer_unavailable")

@@ -30,52 +30,34 @@ requirement. No configuration flag grants live inference authority.
 
 ## Owner policy shape
 
-The following is a complete example of a future custom policy. It is not accepted by the current factory. Null values are explicit denial. `models` and `recipients` are additional restrictions and cannot expand the exact endpoint consent.
+The exact management document uses `inference-policy-v2`. This is the
+default policy, with automatic evaluation of strict-free routes and no
+optional fixture bindings.
 
 ```json
 {
-  "schema_version": "inference-policy-v1",
+  "schema_version": "inference-policy-v2",
   "mode": "free_only",
   "routes": ["free_api"],
-  "free": {"endpoints": ["free-endpoint-a"], "models": ["free-model-a"]},
-  "plan": null,
-  "paid": null,
-  "recipients": ["travel-demo"],
-  "background_use": null,
+  "allow": [],
   "owner_monthly_cap_micros": null
 }
 ```
 
-Future paid consent is exact and per approved endpoint. This example illustrates the required binding; it does not enable paid routing:
+The verified owner updates this document with the expected revision. A custom
+policy may order `subscription` before `free_api` for display. Each of the at
+most 16 allowed bindings names the exact profile version, model, credential
+and account scope, recipient, app/workspace and operation. A billed binding
+also requires a price revision and an owner monthly cap. Current profile,
+grant, funding evidence and app narrowing still apply independently.
 
-```json
-{
-  "schema_version": "inference-policy-v1",
-  "mode": "explicit_paid",
-  "routes": ["paid_api"],
-  "free": null,
-  "plan": null,
-  "paid": {
-    "endpoint_profile_id": "provider-a-prod",
-    "profile_version": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-    "endpoint": "https://api.provider.example/v1",
-    "model": "model-a-2026-10-01",
-    "payer": "owner-a-provider-account-1",
-    "account": "acct-opaque-1",
-    "recipients": ["travel-demo"],
-    "allowed_data_use": "inference_only",
-    "max_cost_micros_per_call": 10000,
-    "owner_monthly_cap_micros": 500000,
-    "currency": "USD",
-    "price_revision": "price-v4"
-  },
-  "recipients": ["travel-demo"],
-  "background_use": null,
-  "owner_monthly_cap_micros": 500000
-}
-```
-
-Exact endpoint profile/version, endpoint, model, payer, account, recipient and price revision must match at dispatch. Price or account drift, unknown maximum cost, missing consent or data-use mismatch denies before send. A future schema may support a bounded list of separately approved endpoint consents; no wildcard or model substitution is allowed. Matching consent is necessary but not sufficient: operator admission, a hard enforceable cap, atomic holds and reconciled dispatch are also required.
+In the private fixture composition, strict-free offer selection uses the
+canonical quality, deadline and quota inputs and the quota-aware deterministic
+strategy. Its advisory quota read does not seed windows, reserve quota or
+persist a routing decision. Execution reruns admission and accounts for each
+physical attempt. The optional local plan offers use the explicit preview
+entry point and require owner confirmation. Sorting these offers leaves each
+execution entry point under its existing authority.
 
 ## SIWC eligibility is distinct from a preference
 
@@ -102,6 +84,6 @@ Lifecycle: `prepared → eligible/reserved → durable send claim → terminal` 
 
 ## Candidate and accounting boundary
 
-The future selection seam may produce an ordered set of eligible candidates for the existing router to evaluate. It must not itself authorize, reserve, dispatch, or spend. Each candidate is tagged with its immutable route class, exact model/profile, recipient, policy version, payer, evidence expiry and account state. The existing canonical endpoint registry, permission checks, atomic quota reservations, replay/idempotency and dispatch coordinator remain the single authorities. Current router behavior remains unchanged until a separate acceptance decision admits new execution modes.
+The private preference projection returns only the route class, allowed model label, fixture status and requested/effective effort. The underlying offer retains the exact account, registration, model, profile, recipient, policy revision and expiry. Reservation, claims, settlement and original-key recovery belong to the canonical execution lifecycle.
 
 There is no hidden fallback. On zero eligible candidates, expose only the content-free state and required next action. Never expose private provider/account details through user-facing errors.

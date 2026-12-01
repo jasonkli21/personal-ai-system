@@ -262,6 +262,22 @@ class ChatTurnService:
             raise ConversationConflictError("turn changed; inspect canonical state")
         return result
 
+    def external_context_assembler(
+        self, override, model_context_tokens=None, *, input_ceiling=None, output_reserve=None,
+    ):
+        assembler = override or self._context
+        if model_context_tokens is not None:
+            # The local reserve leaves the external wire unchanged.
+            assembler = assembler.with_input_ceiling(
+                context_tokens=model_context_tokens,
+                output_reserve=(
+                    assembler.settings.max_response_tokens if output_reserve is None
+                    else output_reserve
+                ),
+                input_ceiling=input_ceiling,
+            )
+        return assembler
+
     def prepare_external(
         self,
         conversation_id: UUID,
@@ -277,13 +293,19 @@ class ChatTurnService:
         history_authorizer=None,
         continuation_digest: str,
         context_assembler: ContextAssembler | None = None,
+        model_context_tokens: int | None = None,
+        input_ceiling: int | None = None,
+        output_reserve: int | None = None,
         excluded_source_classes=frozenset(),
         maximum_context_sensitivity: ContextSensitivity | None = None,
     ) -> _PreparedTurn:
         # External assembly must not disclose context to an unrelated count/summary provider.
         from personal_ai.context.tokens import EstimatedTokenCounter
 
-        preparation_context = context_assembler or self._context
+        preparation_context = self.external_context_assembler(
+            context_assembler, model_context_tokens,
+            input_ceiling=input_ceiling, output_reserve=output_reserve,
+        )
         if (
             not isinstance(preparation_context.counter, EstimatedTokenCounter)
             or preparation_context.summarizer is not None

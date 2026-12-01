@@ -4,6 +4,13 @@ Updated 2026-12-01. This page is the living implementation and release boundary.
 
 The shared dispatch review is complete for the isolated Travel and Health test compositions. Scoped E1 results, named native stores, final R7 checks and remaining release holds are in the [five-step reconciliation](context-inference-integration/evidence/2026-11-24-dispatch-reconciliation.md).
 
+Private fixture offers now use exact owner/app narrowing, current quota or
+included-plan evidence, and the existing deterministic ranking and confirmation
+paths. The joined buffered Gemini and user-local SIWC witnesses exercise
+selected execution and original-key recovery. Live provider coverage remains
+partial and independent release acceptance remains open. See the
+[capability and context evidence](context-inference-integration/evidence/2026-12-01-inference-capabilities.md).
+
 ## Product and safety boundary
 
 PAS is a reusable AI platform with optional reference applications. Routes and user interfaces remain thin; domain modules own authoritative application records and rules. Shared services own context assembly, provider-neutral inference, routing, evidence, memory, and evaluation contracts.

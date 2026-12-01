@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Mapping, Sequence
+from copy import copy
 from dataclasses import replace
 from datetime import UTC, datetime
 from time import monotonic, perf_counter
@@ -226,6 +227,32 @@ class ContextAssembler:
         if budget <= 0:
             raise ContextError(ContextErrorCode.BUDGET_INVALID)
         return budget
+
+    def with_input_ceiling(
+        self,
+        *,
+        context_tokens: int,
+        output_reserve: int,
+        input_ceiling: int | None = None,
+    ) -> "ContextAssembler":
+        """Narrow a single build while retaining its existing source and history policy."""
+        limits = (context_tokens, output_reserve)
+        if input_ceiling is not None:
+            limits += (input_ceiling,)
+        if any(type(limit) is not int or limit <= 0 for limit in limits):
+            raise ContextError(ContextErrorCode.BUDGET_INVALID)
+        margin = self.settings.context_safety_margin_tokens
+        reserve = max(self.settings.max_response_tokens, output_reserve)
+        total = min(self.settings.max_context_tokens, context_tokens)
+        if input_ceiling is not None:
+            total = min(total, input_ceiling + reserve + margin)
+        scoped = copy(self)
+        scoped.settings = self.settings.model_copy(update={
+            "max_context_tokens": total,
+            "max_response_tokens": reserve,
+        })
+        scoped.input_budget()
+        return scoped
 
     def assemble(
         self,

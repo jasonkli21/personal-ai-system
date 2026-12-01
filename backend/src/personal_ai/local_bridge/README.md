@@ -17,3 +17,11 @@ An HTTP error is a definite rejection only when its provider error code and HTTP
 The isolated local plan join keeps its preview in the prepared state until the owner confirms the original key and digest. Confirmation claims the routing root before issuing the signed send proof. Its protected receipt carries an issuer-signed record binding the original key, root, package, paired runtime and connection revision, registration, terminal outcome and bounded output digest. Recovery status uses a fresh exact local pairing and the retained receipt; it performs no provider discovery or send. Completion of a joined turn requires the matching successful terminal record. This local signature is not provider attestation.
 
 See the [integration boundary](../../../../docs/context-inference-integration/chatgpt-integration-boundaries.md#execution-direction-connected-app-inference) and [synthetic verification](../../../../docs/context-inference-integration/evidence/2026-11-18-synthetic-local-chatgpt-inference.md).
+
+
+An explicit foreground fixture can capture a single selected model from
+authorized account discovery. The observation is registration- and
+caller-bound and expires after 60 seconds. Offer inspection reads protected
+metadata without a token refresh or discovery. Confirmation binds the
+selected observation and local context budget. The send path rechecks the
+account catalog and preserves the existing text-only serializer.

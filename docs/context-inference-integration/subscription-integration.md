@@ -91,9 +91,14 @@ authority. Conversely, credit-only consent cannot authorize paid overflow.
 1. Inspect the exact owner route and recipient, and match the current registry
    revision to the app's permitted route. For native chat, check client and
    source grants directly in the native profile. Use the [native preview](native-context-preview.md).
-2. For a local plan fixture, check included-only control and the protected
-   installation before recording confirmation. If the observation expires or
-   the account changes before send-start, require a fresh authorized preview.
+2. For a local plan fixture, opt in with an exact custom owner binding and
+   inspect the authorized model from the current account. The selected-model
+   observation is scoped to one registration and caller and expires after 60
+   seconds. The projection uses that observation and local protected metadata
+   without provider traffic. Confirm the exact offer under its original key.
+   The bridge rechecks the catalog before send. If the account, model,
+   evidence or local context budget changes, request a fresh authorized preview
+   for new work and recover earlier work by its original key.
 3. For unknown or missing completion, inspect the original key and retained
    receipt together. Restore an independent send fence with the protected
    store where required. Do not release uncertain exposure or use a fresh key
@@ -103,5 +108,12 @@ authority. Conversely, credit-only consent cannot authorize paid overflow.
    controller. For native chat, revoke its specific source consent. For credit
    eligibility, invalidate the exact grant observation and consent. Use manual
    workflows while the appropriate lane is unavailable.
+
+The plan fixture reports requested native effort as unsupported and sends its
+direct text baseline. The local context estimate preserves room for a response
+under the selected profile, task ceiling and PAS configuration. The SIWC
+serializer sends only `model`, `input`, `store` and `stream`. Neither the
+local reserve nor the fixture response caps establish an upstream allowance,
+output or charge bound.
 
 Current release holds and commands are in the [operator runbook](free-first-operator-runbook.md).
