@@ -65,18 +65,6 @@ def application_context(owner_id="local", application_id="personal_ai", workspac
     )
 
 
-def without_policy_provider(context: ApplicationContextRequest, provider_id: str):
-    policy = context.definition.context_policy
-    definition = context.definition.model_copy(update={
-        "context_policy": policy.model_copy(update={
-            "provider_policies": tuple(
-                item for item in policy.provider_policies if item.provider_id != provider_id
-            ),
-        }),
-    })
-    return context.model_copy(update={"definition": definition})
-
-
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
@@ -300,7 +288,7 @@ def test_core_only_registry_rejects_an_unselected_reference_application():
 
 
 @pytest.mark.anyio
-async def test_research_policy_denial_precedes_session_and_search_calls():
+async def test_research_policy_denial_precedes_session_and_search_calls(without_policy_provider):
     service, adapter, _, sessions, runs = build_service()
     service.application_context = without_policy_provider(
         service.application_context, "external_research"

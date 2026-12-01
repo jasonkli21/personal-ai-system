@@ -105,18 +105,6 @@ def application_context(owner_id: str = "local") -> ApplicationContextRequest:
     )
 
 
-def without_policy_provider(context: ApplicationContextRequest, provider_id: str):
-    policy = context.definition.context_policy
-    definition = context.definition.model_copy(update={
-        "context_policy": policy.model_copy(update={
-            "provider_policies": tuple(
-                item for item in policy.provider_policies if item.provider_id != provider_id
-            ),
-        }),
-    })
-    return context.model_copy(update={"definition": definition})
-
-
 def build_service(
     *,
     llm=None,
@@ -141,7 +129,7 @@ def build_service(
 
 
 @pytest.mark.anyio
-async def test_itinerary_policy_denial_precedes_repository_and_model_calls():
+async def test_itinerary_policy_denial_precedes_repository_and_model_calls(without_policy_provider):
     repository = InMemoryItineraryProposalRepository()
     llm = FakeItineraryProposalLLMClient()
     denied_context = without_policy_provider(

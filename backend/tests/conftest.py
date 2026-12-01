@@ -37,3 +37,27 @@ def offline_startup_mutation_inventory(request, monkeypatch):
     # The lifespan imports this seam at startup. API services retain their normal
     # independently overridden repositories; unknown operations are not faked.
     monkeypatch.setattr(module, "persistence_factory", StartupFactory)
+
+
+@pytest.fixture
+def without_policy_provider():
+    """Copy a request context with one provider absent from the application policy."""
+
+    def remove_provider(context, provider_id):
+        policy = context.definition.context_policy
+        definition = context.definition.model_copy(
+            update={
+                "context_policy": policy.model_copy(
+                    update={
+                        "provider_policies": tuple(
+                            item
+                            for item in policy.provider_policies
+                            if item.provider_id != provider_id
+                        ),
+                    }
+                ),
+            }
+        )
+        return context.model_copy(update={"definition": definition})
+
+    return remove_provider

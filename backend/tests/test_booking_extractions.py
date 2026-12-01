@@ -93,18 +93,6 @@ def application_context(owner_id: str) -> ApplicationContextRequest:
     )
 
 
-def without_policy_provider(context: ApplicationContextRequest, provider_id: str):
-    policy = context.definition.context_policy
-    definition = context.definition.model_copy(update={
-        "context_policy": policy.model_copy(update={
-            "provider_policies": tuple(
-                item for item in policy.provider_policies if item.provider_id != provider_id
-            ),
-        }),
-    })
-    return context.model_copy(update={"definition": definition})
-
-
 def test_request_is_hash_bound_strict_and_bounded():
     text = "synthetic booking"
     with pytest.raises(ValidationError):
@@ -243,7 +231,7 @@ async def test_service_replays_validated_candidate_and_delete_tombstone():
 
 
 @pytest.mark.anyio
-async def test_booking_policy_denial_precedes_repository_and_model_calls():
+async def test_booking_policy_denial_precedes_repository_and_model_calls(without_policy_provider):
     settings = extraction_settings()
     repo = InMemoryBookingExtractionRepository()
     llm = FakeBookingExtractionLLMClient()
