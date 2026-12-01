@@ -11,7 +11,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 
 from personal_ai.auth.scope import ApplicationScope
 from personal_ai.llm.errors import LLMError
-from personal_ai.reasoning.policy import Effort
+from personal_ai.reasoning.policy import EFFORTS, Effort
 
 from .capability_status import FixtureCapabilityStatus
 from .contracts import Sensitivity
@@ -225,6 +225,8 @@ class SyntheticOffer:
     choice: object
     installation: "LocalChatInstallation | None" = field(default=None, repr=False)
     model_observation: "SelectedModelObservation | None" = field(default=None, repr=False)
+    requested_effort: Effort | None = None
+    bridge: object | None = field(default=None, repr=False)
 
 
 def _model_observation_current(offer, now):
@@ -248,6 +250,8 @@ class LocalPlanPreview:
     offer: SyntheticOffer
     evidence: IncludedPlanEvidence
     original_key: UUID
+    requested_effort: Effort | None = None
+    bridge: object | None = field(default=None, repr=False)
     _proof: "SignedDispatchGrant | None" = None
     _confirmed: bool = False
 
@@ -262,6 +266,11 @@ class LocalPlanPreview:
                 self.evidence.model_dump(mode="json"),
                 self.offer.model_observation.observed_at,
                 asdict(self.offer.prepared.local_context_budget),
+                self.requested_effort,
+                self.offer.bridge.lifecycle.current_usage(
+                    str(self.offer.installation.connection_id),
+                    self.offer.installation.connection_revision,
+                ).model_dump(mode="json"),
             ]
         )
 
@@ -281,13 +290,13 @@ class LocalPlanPreview:
             raise PolicyDenied(NO_ROUTE)
 
     def capability_status(
-        self, *, bridge, origin, authorization, requested_effort: Effort | None = None,
+        self, *, bridge, origin, authorization,
     ):
         """Inspect this exact prepared offer without contacting the bridge or provider."""
         self._require_owner()
         try:
             self._require_current(state="open")
-            if bridge.installation != self.offer.installation:
+            if bridge is not self.offer.bridge or bridge.installation != self.offer.installation:
                 raise PolicyDenied(NO_ROUTE)
             bridge.require_foreground_preview(
                 self.offer.prepared.connected_package,
@@ -300,12 +309,14 @@ class LocalPlanPreview:
         budget = self.offer.prepared.local_context_budget
         return FixtureCapabilityStatus(
             "subscription", self.admission.route.model, "owner_confirmation_required",
-            requested_effort=requested_effort,
+            requested_effort=self.requested_effort,
             estimated_input_tokens=budget.selected_total,
             input_ceiling_tokens=budget.input_budget,
         )
 
-    def _require_current(self, *, state="fenced", check_proof_expiry=True):
+    def _require_current(
+        self, *, state="fenced", check_proof_expiry=True, current_usage=None,
+    ):
         admission = self.admission
         coordinator = admission.coordinator
         package = self.offer.prepared.connected_package
@@ -321,12 +332,22 @@ class LocalPlanPreview:
             current = coordinator.authority.plan_offer(
                 conn, admission, package, self.offer.choice, now
             )
+            usage = current_usage or self.offer.bridge.lifecycle.current_usage(
+                str(self.offer.installation.connection_id), self.offer.installation.connection_revision,
+            )
             if (
                 row[5] is not None
                 or type(current) is not IncludedPlanEvidence
                 or current != self.evidence
                 or (check_proof_expiry and current.status(now) != "eligible_fixture")
                 or (check_proof_expiry and not _model_observation_current(self.offer, now))
+                or (
+                    check_proof_expiry
+                    and
+                    usage.state in {"limit", "unavailable"}
+                    and usage.observed_at is not None
+                    and usage.observed_at >= current.observed_at.timestamp()
+                )
                 or (
                     check_proof_expiry
                     and self._proof is not None
@@ -382,11 +403,20 @@ class LocalPlanPreview:
                 conn, admission, self.offer.prepared.connected_package,
                 self.offer.choice, now,
             )
+            usage = self.offer.bridge.lifecycle.current_usage(
+                str(self.offer.installation.connection_id),
+                self.offer.installation.connection_revision,
+            )
             if (
                 type(current) is not IncludedPlanEvidence
                 or current != self.evidence
                 or current.status(now) != "eligible_fixture"
                 or not _model_observation_current(self.offer, now)
+                or (
+                    usage.state in {"limit", "unavailable"}
+                    and usage.observed_at is not None
+                    and usage.observed_at >= current.observed_at.timestamp()
+                )
             ):
                 raise PolicyDenied(NO_ROUTE)
             if current_root[4] == "open":
@@ -413,20 +443,48 @@ class LocalPlanPreview:
         return self._proof
 
     def authorize(self, *, root_id, package, claims, installation, session):
+        return self._authorize(
+            root_id=root_id, package=package, claims=claims,
+            installation=installation, session=session,
+        )
+
+    def authorize_at_send(
+        self, *, root_id, package, claims, installation, session, registration,
+    ):
+        """Use the protected store's in-transaction usage snapshot at send-start."""
+        return self._authorize(
+            root_id=root_id, package=package, claims=claims,
+            installation=installation, session=session, registration=registration,
+        )
+
+    def _authorize(
+        self, *, root_id, package, claims, installation, session, registration=None,
+    ):
         if (
             not self._confirmed
             or root_id != self.admission.root_id
             or package != self.offer.prepared.connected_package
             or self._proof is None
             or claims != self._proof.claims
+            or claims.routing_operation_key != self.original_key
             or installation != self.offer.installation
             or session.caller_id != claims.caller_id
             or session.origin != installation.origin
             or session.connection_id != claims.connection_id
             or session.connection_revision != installation.connection_revision
+            or (
+                registration is not None
+                and (
+                    registration.connection_id != str(installation.connection_id)
+                    or registration.revision != installation.connection_revision
+                    or registration.state != "connected"
+                )
+            )
         ):
             return False
-        self._require_current()
+        self._require_current(
+            current_usage=registration.usage if registration is not None else None,
+        )
         return True
 
     def local_record(self, package, *, outcome="pending", output_sha256=None):
@@ -438,6 +496,7 @@ class LocalPlanPreview:
             or self._proof is None
             or package != self.offer.prepared.connected_package
             or self._proof.claims.routing_root != self.admission.root_id
+            or self._proof.claims.routing_operation_key != self.original_key
             or self._proof.claims.package_hash != package.fingerprint
             or outcome not in {"pending", "success", "rejected"}
             or (outcome == "pending") != (output_sha256 is None)
@@ -575,7 +634,6 @@ class IsolatedInferenceRouting:
     def preference_status(
         self, *, narrowing, local_plan=None, bridge=None, origin=None, authorization=None,
         strict_free=None, request=None, task=None, digest=None, generation_settings=None,
-        requested_effort=None,
     ) -> tuple[FixtureCapabilityStatus, ...]:
         """Order already checked private offers under the current owner's exact policy.
 
@@ -597,7 +655,6 @@ class IsolatedInferenceRouting:
                 try:
                     statuses[route] = local_plan.capability_status(
                         bridge=bridge, origin=origin, authorization=authorization,
-                        requested_effort=requested_effort,
                     )
                 except PolicyDenied:
                     pass
@@ -615,7 +672,6 @@ class IsolatedInferenceRouting:
                     )
                     statuses[route] = strict_free.capability_status(
                         profile, request.requirements, digest, generation_settings, now,
-                        requested_effort=requested_effort,
                     )
             except (LLMError, EndpointRegistryError):
                 pass
@@ -890,9 +946,19 @@ class IsolatedInferenceRouting:
                 advance=may_advance,
             )
 
-    def preview_plan(self, *, route, request, task, payload, prepare_candidate, narrowing):
+    def preview_plan(
+        self, *, route, request, task, payload, prepare_candidate, narrowing,
+        bridge, requested_effort: Effort | None = None,
+    ):
         """Offer a single explicit local route, with no other candidate to advance to."""
-        if route.route_class != "subscription" or type(narrowing) is not frozenset:
+        if (
+            route.route_class != "subscription" or type(narrowing) is not frozenset
+            or bridge is None
+            or (
+                requested_effort is not None
+                and (type(requested_effort) is not str or requested_effort not in EFFORTS)
+            )
+        ):
             raise PolicyDenied(NO_ROUTE)
 
         def prepare_local(candidate, decision):
@@ -908,7 +974,9 @@ class IsolatedInferenceRouting:
                 or offer.prepared.local_output_reserve != bounds.output_tokens
             ):
                 raise PolicyDenied(NO_ROUTE)
-            return offer
+            return replace(
+                offer, requested_effort=requested_effort, bridge=bridge,
+            )
 
         return self.prepare(
             request=request,
@@ -964,6 +1032,8 @@ class IsolatedInferenceRouting:
                     admission.change(connection, advance=True)
                     return None
             else:
+                if offer.bridge is None or offer.bridge.installation != installation:
+                    raise PolicyDenied(NO_ROUTE)
                 if (
                     type(installation) is not LocalChatInstallation
                     or type(evidence) is not IncludedPlanEvidence
@@ -982,6 +1052,15 @@ class IsolatedInferenceRouting:
                 ):
                     raise PolicyDenied(NO_ROUTE)
                 original_key = UUID(json.loads(admission.payload)["idempotency_key"])
+                usage = offer.bridge.lifecycle.current_usage(
+                    str(installation.connection_id), installation.connection_revision
+                )
+                if (
+                    usage.state in {"limit", "unavailable"}
+                    and usage.observed_at is not None
+                    and usage.observed_at >= evidence.observed_at.timestamp()
+                ):
+                    raise PolicyDenied(NO_ROUTE)
             if installation is None:
                 admission.change(connection, state="fenced")
         if installation is None:
@@ -995,7 +1074,18 @@ class IsolatedInferenceRouting:
             )
         profile = offer.issuer._profile(offer.choice, package.effective_sensitivity)
         offer.issuer._require_local_context_budget(offer.prepared, profile)
-        return LocalPlanPreview(admission, offer, evidence, original_key)
+        reservation = offer.issuer.bind_routing_requirement(
+            offer.conversation_id,
+            offer.prepared,
+            routing_root=admission.root_id,
+            routing_operation_key=original_key,
+        )
+        offer = replace(offer, prepared=replace(offer.prepared, reservation=reservation))
+        return LocalPlanPreview(
+            admission, offer, evidence, original_key,
+            requested_effort=offer.requested_effort,
+            bridge=offer.bridge,
+        )
 
     def prepare(
         self,

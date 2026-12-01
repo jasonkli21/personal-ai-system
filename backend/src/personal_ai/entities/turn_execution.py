@@ -144,6 +144,10 @@ class TurnReservation(BaseModel):
     routing_operation_key: UUID | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
+    required_routing_root: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
+    required_routing_operation_key: UUID | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     source_message_ids: tuple[UUID, ...] = Field(default=(), max_length=10000)
     source_snapshots: tuple[ContextSourceSnapshot, ...] = Field(default=(), max_length=512)
     selected_memory_ids: tuple[UUID, ...] = Field(default=(), max_length=10000)
@@ -169,6 +173,21 @@ class TurnReservation(BaseModel):
             raise ValueError("connected_reservation_requires_binding")
         if self.routing_operation_key is not None and self.routing_root is None:
             raise ValueError("routing_operation_requires_root")
+        if (self.required_routing_root is None) != (self.required_routing_operation_key is None):
+            raise ValueError("required_routing_binding_invalid")
+        if self.required_routing_root is not None and (
+            self.mode != "connected_provider"
+            or (
+                self.state in {"dispatched", "unknown", "completed"}
+                and (self.routing_root, self.routing_operation_key)
+                != (self.required_routing_root, self.required_routing_operation_key)
+            )
+        ):
+            raise ValueError("required_routing_binding_invalid")
+        if self.routing_root is not None and self.required_routing_root is not None and (
+            self.routing_root, self.routing_operation_key
+        ) != (self.required_routing_root, self.required_routing_operation_key):
+            raise ValueError("required_routing_binding_mismatch")
         if self.state == "prepared" and self.routing_root is not None:
             raise ValueError("prepared_reservation_has_routing_binding")
         if self.mode == "manual_external" and (self.provider_id is not None or self.model_id is not None):
@@ -230,15 +249,30 @@ def transition_message(current, candidate):
         )
     next_reservation = candidate.execution
     if next_reservation is None or reservation.model_dump(
-        exclude={"state", "completion_digest", "routing_root", "routing_operation_key"}
+        exclude={"state", "completion_digest", "routing_root", "routing_operation_key",
+                 "required_routing_root", "required_routing_operation_key"}
     ) != next_reservation.model_dump(
-        exclude={"state", "completion_digest", "routing_root", "routing_operation_key"}
+        exclude={"state", "completion_digest", "routing_root", "routing_operation_key",
+                 "required_routing_root", "required_routing_operation_key"}
     ):
         raise ValueError("reservation_binding_immutable")
     routing_changed = (
         reservation.routing_root != next_reservation.routing_root
         or reservation.routing_operation_key != next_reservation.routing_operation_key
     )
+    required_binding_changed = (
+        reservation.required_routing_root != next_reservation.required_routing_root
+        or reservation.required_routing_operation_key
+        != next_reservation.required_routing_operation_key
+    )
+    if required_binding_changed and (
+        reservation.state != "prepared"
+        or next_reservation.state != "prepared"
+        or reservation.required_routing_root is not None
+        or next_reservation.required_routing_root is None
+        or next_reservation.routing_root is not None
+    ):
+        raise ValueError("reservation_required_routing_binding_invalid")
     if routing_changed and (
         reservation.state != "prepared"
         or next_reservation.state != "dispatched"
@@ -256,7 +290,9 @@ def transition_message(current, candidate):
         "cancelled": set(),
         "unknown": set(),
     }
-    if next_reservation.state not in allowed[reservation.state]:
+    if next_reservation.state not in allowed[reservation.state] and not (
+        reservation.state == next_reservation.state == "prepared" and required_binding_changed
+    ):
         raise ValueError("reservation_transition_invalid")
     if reservation.mode == "manual_external" and next_reservation.state == "dispatched":
         raise ValueError("manual_import_cannot_dispatch")

@@ -78,6 +78,18 @@ class CredentialLifecycle:
         with self.store.transaction() as tx:
             return tuple(self._safe(r) for r in tx.state.registrations.values())
 
+    def current_usage(self, connection_id: str, revision: int) -> CoarseUsage:
+        """Read current protected account evidence without refreshing credentials."""
+        with self.store.transaction(read_only=True) as tx:
+            registration = tx.state.registrations.get(connection_id)
+            if (
+                registration is None
+                or registration.revision != revision
+                or registration.state != "connected"
+            ):
+                return CoarseUsage()
+            return registration.usage
+
     @staticmethod
     def _safe(registration):
         label = registration.account_email or registration.account_name or "ChatGPT account"

@@ -82,6 +82,7 @@ class DispatchGrant(BaseModel):
     expires_at: int = Field(strict=True, ge=0)
     local_chat: LocalChatScope | None = Field(default=None, exclude_if=lambda value: value is None)
     routing_root: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
+    routing_operation_key: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
     application_plan: ApplicationPlanDispatch | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
@@ -95,6 +96,8 @@ class DispatchGrant(BaseModel):
             )
         ):
             raise ValueError("dispatch_grant_invalid")
+        if self.routing_operation_key is not None and self.routing_root is None:
+            raise ValueError("dispatch_grant_routing_key_requires_root")
         return self
 
     def canonical(self) -> bytes:
@@ -206,6 +209,7 @@ class DispatchGrantSigner:
         expires_at: datetime,
         local_chat: LocalChatScope | None = None,
         routing_root: UUID | None = None,
+        routing_operation_key: UUID | None = None,
         application_plan: ApplicationPlanDispatch | None = None,
     ) -> SignedDispatchGrant:
         if (
@@ -213,6 +217,7 @@ class DispatchGrantSigner:
             or expires_at.tzinfo is None
             or not 0 < (expires_at - now).total_seconds() <= 120
             or (routing_root is not None and local_chat is None and application_plan is None)
+            or (routing_operation_key is not None and routing_root is None)
             or (application_plan is not None and (
                 local_chat is not None
                 or routing_root is None
@@ -238,6 +243,7 @@ class DispatchGrantSigner:
             expires_at=int(expires_at.timestamp()),
             local_chat=local_chat,
             routing_root=routing_root,
+            routing_operation_key=routing_operation_key,
             application_plan=application_plan,
         )
         return SignedDispatchGrant(

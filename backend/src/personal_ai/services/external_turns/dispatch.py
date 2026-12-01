@@ -41,6 +41,14 @@ class ExternalTurnDispatch:
             and reservation.routing_root == routing_root
             and reservation.routing_operation_key == routing_operation_key
         )
+        required_binding = (
+            reservation.required_routing_root,
+            reservation.required_routing_operation_key,
+        )
+        if required_binding != (None, None) and required_binding != (
+            routing_root, routing_operation_key
+        ):
+            raise ConversationConflictError("dispatch_routing_binding_required")
         if (
             (routing_operation_key is not None and routing_root is None)
             or (routing_operation_key is not None and offer_deadline is None)
@@ -87,6 +95,7 @@ class ExternalTurnDispatch:
             expires_at=expires_at,
             local_chat=local_chat,
             routing_root=routing_root,
+            routing_operation_key=routing_operation_key,
         )
         if not resumed_routing_dispatch:
             try:
@@ -113,6 +122,34 @@ class ExternalTurnDispatch:
                 ):
                     raise
         return proof
+
+    def bind_routing_requirement(
+        self, conversation_id: UUID, prepared: PreparedExternalTurn, *,
+        routing_root: UUID, routing_operation_key: UUID,
+    ):
+        """Bind a joined offer to its root and original key before it is returned."""
+        message, reservation = self._current(
+            conversation_id, prepared.message_id, prepared.reservation.package_fingerprint
+        )
+        if reservation.state != "prepared" or reservation.mode != "connected_provider":
+            raise ConversationConflictError("routing_binding_requires_prepared_reservation")
+        binding = (routing_root, routing_operation_key)
+        current = (reservation.required_routing_root, reservation.required_routing_operation_key)
+        if current == binding:
+            return reservation
+        if current != (None, None):
+            raise ConversationConflictError("reservation_routing_binding_changed")
+        updated = reservation.model_copy(update={
+            "required_routing_root": routing_root,
+            "required_routing_operation_key": routing_operation_key,
+        })
+        self.chat.transition(message, message.model_copy(update={"execution": updated}))
+        _, current = self._current(
+            conversation_id, prepared.message_id, prepared.reservation.package_fingerprint
+        )
+        if (current.required_routing_root, current.required_routing_operation_key) != binding:
+            raise ConversationConflictError("reservation_routing_binding_changed")
+        return current
 
     def dispatch_package(
         self,

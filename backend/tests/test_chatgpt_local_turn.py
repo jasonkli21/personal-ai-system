@@ -672,6 +672,8 @@ def test_policy_offer_fences_before_publication_and_stays_local(
         "documented", "exhausted", "expiry", "before_confirm", "before_send", "revoked",
         "real_transport", "wrong_owner", "known_rejection", "confirm_race",
         "wrong_catalog", "stale_catalog", "catalog_disappears", "budget_before_confirm",
+        "usage_limit", "usage_recovered", "usage_before_send", "usage_other_registration",
+        "direct_effort", "invalid_effort", "effort_change",
     ],
 )
 def test_included_plan_preview_confirm_and_original_key_status(local_turn, change, monkeypatch):
@@ -723,8 +725,10 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
 
     class LocalAuthority(Authority):
         evidence = None
+        last_now = None
 
         def plan_offer(self, connection, admission, package, choice, now):
+            self.last_now = now
             if self.evidence is None:
                 if change == "legacy":
                     return PlanOfferEvidence(
@@ -781,15 +785,21 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
         assert not prepared.reservation.source_snapshots
         assert not prepared.reservation.selected_memory_ids
         if change == "none":
-            observation = asyncio.run(bridge.observe_selected_model(
+            observed = asyncio.run(bridge.observe_selected_model(
                 continuation.choice.model_id, origin=session.origin,
                 authorization=session.authorization,
             ))
+            observation = SelectedModelObservation(
+                observed.registration_binding,
+                observed.caller_id,
+                observed.model_id,
+                observed.observed_at - 1,
+            )
         else:
             observation = SelectedModelObservation(
                 bridge.installation.registration_binding, session.caller_id,
                 "other-visible-model" if change == "wrong_catalog" else provider.catalog[0]["slug"],
-                int(bridge.clock()) - (60 if change == "stale_catalog" else 0),
+                int(bridge.clock()) - (60 if change == "stale_catalog" else 1),
             )
         return SyntheticOffer(
             issuer, cid, prepared, continuation.choice, bridge.installation, observation,
@@ -800,6 +810,11 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
         return coordinator.preview_plan(
             route=exact, payload=payload, task=task(max_physical_attempts=1, deadline_ms=15_000),
             narrowing=frozenset() if change == "app_narrowing" else frozenset({exact}),
+            bridge=bridge,
+            requested_effort=(
+                "invalid-effort" if change == "invalid_effort"
+                else None if change == "direct_effort" else "high"
+            ),
             request=request.model_copy(
                 update={"requirements": request.requirements.model_copy(update={
                     "sensitivity": "sensitive", "input_tokens": 3000,
@@ -818,7 +833,7 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
         if change in {
             "default", "app_narrowing", "legacy", "wrong_registration", "wrong_caller",
             "wrong_payload", "paid_credits", "unknown_cap", "managed", "documented",
-            "exhausted", "expiry", "wrong_catalog", "stale_catalog",
+            "exhausted", "expiry", "wrong_catalog", "stale_catalog", "invalid_effort",
         }:
             with pytest.raises(PolicyDenied):
                 preview_plan()
@@ -838,7 +853,6 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
                 bridge=bridge,
                 origin=session.origin,
                 authorization=session.authorization,
-                requested_effort="high",
             )
             assert len(status) == 1
             assert asdict(status[0]) == {
@@ -857,6 +871,86 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
         assert [request.method for request in provider.requests] == catalog_reads
         assert not any(row[4] == "fenced" for row in repository.roots.values())
         assert issuer.reconcile(cid, continuation.idempotency_key)["state"] == "prepared"
+        assert preview.offer.prepared.reservation.required_routing_root == preview.admission.root_id
+        assert preview.offer.prepared.reservation.required_routing_operation_key == continuation.idempotency_key
+        with pytest.raises(ConversationConflictError, match="dispatch_routing_binding_required"):
+            issuer.dispatch(cid, preview.offer.prepared, preview.offer.choice)
+        assert issuer.reconcile(cid, continuation.idempotency_key)["state"] == "prepared"
+        if change == "usage_limit":
+            bridge.lifecycle.observe_usage(
+                str(bridge.installation.connection_id),
+                bridge.installation.connection_revision,
+                "bridge_usage_limit",
+            )
+            assert coordinator.preference_status(
+                narrowing=frozenset({exact}), local_plan=preview, bridge=bridge,
+                origin=session.origin, authorization=session.authorization,
+            ) == ()
+            assert [request.method for request in provider.requests] == catalog_reads
+            assert repository.roots[preview.admission.root_id, issuer.context.scope.owner_id][4] == "open"
+            return
+        if change == "usage_recovered":
+            bridge.lifecycle.observe_usage(
+                str(bridge.installation.connection_id),
+                bridge.installation.connection_revision,
+                "bridge_usage_limit",
+            )
+            assert coordinator.preference_status(
+                narrowing=frozenset({exact}), local_plan=preview, bridge=bridge,
+                origin=session.origin, authorization=session.authorization,
+            ) == ()
+            recovered_at = authority.last_now
+            authority.evidence = authority.evidence.model_copy(update={
+                "observed_at": recovered_at,
+                "valid_until": recovered_at + timedelta(minutes=2),
+            })
+            from dataclasses import replace as dataclass_replace
+
+            recovered_preview = dataclass_replace(preview, evidence=authority.evidence)
+            assert len(coordinator.preference_status(
+                narrowing=frozenset({exact}), local_plan=preview, bridge=bridge,
+                origin=session.origin, authorization=session.authorization,
+            )) == 0
+            assert len(coordinator.preference_status(
+                narrowing=frozenset({exact}), local_plan=recovered_preview, bridge=bridge,
+                origin=session.origin, authorization=session.authorization,
+            )) == 1
+            assert [request.method for request in provider.requests] == catalog_reads
+            return
+        if change == "usage_other_registration":
+            other_id = str(uuid4())
+            with bridge.lifecycle.store.transaction() as tx:
+                original = tx.state.registrations[str(bridge.installation.connection_id)]
+                tx.state.registrations[other_id] = original.model_copy(
+                    update={"connection_id": other_id}
+                )
+                tx.save()
+            bridge.lifecycle.observe_usage(
+                other_id, bridge.installation.connection_revision, "bridge_usage_limit",
+            )
+            assert len(coordinator.preference_status(
+                narrowing=frozenset({exact}), local_plan=preview, bridge=bridge,
+                origin=session.origin, authorization=session.authorization,
+            )) == 1
+            assert [request.method for request in provider.requests] == catalog_reads
+            return
+        if change == "direct_effort":
+            status = preview.capability_status(
+                bridge=bridge, origin=session.origin, authorization=session.authorization,
+            )
+            assert status.requested_effort is None
+            assert status.effort_status == "direct"
+            return
+        if change == "effort_change":
+            from dataclasses import replace as dataclass_replace
+
+            changed = dataclass_replace(preview, requested_effort="low")
+            with pytest.raises(PolicyDenied):
+                changed.confirm(continuation.idempotency_key, preview.confirmation)
+            assert issuer.reconcile(cid, continuation.idempotency_key)["state"] == "prepared"
+            assert repository.roots[preview.admission.root_id, issuer.context.scope.owner_id][4] == "open"
+            assert not any(request.method == "POST" for request in provider.requests)
+            return
         with pytest.raises(PolicyDenied):
             _ = preview.proof
         with pytest.raises(PolicyDenied):
@@ -910,8 +1004,45 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
         bridge.root_authority = confirmed
         proof = confirmed.proof
         root_id = proof.claims.routing_root
+        assert proof.claims.routing_operation_key == continuation.idempotency_key
         assert proof.claims.package_hash == package.fingerprint
         assert repository.roots[root_id, package.owner_id][4] == "fenced"
+        assert confirmed.authorize(
+            root_id=root_id,
+            package=package,
+            claims=proof.claims,
+            installation=bridge.installation,
+            session=session,
+        ) is True
+        rootless = issuer.signer.sign(
+            package,
+            caller_id=session.caller_id,
+            audience=bridge.installation.runtime_id,
+            now=datetime.now(UTC),
+            expires_at=datetime.now(UTC) + timedelta(seconds=5),
+            local_chat=bridge.installation.scope,
+        )
+        with pytest.raises(BridgeDenied, match="admission_denied"):
+            run_bridge(bridge, session, package, rootless)
+        assert [request.method for request in provider.requests] == catalog_reads
+        with bridge.lifecycle.store.transaction(read_only=True) as tx:
+            assert package.dispatch_identity not in tx.state.receipts
+        if change == "usage_before_send":
+            original_handler = bridge.provider.transport.handler
+
+            def observe_usage_after_catalog(request):
+                response = original_handler(request)
+                if request.url.path == "/v1/models":
+                    bridge.lifecycle.observe_usage(
+                        str(bridge.installation.connection_id),
+                        bridge.installation.connection_revision,
+                        "bridge_usage_limit",
+                    )
+                return response
+
+            monkeypatch.setattr(
+                bridge.provider.transport, "handler", observe_usage_after_catalog,
+            )
         if change == "before_send":
             mark = bridge.lifecycle.store.mark_send_started
 
@@ -935,10 +1066,12 @@ def test_included_plan_preview_confirm_and_original_key_status(local_turn, chang
         def send():
             return run_bridge(bridge, session, package, proof, foreground_root=root_id)
 
-        if change in {"before_send", "revoked", "real_transport", "catalog_disappears"}:
+        if change in {"before_send", "revoked", "real_transport", "catalog_disappears", "usage_before_send"}:
             with pytest.raises(BridgeDenied):
                 send()
-            expected_reads = ["GET"] if change in {"before_send", "catalog_disappears"} else []
+            expected_reads = ["GET"] if change in {
+                "before_send", "catalog_disappears", "usage_before_send",
+            } else catalog_reads
             assert [r.method for r in provider.requests] == expected_reads
             with bridge.lifecycle.store.transaction() as tx:
                 assert package.dispatch_identity not in tx.state.receipts

@@ -152,13 +152,13 @@ class GeminiFixture:
         return self.route
 
     def capability_status(
-        self, profile, requirements, digest, settings, now, *, requested_effort=None
+        self, profile, requirements, digest, settings, now
     ):
         """Project exact fixture eligibility. Runtime quota still requires routing."""
         route = self.check(profile, requirements, digest, settings, now)
         self.owner_settings.registry.revalidate_selected(route.profile, requirements, now=now)
         return FixtureCapabilityStatus(
-            "free_api", route.model, "requires_preflight", requested_effort=requested_effort,
+            "free_api", route.model, "requires_preflight",
         )
 
     def select(self, routing, request, task, digest, settings):

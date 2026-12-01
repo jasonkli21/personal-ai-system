@@ -668,6 +668,22 @@ def test_local_policy_denial_precedes_any_credential_refresh(tmp_path, denial):
         assert not tx.state.receipts
 
 
+def test_rootless_local_grant_is_denied_when_joined_authority_is_configured(tmp_path):
+    bridge, provider, session, package, proof, _ = bridge_fixture(tmp_path)
+    assert proof.claims.routing_root is None
+    bridge.root_authority = object()
+    with bridge.lifecycle.store.transaction() as tx:
+        tx.state.registrations[str(package.connection_id)].credentials.expires_at = 1
+        tx.save()
+    prior_refreshes = list(bridge.lifecycle.oauth.calls)
+    with pytest.raises(BridgeDenied, match="bridge_admission_denied"):
+        run_bridge(bridge, session, package, proof)
+    assert bridge.lifecycle.oauth.calls == prior_refreshes
+    assert not provider.requests
+    with bridge.lifecycle.store.transaction(read_only=True) as tx:
+        assert not tx.state.receipts
+
+
 @pytest.mark.parametrize("field,value", [
     ("application_id", "travel"),
     ("owner_id", "another-owner"),

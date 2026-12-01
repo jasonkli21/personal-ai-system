@@ -366,7 +366,10 @@ class LocalChatGPTBridge:
                 registration.subject, registration.client_id,
             )).check(package.model_id)
 
-    def _require_dispatch(self, package, proof, *, origin, authorization, foreground_root=None):
+    def _require_dispatch(
+        self, package, proof, *, origin, authorization, foreground_root=None,
+        current_registration=None,
+    ):
         self._require_offline_transport()
         session = self.authorize(origin, authorization)
         if (
@@ -394,13 +397,20 @@ class LocalChatGPTBridge:
             or claims.key_id != self.installation.signer_key_id
         ):
             raise BridgeDenied("bridge_disclosure_denied")
+        if isinstance(scope, LocalChatScope) and self.root_authority is not None and (
+            claims.routing_root is None
+        ):
+            raise BridgeDenied("bridge_admission_denied")
         gate = self._gate(package.connection_id, package.execution_profile, package.model_id)
         # Local policy denial must precede even a rotating credential refresh.
         gate.require_package(package, now=now)
         if not self.provider.supports_profile(package.execution_profile):
             raise BridgeDenied("bridge_execution_profile_unsupported")
         if claims.routing_root is not None:
-            self._authorize_root(claims.routing_root, package, claims, session)
+            self._authorize_root(
+                claims.routing_root, package, claims, session,
+                registration=current_registration,
+            )
         return session
 
     def _gate(self, connection_id, profile, model_id):
@@ -441,16 +451,22 @@ class LocalChatGPTBridge:
             )
         self._authorize_root(claims.routing_root, None, claims, session)
 
-    def _authorize_root(self, root_id, package, claims, session):
+    def _authorize_root(self, root_id, package, claims, session, *, registration=None):
         """Require current trusted root state; a signed UUID alone grants nothing."""
         authority = self.root_authority
         try:
-            allowed = authority is not None and authority.authorize(
+            authorize_at_send = getattr(authority, "authorize_at_send", None)
+            use_send_authority = registration is not None and callable(authorize_at_send)
+            authorize = authorize_at_send if use_send_authority else getattr(
+                authority, "authorize", None
+            )
+            allowed = authority is not None and callable(authorize) and authorize(
                 root_id=root_id,
                 package=package,
                 claims=claims,
                 installation=self.installation,
                 session=session,
+                **({"registration": registration} if use_send_authority else {}),
             ) is True
         except Exception:  # noqa: BLE001 - authority errors must fail closed
             raise BridgeDenied("bridge_admission_denied") from None
@@ -537,8 +553,8 @@ class LocalChatGPTBridge:
                     require_dispatch()
 
                 def authorize_send(state, registration):
-                    require_dispatch()
                     self.installation.require_registration(state, registration)
+                    require_dispatch(current_registration=registration)
                     if (
                         registration.credentials.access_token != snapshot.access_token
                         or registration.credentials.expires_at <= self.clock()
