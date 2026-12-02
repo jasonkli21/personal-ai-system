@@ -1,0 +1,375 @@
+{
+  "browser": {
+    "browserExternalDenials": 1,
+    "confirmPosts": 1,
+    "manualEditSaved": true,
+    "manual_trip_revision_advanced": true,
+    "pas_http_methods_after_preview": [
+      "POST",
+      "GET",
+      "GET"
+    ],
+    "previewPosts": 1,
+    "previewReceiverPosts": 0,
+    "private_trip_revision_unchanged": true,
+    "receiver": {
+      "issued": 1,
+      "received": 1
+    },
+    "reloadRecovered": true,
+    "terminalReceiverPosts": 1,
+    "unavailableOtherTrip": true
+  },
+  "captured_utc": "2026-12-02T18:54:13+00:00",
+  "environment": {
+    "browser_and_travel_source_network": "dedicated loopback-only namespace; external TEST-NET connect denied",
+    "browser_pas_origin": "/workspace/personal-ai-system/backend/.venv/lib/python3.12/site-packages/personal_ai/__init__.py",
+    "health_network": "dedicated Unix database socket and numeric loopback application processes; fixture audit fences",
+    "mcp_pas_origin": "/workspace/personal-ai-system/backend/.venv/lib/python3.12/site-packages/personal_ai_mcp_context/travel.py",
+    "next": "16.4.1",
+    "node": "24.22.1",
+    "os": "Debian 13 Linux x86_64",
+    "pgvector": "0.8.0",
+    "playwright_core": "1.58.2",
+    "postgresql": "17.12",
+    "python": "3.12.14"
+  },
+  "health_dispatch": {
+    "case_count": 26,
+    "cases": {
+      "429": {
+        "ordinary_confirmation_status": 422,
+        "received": 1,
+        "result_disclosed": false
+      },
+      "changed-detail": {
+        "ordinary_confirmation_status": 422,
+        "received": 1,
+        "result_disclosed": false
+      },
+      "concurrent": {
+        "ordinary_confirmation_status": 422,
+        "received": 1,
+        "result_disclosed": true
+      },
+      "crossed-pas-owner": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "disconnect": {
+        "ordinary_confirmation_status": 422,
+        "received": 1,
+        "result_disclosed": false
+      },
+      "expired-before-publication": {
+        "ordinary_confirmation_status": 422,
+        "received": 1,
+        "result_disclosed": false
+      },
+      "forged-terminal": {
+        "ordinary_confirmation_status": 422,
+        "received": 1,
+        "result_disclosed": false
+      },
+      "health-ai-consent": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "health-cross-domain-consent": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "health-crossed-recipient": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "health-firebase-revoked": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "health-owner": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "health-recipient": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "health-record": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "health-revoked-after-fence": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "interrupt-after-health-commit": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "lost-ack": {
+        "ordinary_confirmation_status": 422,
+        "received": 1,
+        "result_disclosed": true
+      },
+      "ok": {
+        "ordinary_confirmation_status": 422,
+        "received": 1,
+        "result_disclosed": true
+      },
+      "pas-after-fence": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "pas-memory": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "pas-owner": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "pas-release": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "pas-root-failure": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "pas-source": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "regrant-higher-epoch": {
+        "ordinary_confirmation_status": 422,
+        "received": 0,
+        "result_disclosed": false
+      },
+      "timeout": {
+        "ordinary_confirmation_status": 422,
+        "received": 1,
+        "result_disclosed": false
+      }
+    }
+  },
+  "independent_acceptance": "pending",
+  "mcp_host_observations": {
+    "claude": {
+      "fetch": 3,
+      "fetch:200": 2,
+      "fetch:404": 1,
+      "search": 9,
+      "search:200": 6,
+      "search:404": 3,
+      "trip_sql": 26,
+      "verify": 8,
+      "verify:200": 7,
+      "verify:404": 1
+    },
+    "gemini": {
+      "fetch": 3,
+      "fetch:200": 2,
+      "fetch:404": 1,
+      "search": 9,
+      "search:200": 6,
+      "search:404": 3,
+      "trip_sql": 26,
+      "verify": 8,
+      "verify:200": 7,
+      "verify:404": 1
+    }
+  },
+  "production": "NO_GO",
+  "repos": {
+    "health-app": {
+      "commit": "fa04e6acfd5e72deba47315ea932c85eb4be0e4c",
+      "tree": "fa82b7f9cd58564f316e32a7ed88c88406402fd6"
+    },
+    "personal-ai-system": {
+      "commit": "e16f653a70ede60fa200b920c364271eb69fb596",
+      "tree": "1992b095988724f4a08a4205b2db33489ad31b03"
+    },
+    "travel-app": {
+      "commit": "599fb3c15ffd9d6518919f0cc27e3099836a0f61",
+      "tree": "916dd65e2f22d000be5fd05abd82da44eaab9d7f"
+    }
+  },
+  "travel_mapped_dispatch": {
+    "case_count": 28,
+    "cases": {
+      "after-independent-claim": {
+        "issued": 0,
+        "received": 0,
+        "state": "claimed"
+      },
+      "after-native-pas-root-before-witness": {
+        "issued": 0,
+        "received": 0,
+        "state": "unavailable"
+      },
+      "after-send-start": {
+        "issued": 0,
+        "received": 0,
+        "state": "send_started"
+      },
+      "denial-acl": {
+        "issued": 0,
+        "received": 0,
+        "state": null
+      },
+      "denial-branch": {
+        "issued": 0,
+        "received": 0,
+        "state": null
+      },
+      "denial-confirmation": {
+        "issued": 0,
+        "received": 0,
+        "state": null
+      },
+      "denial-expiry": {
+        "issued": 0,
+        "received": 0,
+        "state": null
+      },
+      "denial-memory": {
+        "issued": 0,
+        "received": 0,
+        "state": null
+      },
+      "denial-model": {
+        "issued": 0,
+        "received": 0,
+        "state": null
+      },
+      "denial-pas-source": {
+        "issued": 0,
+        "received": 0,
+        "state": null
+      },
+      "denial-recipient": {
+        "issued": 0,
+        "received": 0,
+        "state": null
+      },
+      "denial-source": {
+        "issued": 0,
+        "received": 0,
+        "state": null
+      },
+      "fence-first-revoke": {
+        "issued": 1,
+        "received": 1,
+        "state": "withheld"
+      },
+      "receiver-disconnect": {
+        "issued": 1,
+        "received": 1,
+        "state": "send_started"
+      },
+      "receiver-wrong-attempt": {
+        "issued": 1,
+        "received": 1,
+        "state": "send_started"
+      },
+      "restore-baseline-completed": {
+        "issued": 1,
+        "received": 1,
+        "state": null
+      },
+      "restored-older-pas-postgresql-and-sqlite": {
+        "issued": 0,
+        "received": 0,
+        "state": null
+      },
+      "restored-older-travel-postgresql": {
+        "issued": 0,
+        "received": 0,
+        "state": null
+      },
+      "revoke-after-detail": {
+        "issued": 0,
+        "received": 0,
+        "state": "unknown"
+      },
+      "revoke-after-detail-baseline-completion": {
+        "issued": 1,
+        "received": 1,
+        "state": null
+      },
+      "revoke-after-status": {
+        "issued": 0,
+        "received": 0,
+        "state": "unknown"
+      },
+      "revoke-after-status-baseline-completion": {
+        "issued": 1,
+        "received": 1,
+        "state": null
+      },
+      "revoke-before-fence": {
+        "issued": 0,
+        "received": 0,
+        "state": "withheld"
+      },
+      "revoked-current-get": {
+        "issued": 0,
+        "received": 0,
+        "state": "withheld"
+      },
+      "same-key-concurrent": {
+        "issued": 1,
+        "received": 1,
+        "state": null
+      },
+      "success-current-get": {
+        "issued": 1,
+        "received": 1,
+        "state": "completed"
+      },
+      "travel-after-commit-before-pas": {
+        "issued": 0,
+        "received": 0,
+        "state": "unknown"
+      },
+      "travel-before-commit": {
+        "issued": 0,
+        "received": 0,
+        "state": null
+      }
+    },
+    "provider_totals": {
+      "issued": 8,
+      "received": 8
+    }
+  },
+  "travel_migrations_sha256": {
+    "0024_answer_context_grants.py": "9198a28d8a622415d5781f7a427f7281d5ac3c39c05cf38dbe5025f9b473a924",
+    "0025_private_plan_prepared.py": "8cba594e09756a0b2659fb134f9555c6c36e094901ea8ec182a3eecaa686e75b"
+  },
+  "wheels_sha256": {
+    "personal_ai_backend-0.1.0-py3-none-any.whl": "ba0b08449cac8403d4bf1d20e38c0069453b43bfa87a37a2ba3589c926eff64a",
+    "personal_ai_mcp_context-0.1.0-py3-none-any.whl": "7c9f0dd1c49b5c100c64774783c8dacb090a2ed3f0cecfba6c74508f69ac3fd1",
+    "personal_ai_sdk-0.1.0-py3-none-any.whl": "51613a46932a7a56c9a4158996e5cdafd6e6bc766b38ca0083b05a52cb150c4c",
+    "personal_ai_sdk-0.2.0-py3-none-any.whl": "ebb6a4eb1a293ab501b70c88d80f4b0a0db4baabb5e2c5b0f58283a0c10c2b5d",
+    "reading_logbook_client-0.1.0-py3-none-any.whl": "0c7bff265aa508ea202dcfd41360d0601344d520849812be4feb86f7ef294fdc",
+    "reading_logbook_host-0.1.0-py3-none-any.whl": "4273aff4c09dcadb526607f4841747e350b3597c1a157e8a84392abaf51bae36"
+  }
+}
