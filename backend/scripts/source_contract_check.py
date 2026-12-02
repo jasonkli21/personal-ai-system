@@ -33,7 +33,9 @@ from personal_ai.evaluation.source_contracts import (
     PLANNING_EVALUATOR_VERSION,
     PLANNING_LOCK_FILENAME,
     PLANNING_LOCK_GENERATION,
+    PLANNING_REQUIRED_PATHS,
     PLANNING_SOURCE_CONTRACT,
+    _planning_excluded,
     offline_benchmark_source_identity,
     planning_source_digest,
     planning_source_entries,
@@ -141,6 +143,9 @@ OFFLINE_SOURCE_REVISION_BINDING = (
 )
 
 
+_PLANNING_LOCK_PATH = f"{PLANNING_DIRECTORY}/{PLANNING_LOCK_FILENAME}"
+
+
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -178,17 +183,177 @@ def _read_pinned_json(root: Path, relative: str, expected_sha256: str, label: st
 def _require_ancestor_revision(root: Path, revision: object, label: str):
     if not isinstance(revision, str) or re.fullmatch(r"[0-9a-f]{40}", revision) is None:
         raise VerificationError(f"{label} source_revision must be a full lowercase Git commit SHA")
-    result = subprocess.run(
-        ["git", "merge-base", "--is-ancestor", revision, "HEAD"],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        result = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", revision, "HEAD"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=15,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise VerificationError(
+            f"{label} source_revision ancestry lookup failed: {error}"
+        ) from None
     if result.returncode:
         raise VerificationError(
             f"{label} source_revision is not a verified ancestor of HEAD: {revision}"
         )
+
+def _git_tree(root: Path, revision: str) -> dict[str, tuple[str, str]]:
+    """Return committed file paths and (mode, blob id), failing closed on Git errors."""
+    try:
+        result = subprocess.run(
+            ["git", "ls-tree", "-r", "-z", "--full-tree", revision],
+            cwd=root,
+            capture_output=True,
+            check=False,
+            timeout=30,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise VerificationError(f"cannot read source_revision Git tree: {error}") from None
+    if result.returncode:
+        detail = result.stderr.decode(errors="replace").strip()
+        raise VerificationError(f"cannot read source_revision Git tree: {detail}")
+    entries = {}
+    for record in result.stdout.split(b"\0"):
+        if not record:
+            continue
+        try:
+            metadata, raw_path = record.split(b"\t", 1)
+            mode, _object_type, oid = metadata.decode("ascii").split(" ")
+            path = raw_path.decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            raise VerificationError(
+                "source_revision Git tree contains an invalid path record"
+            ) from None
+        entries[path] = (mode, oid)
+    return entries
+
+
+def _git_blob_hashes(root: Path, entries: dict[str, tuple[str, str]]) -> dict[str, str]:
+    """Hash selected committed blobs in one bounded cat-file batch."""
+    if not entries:
+        return {}
+    object_ids = [entries[path][1] for path in sorted(entries)]
+    try:
+        result = subprocess.run(
+            ["git", "cat-file", "--batch"],
+            cwd=root,
+            input=("\n".join(object_ids) + "\n").encode("ascii"),
+            capture_output=True,
+            check=False,
+            timeout=45,
+        )
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise VerificationError(f"cannot read source_revision Git blobs: {error}") from None
+    if result.returncode:
+        detail = result.stderr.decode(errors="replace").strip()
+        raise VerificationError(f"cannot read source_revision Git blobs: {detail}")
+    payload = result.stdout
+    offset = 0
+    hashes = {}
+    for path, oid in zip(sorted(entries), object_ids, strict=True):
+        line_end = payload.find(b"\n", offset)
+        if line_end < 0:
+            raise VerificationError(f"source_revision Git blob response is truncated at {path}")
+        header = payload[offset:line_end].decode("ascii", errors="replace").split()
+        offset = line_end + 1
+        if len(header) != 3 or header[0] != oid or header[1] != "blob":
+            raise VerificationError(f"source_revision Git blob lookup failed for {path}")
+        try:
+            size = int(header[2])
+        except ValueError:
+            raise VerificationError(
+                f"source_revision Git blob size is invalid for {path}"
+            ) from None
+        content = payload[offset : offset + size]
+        if len(content) != size or payload[offset + size : offset + size + 1] != b"\n":
+            raise VerificationError(f"source_revision Git blob response is truncated at {path}")
+        hashes[path] = hashlib.sha256(content).hexdigest()
+        offset += size + 1
+    return hashes
+
+
+def _planning_tree_selection(tree: dict[str, tuple[str, str]]) -> dict[str, tuple[str, str]]:
+    paths = set(PLANNING_REQUIRED_PATHS)
+    paths.update(
+        path
+        for path in tree
+        if path.startswith("backend/src/personal_ai/") and not _planning_excluded(path)
+    )
+    return {path: tree[path] for path in paths if path in tree}
+
+
+def _package_tree_selection(
+    tree: dict[str, tuple[str, str]], package_path: str
+) -> dict[str, tuple[str, str]]:
+    selected = {}
+    prefix = package_path.rstrip("/") + "/"
+    for path, entry in tree.items():
+        if not path.startswith(prefix):
+            continue
+        relative = path[len(prefix) :]
+        # The owning closure rejects symlinks even outside the file suffix filter.
+        if entry[0] not in {"100644", "100755"}:
+            selected[relative] = entry
+            continue
+        if Path(relative).suffix not in {".py", ".json"} or "__pycache__" in Path(relative).parts:
+            continue
+        if (
+            package_path == "backend/src/personal_ai"
+            and Path(relative).parent.name == "offline_information_handling"
+            and re.fullmatch(
+                r"(?:manifest-v[12]|source-manifest-v2-generation-\d+)\.json",
+                Path(relative).name,
+            )
+        ):
+            continue
+        selected[relative] = entry
+    return selected
+
+
+def _compare_git_source_maps(
+    root: Path, revision: str, planning_files: dict[str, str], benchmark_files: dict
+) -> list[str]:
+    tree = _git_tree(root, revision)
+    core_path = "backend/src/personal_ai"
+    generated_path = _PLANNING_LOCK_PATH.removeprefix(core_path + "/")
+    core_expected = dict(benchmark_files["core_runtime"])
+    # The planning lock may be sealed after the source anchor. The planning
+    # source map is verified at that same anchor, and the generated
+    # artifact must match the bytes committed at HEAD.
+    if _PLANNING_LOCK_PATH not in tree and generated_path in core_expected:
+        committed = _git_tree(root, "HEAD").get(_PLANNING_LOCK_PATH)
+        if committed is None or committed[0] not in {"100644", "100755"}:
+            raise VerificationError(f"missing committed generated planning lock {_PLANNING_LOCK_PATH}")
+        digest = _git_blob_hashes(root, {_PLANNING_LOCK_PATH: committed})[_PLANNING_LOCK_PATH]
+        if digest != core_expected.pop(generated_path):
+            raise VerificationError(
+                f"generated planning lock {_PLANNING_LOCK_PATH} does not match its committed seal bytes"
+            )
+
+    selections = [
+        ("planning", planning_files, _planning_tree_selection(tree)),
+        ("offline core_runtime", core_expected, _package_tree_selection(tree, core_path)),
+    ]
+    for package, path in OFFLINE_BENCHMARK_OPTIONAL_SOURCES.items():
+        selections.append(
+            (f"offline {package}", benchmark_files[package], _package_tree_selection(tree, path))
+        )
+
+    errors = []
+    for label, expected, selected in selections:
+        for path, (mode, _) in sorted(selected.items()):
+            if mode not in {"100644", "100755"}:
+                raise VerificationError(f"{label} source_revision {revision} unsupported file mode: {path}")
+        actual = _git_blob_hashes(root, selected)
+        errors.extend(
+            f"{label} source_revision {revision} {item}"
+            for item in source_file_differences(expected, actual)
+        )
+    return errors
 
 
 class VerificationError(ValueError):
@@ -473,8 +638,10 @@ def check(root: Path = ROOT) -> list[str]:
         )
     _require_ancestor_revision(root, planning_lock.get("source_revision"), "planning lock")
     _require_ancestor_revision(root, benchmark_manifest.get("source_revision"), "offline benchmark")
+    revision = planning_lock.get("source_revision")
     _verify_clean_identity_files(root, planning_files, benchmark_files)
-    return planning_errors + benchmark_errors
+    errors = _compare_git_source_maps(root, revision, planning_files, benchmark_files)
+    return planning_errors + benchmark_errors + errors
 
 
 def _next_free_path(root: Path, directory: str, stem: str, start: int) -> tuple[int, Path]:

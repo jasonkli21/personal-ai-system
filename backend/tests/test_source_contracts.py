@@ -287,6 +287,31 @@ def test_source_contract_rejects_current_metadata_tampering(
     assert any(expected_error in error for error in errors), errors
 
 
+def test_source_contract_rejects_real_stale_ancestor(monkeypatch):
+    stale_revision = "053fcbb7e580f31faf339c810c6259b95979e994"
+    original_read = source_contract_check._read_json
+
+    def inject_stale_anchor(path, label):
+        value = original_read(path, label)
+        if path.name in {source_contracts.PLANNING_LOCK_FILENAME, PROTOCOL_MANIFEST}:
+            value["source_revision"] = stale_revision
+        return value
+
+    monkeypatch.setattr(source_contract_check, "_read_json", inject_stale_anchor)
+    errors = source_contract_check.check(ROOT)
+    assert any("source_revision" in error and "api/chat_stream.py" in error for error in errors), errors
+
+
+def test_source_contract_rejects_dirty_bound_checkout(monkeypatch):
+    bound_path = source_contracts.planning_source_paths(ROOT)[0]
+    monkeypatch.setattr(source_contract_check, "_changed_paths", lambda _root: {bound_path})
+
+    with pytest.raises(
+        source_contract_check.VerificationError, match="bound source or active lock"
+    ):
+        source_contract_check.check(ROOT)
+
+
 def test_source_contract_rejects_mutated_pinned_predecessor_bytes(tmp_path):
     pins = dict(source_contract_check._HISTORICAL)
     for index, target in enumerate(pins):
