@@ -11,6 +11,16 @@ selected execution and original-key recovery. Live provider coverage remains
 partial and independent release acceptance remains open. See the
 [capability and context evidence](context-inference-integration/evidence/2026-12-01-inference-capabilities.md).
 
+The [free-first pilot readiness review](context-inference-integration/evidence/2026-12-02-free-first-readiness.md)
+rechecks synthetic admission evidence and current provider choices. The
+Claude and Gemini native preview candidates still require independently
+accepted issuer-backed compositions and verified account eligibility.
+Paired Travel needs a distinct `answer-context` grant. The hardware-backed
+local run remains `NOT_RUN`, hosted strict-free selection is `NO_GO`, and
+all live pilots remain closed. Use the
+[operator runbook](context-inference-integration/free-first-operator-runbook.md)
+for per-lane approvals and teardown.
+
 The SIWC independent-review follow-up binds joined reservations to the
 exact routing root and original key at both signer and receiver, withholds
 offers on newer protected account-limit observations, and binds typed effort

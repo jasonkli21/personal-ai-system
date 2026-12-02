@@ -38,18 +38,45 @@ paths have separate client, resource, grant and recipient identities.
 
 ## Native normal-chat pilot
 
-Run each row independently under a separately authorized eligible Free account.
+Run each row independently under a separately authorized eligible account.
 Capture the account tier and date, surface, region, language, age eligibility,
 connector availability, approved issuer/client/resource, prompt fixture ID,
 lookup and publication counts, and result. Keep tokens, keys and raw payloads
-out of the record. Both normal-chat checks are currently `NOT_RUN`.
+out of the record. Ordinary-chat execution for every row is `NOT_RUN`.
 
 | Host | Confirm before connecting | Actions in ordinary chat |
 | --- | --- | --- |
-| Claude Free | Custom remote MCP is documented with one custom connector on Free. Confirm a slot, actual account eligibility and supported OAuth registration. [Claude custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | In Settings → Connectors, add the approved HTTPS resource, authorize the exact client and start a new chat with the connector enabled. Verify bounded search, exact fetch, empty result, wrong-account denial, unlink and reconnect. |
-| Gemini Free | The custom-app documentation requires age 18+, US location, a personal Google account and History enabled. Confirm actual Free availability and supported language. The user reviews retention and decides on History independently. [Custom apps](https://support.google.com/gemini/answer/17209137), [OAuth guide](https://developers.google.com/connected-apps/mcp/oauth) | In Gemini on the web, open Apps, add the approved MCP URL, and use the registered OAuth client details. In ordinary new chat, repeat the search, fetch, empty result and denial checks. Unlink and reconnect. Record mobile separately if approved. |
+| Claude Free, first | Custom remote MCP is documented with one custom connector on Free. Confirm an unused slot, ordinary chat and supported OAuth registration. [Claude custom connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) | Open Customize → Connectors → Add → Custom → Web. Enter the approved HTTPS resource, use the approved OAuth client, sign in and enable the connector in a new chat. Disconnect the connector in the same settings at teardown. [Connector setup](https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities) |
+| Gemini Free, second | Confirm age 18+, US, personal Google account, English, History enabled and actual Free availability. Obtain separate retention and History consent. [Custom apps](https://support.google.com/gemini/answer/17209137), [OAuth guide](https://developers.google.com/connected-apps/mcp/oauth) | On Gemini web use Settings → Connected Apps → Custom apps. Add the approved HTTPS URL and use Advanced features for the approved preregistered client. In a new chat choose the app with `@`. At teardown use More details → Disconnect and remove the custom app. |
+| ChatGPT compatibility, conditional | Confirm exact plan and ordinary-chat eligibility. OpenAI documents full custom MCP for Business and Enterprise/Edu on web and Apps SDK development for Pro. Leave Free eligibility unverified. [Custom MCP](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) | In the approved web workspace connect only the reviewed read-only resource. Verify URL-free legacy search/fetch. Test the separate citation resource only under its own browser assurance. Disconnect the app, revoke its grant and remove its registration. |
 
-For each host, revoke the grant during a test and verify new lookups and
+Before any link, require a reviewed issuer-backed composition. The PAS adapter
+takes `ContextMCPProfile`, `VerifyAccess` and `AuthorizedSourceReader` as
+dependencies. The installed wheel only supports test compositions. Require
+an independently accepted pilot entrypoint before starting the service.
+The operator must supply the maintained issuer integration, exact registered
+client/redirect and resource metadata, current revocation, issuer/subject to
+opaque owner mapping, source ACL and bounded reader. Use dedicated HTTPS
+ingress with a private origin. Verify code reuse denial, S256 PKCE, state and
+redirect validation at the issuer/client boundary, then valid versus wrong
+issuer, audience, client, token kind, subject and scope at the resource.
+Use short-lived credentials and reconnect if refresh is unapproved. Check
+host terms, training controls and data retention on the approved account
+before authorizing the fixture. Keep automatic registration off.
+
+Use one exact `answer-context` grant for a fabricated “Demo Harbor” trip
+with title and an approved synthetic field, a second “Demo Inland” trip with
+no grant, and a second synthetic owner with a distinct issuer/subject pair.
+For each host allow at most four chat prompts during a short pilot window:
+search Demo Harbor, fetch its exact selected record, search for an absent
+item, and try Demo Inland. Set and record separate discovery and tool-call
+caps before linking. Expect only the granted projection, one source lookup
+per permitted tool call, no publications for stale or unauthorized results,
+and zero PAS model calls or write actions. Use the independent receiver
+counters to distinguish new tool calls from host-cached text. Reserve extra
+calls for an expressly approved revocation/relink control.
+
+For each host, revoke the grant during the approved control and verify new lookups and
 further publication fail. Confirm a stale selector and the ungranted trip
 produce no result, and the dedicated API accepts no host token. Record
 read-only search and fetch. Existing app-owned manual writes remain the way
@@ -61,11 +88,16 @@ already sent or stop every synchronous source read physically.
 
 ## Programmatic live feasibility
 
+Hosted selection is `NO_GO`. The dated review records the [provider
+comparison and evidence required to reopen admission](evidence/2026-12-02-free-first-readiness.md#hosted-feasibility).
+
 | Provider | Documented capability | Admission gap |
 | --- | --- | --- |
 | Gemini Developer API | Same-model input counting is documented. The terms restrict the API to professional or business purposes and restrict unpaid data. Paid Services are required for making API clients available to users in the EEA, Switzerland or UK. [Terms](https://ai.google.dev/gemini-api/terms), [counting](https://ai.google.dev/gemini-api/docs/tokens), [billing](https://ai.google.dev/gemini-api/docs/billing), [limits](https://ai.google.dev/gemini-api/docs/rate-limits) | One pinned synthetic Gemini fixture. Personal PAS use is ineligible. A separately approved professional or business pilot still needs a supported account, region, model, no billing linkage or trial or credits, verified project quota and provider-side zero-charge proof. |
 | Groq | Free service limits and a completion API are documented. [API reference](https://console.groq.com/docs/api-reference), [billing](https://console.groq.com/docs/billing-faqs), [limits](https://console.groq.com/docs/rate-limits) | PAS lacks an approved exact preflight counter for the request serializer and account-bound quota evidence. Post-response counts do not meet the preflight requirement. |
 | Cloudflare Workers AI | The Free plan has a daily neuron allocation. Paid plans can charge beyond it, and some models require a paid billing method. [Pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/), [data usage](https://developers.cloudflare.com/workers-ai/platform/data-usage/) | PAS lacks both approved exact preflight counting and a verified model- and account-specific neuron reservation. |
+| OpenRouter | Named zero-price variants and request-level endpoint selection and price controls are documented. [Rate limits](https://openrouter.ai/docs/api/reference/limits), [provider selection](https://openrouter.ai/docs/guides/routing/provider-selection) | Needs a fixed approved upstream endpoint, an exact preflight counter, and reviewed zero-charge enforcement for the exact operation and account. |
+| Cerebras | The publicly documented new-account tier is an expiring $5 trial requiring a verified payment method. [Rate limits](https://inference-docs.cerebras.ai/support/rate-limits) | Recurring zero-charge access is unavailable under the documented tiers. |
 
 If a compliant pilot is authorized, record the exact endpoint version, model,
 serializer, counter, dedicated account and project, symbolic credential reference,
@@ -80,10 +112,44 @@ provider-supported test control. Stop on an ambiguous send, preserve its key
 and hold, revoke the grant and credential, and disable the route. Do not
 deliberately spend the allowance as an unauthorized quota test.
 
-Two independently eligible native Free accounts and two actually accepted
-free APIs remain the product target. No live API or normal-chat Free account
-has been accepted. Hosting cost and production admission are separate owner
-decisions. [Delivery and acceptance](delivery-and-acceptance.md)
+The first useful baseline is two distinct eligible Free native hosts and one
+accepted real programmatic route. Two accepted hosted free APIs are tracked
+separately. Each live row remains unaccepted. Hosting cost, local hardware
+cost and production admission are separate owner decisions.
+[Delivery and acceptance](delivery-and-acceptance.md)
+
+## Local development pilot
+
+The operator owns the reviewed build, GGUF, hardware, operating-system fence
+and disposable stores. Follow the [local setup, commands and rollback](../harness-excellence/local-inference.md).
+Keep the profile off until those inputs and the resource budget are approved.
+For a single-turn acceptance run use a new normal PAS chat with one named
+synthetic prompt. Budget one native tokenize and one completion, then verify
+the same prepared token IDs, bounded output, native ledger and zero further
+sends during recovery. Record socket owner, model/build hashes, cold startup,
+latency, peak RAM/CPU, disk and usage. The separate three-arm task benchmark
+uses its own call budget and provides per-arm trace observations.
+
+## Decision record
+
+Complete one packet per exact host/account or local/hosted route. Use opaque
+references for credentials, accounts and source identities.
+
+```text
+Pilot ID and lane:
+PAS commit/tree, package hashes, and run receipts:
+Engineering readiness and independent verdict:
+Operator/account ownership, rights, region, eligibility and verification date:
+Host/surface/model/endpoint, operation and exact permitted recipient:
+Issuer/client/resource and purpose-bound source or inference grant:
+Named synthetic data and consent, retention settings and expiry:
+Call cap, quota scope/units, hard no-charge proof:
+Hosting/hardware budget and isolated verification topology:
+Stop/disable/revoke/unlink/cleanup owner:
+Owner decision and timestamp (APPROVE exact pilot / DEFER / REJECT):
+Actual execution and acceptance (NOT_RUN until observed):
+General release decision (separate):
+```
 
 ## Optional subscription checks
 

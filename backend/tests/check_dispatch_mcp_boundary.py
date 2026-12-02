@@ -10,6 +10,7 @@ from personal_ai_mcp_context.contracts import ContextMCPProfile
 from test_context_server import handle, http, lookups, reads, rpc
 
 from personal_ai.auth import verification
+from tests.app_context_support.gemini_receiver import gemini_loopback_receiver  # noqa: F401
 from tests.app_context_support.routed_gemini import PROMPT, RoutedGemini
 from tests.app_context_support.shared import READING_APP, TRAVEL_APP
 from tests.persistence.conftest import isolated_postgres_dsn  # noqa: F401
@@ -18,8 +19,7 @@ from tests.persistence.test_shared_application_service_postgres import (
     shared_db,  # noqa: F401
     shared_factory,  # noqa: F401
 )
-from tests.test_health_plan_preview import setup  # noqa: F401
-from tests.test_inference_execution import response as gemini_response
+from tests.test_health_plan_preview import AUDIENCE, setup  # noqa: F401
 from tests.test_private_dispatch import (
     MEDIA_TYPE,
     LoopbackReceiver,
@@ -90,8 +90,11 @@ def test_combined_mcp_private_dispatch_and_inference_authority_swaps(
     tmp_path,
     shared_factory,  # noqa: F811
     shared_db,  # noqa: F811
+    gemini_loopback_receiver,  # noqa: F811
     monkeypatch,
+    record_property,
 ):
+    inference_verifier = verification._verified_claims
     private = setup(runtime_options={"model": "fake", "maximum_sensitivity": "restricted"})
     private_verifier = verification._verified_claims
     private_receiver, private_arrivals, private_issued = receiver()
@@ -110,11 +113,7 @@ def test_combined_mcp_private_dispatch_and_inference_authority_swaps(
                 assert result.status_code == 401
             assert reads(mcp) == 0 and not lookups(mcp)
         private_token = private.headers["authorization"].removeprefix("Bearer ")
-        arrivals = []
-
-        def inference_receiver(request):
-            arrivals.append(request.url.path)
-            return gemini_response(request)
+        inference_receiver, inference_arrivals = gemini_loopback_receiver
 
         # The private and inference hosts install different fixture verifiers.
         with monkeypatch.context() as inference_auth:
@@ -127,20 +126,21 @@ def test_combined_mcp_private_dispatch_and_inference_authority_swaps(
             target = provision(inference, READING_APP, workspace=None, grant=False)
             inference.generation.approve(target.principal)
             conversation = create(inference, target)
-            inference_verifier = verification._verified_claims
 
         # Model a shared synthetic identity boundary: either issuer's already
         # verified claims are returned unchanged to each receiving policy.
         # This ensures the crossed-token assertions reach owner/client policy,
         # rather than passing only because the receiving fixture cannot find
         # the foreign token ID.
+        verified_crossings = []
+
         def shared_verified_claims(token, audiences):
-            for verifier in (private_verifier, inference_verifier):
-                try:
-                    return verifier(token, audiences)
-                except verification.InvalidIdentityToken:
-                    continue
-            raise verification.InvalidIdentityToken
+            if token == private_token:
+                claims = private_verifier(token, AUDIENCE)
+            else:
+                claims = inference_verifier(token, audiences)
+            verified_crossings.append(token)
+            return claims
 
         payload = body(content=PROMPT)
 
@@ -159,6 +159,7 @@ def test_combined_mcp_private_dispatch_and_inference_authority_swaps(
                     },
                 )
                 assert denied.status_code in {401, 403, 404}
+        assert verified_crossings == [target.token]
         assert phases == phases_before and private.reverse.calls == calls_before
         assert private_issued == [] and not private_arrivals.poll()
 
@@ -191,7 +192,8 @@ def test_combined_mcp_private_dispatch_and_inference_authority_swaps(
                 json=payload,
             )
             assert denied.status_code in {401, 403, 404}
-        assert arrivals == []
+        assert verified_crossings == [target.token, private_token, wrong_owner, wrong_client]
+        assert inference_arrivals() == []
         assert query(shared_db, "SELECT count(*) FROM provider_attempts") == [(0,)]
 
         asyncio.run(deny_foreign_mcp_reads(private_token))
@@ -207,8 +209,18 @@ def test_combined_mcp_private_dispatch_and_inference_authority_swaps(
         with monkeypatch.context() as inference_auth:
             inference_auth.setattr(verification, "_verified_claims", inference_verifier)
             completed = post(inference, target, conversation, "continue", payload)
-            assert completed.status_code == 200 and "response.completed" in completed.text
-        assert [path.rsplit(":", 1)[-1] for path in arrivals] == ["countTokens", "generateContent"]
+        arrivals = inference_arrivals()
+        assert [operation for operation, _ in arrivals] == [
+            "countTokens", "generateContent",
+        ]
         assert query(shared_db, "SELECT count(*) FROM provider_attempts WHERE status = 'success'") == [
             (2,)
         ]
+        assert completed.status_code == 200 and "response.completed" in completed.text
+        record_property("verified_google_crossings", len(verified_crossings))
+        record_property("foreign_private_sends", 0)
+        record_property("foreign_mcp_reads", 0)
+        record_property("foreign_provider_attempts", 0)
+        record_property("matching_private_dispatches", 1)
+        record_property("matching_mcp_reads", reads(mcp))
+        record_property("matching_gemini_receiver", arrivals)

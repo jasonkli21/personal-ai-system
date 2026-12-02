@@ -11,6 +11,7 @@ import pytest
 
 from personal_ai.llm.client import InferenceContext
 from personal_ai.llm.errors import LLMInvalidRequestError
+from tests.app_context_support.gemini_receiver import gemini_loopback_receiver
 from tests.app_context_support.routed_gemini import PROMPT, PUBLIC_MESSAGES, RoutedGemini
 from tests.app_context_support.shared import READING_APP, TRAVEL_APP
 from tests.persistence.test_shared_application_service_postgres import (
@@ -23,7 +24,7 @@ from tests.persistence.test_shared_application_service_postgres import (
 from tests.test_inference_execution import response
 from tests.test_shared_application_service import B, body, create, post, provision, status
 
-__all__ = ["shared_db", "shared_factory"]
+__all__ = ["gemini_loopback_receiver", "shared_db", "shared_factory"]
 pytestmark = pytest.mark.persistence_integration
 
 
@@ -150,14 +151,9 @@ def test_joined_completion_and_original_key_replay(shared_factory, shared_db, mo
     "mismatch", ["count-event-link", "wire-payload", "successful-count-wrong-digest"]
 )
 def test_committed_preparation_mismatch_never_generates_or_completes(
-    shared_factory, shared_db, mismatch, monkeypatch,
+    shared_factory, shared_db, gemini_loopback_receiver, mismatch, monkeypatch, record_property,
 ):
-    arrivals = []
-
-    def receiver(request):
-        arrivals.append(request.url.path.split(":")[-1])
-        return response(request)
-
+    receiver, observed = gemini_loopback_receiver
     host, target = make_host(shared_factory, shared_db, receiver)
     if mismatch == "count-event-link":
         host.generation.count_event_id_override = uuid4()
@@ -190,16 +186,34 @@ def test_committed_preparation_mismatch_never_generates_or_completes(
     payload = body(content=PROMPT)
     first = post(host, target, conversation, "continue", payload)
     assert "response.completed" not in first.text
+    arrivals = observed()
+    rows = attempts(shared_db)
     replay = post(host, target, conversation, "continue", payload)
     assert "response.completed" not in replay.text
-    assert arrivals == ([] if mismatch == "count-event-link" else ["countTokens"])
-    rows = attempts(shared_db)
-    assert len(rows) == (1 if mismatch != "wire-payload" else 2)
+    assert [operation for operation, _ in arrivals] == (
+        [] if mismatch == "count-event-link" else ["countTokens"]
+    )
+    assert observed() == []
+    assert attempts(shared_db) == rows
+    assert len(rows) == (1 if mismatch == "count-event-link" else 2)
     if mismatch == "successful-count-wrong-digest":
-        assert rows[0][0:2] == ("token_counting", "success")
-        assert all(row[0] != "bounded_generation" for row in rows)
+        assert rows[0][:6] == ("token_counting", "success", True, 128, 35, None)
+        assert rows[1][:3] == ("bounded_generation", "rejected", False)
+        assert query(
+            shared_db,
+            """
+            SELECT q.unit, q.state, q.settled_units
+            FROM provider_quota_reservations q
+            JOIN provider_attempts a USING (attempt_id)
+            JOIN provider_invocations i USING (invocation_id)
+            WHERE i.operation = 'bounded_generation' ORDER BY q.unit
+            """,
+        ) == [("requests", "settled", 0), ("tokens", "settled", 0)]
     if mismatch == "wire-payload":
         assert rows[-1][1:3] == ("unknown", True)
+    record_property("gemini_receiver", arrivals)
+    record_property("original_key_replay_sends", 0)
+    record_property("attempt_operation_status_claimed_units", rows)
 
 
 @pytest.mark.parametrize(

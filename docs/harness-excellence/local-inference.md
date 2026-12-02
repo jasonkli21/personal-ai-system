@@ -28,7 +28,11 @@ Core installation does not need llama.cpp or download a model.
 
 1. Prepare the repository's [local persistence stack](../../stabilization/OPERATIONS.md)
    and apply migrations, including `033_local_inference_accounting.sql`. Use
-   disposable local stores and synthetic chat for the experiment.
+   disposable local stores and synthetic chat for the experiment. Record the
+   current schema, resource approval, OS/architecture, CPU/GPU, available
+   memory and disk, GGUF license and quantization, and SHA-256 of the exact
+   build and model. The server's model alias must use the independently
+   calculated GGUF digest.
 2. Create a short, canonical, absolute directory owned by the PAS user with
    mode `0700`. On macOS, use the canonical `/private/tmp` spelling for a
    directory there. Use the same UID for the model server. Name the verified
@@ -37,6 +41,12 @@ Core installation does not need llama.cpp or download a model.
 3. Start the server under an OS egress fence. The example assumes the
    operator has already set `verified_model`, `verified_digest`, and
    `private_socket` to the reviewed local file, its digest, and socket path.
+   On Linux, a dedicated network namespace with no default route is one
+   option. Before loading the model, verify that a numeric external sentinel
+   cannot connect from the model process's namespace and that local Unix
+   socket communication works. Check that the server has no TCP listener.
+   Keep authorization flags and the disposable database connection in the
+   untracked operator environment.
 
    ```sh
    llama-server --model "$verified_model" --alias "sha256-$verified_digest" \
@@ -64,8 +74,16 @@ Core installation does not need llama.cpp or download a model.
    SUMMARY_TRIGGER_TOKENS=2048
    ```
 
-   Launch the normal development API and use the normal chat endpoint, or run
-   one explicitly selected synthetic development case as described below.
+   From the repository root, run `make run-backend` with the approved
+   environment and use normal PAS chat for one synthetic turn. Use a fresh
+   disposable conversation with no existing private history. The expected
+   witness is one successful `token_counting` operation and one
+   `bounded_generation` operation, in that order, with identical prepared
+   token IDs, exact input usage, bounded output, and a validated terminal.
+   Recover the original intent after uncertainty. If the caller has no
+   original-key recovery surface, stop and reconcile the ledger before a
+   new request. Run the separate three-arm case only with a budget for all
+   arms.
 
 The client uses a Unix-socket-only transport with a fixed HTTP authority,
 no environment proxies, no redirects, and no transport retries. It checks
