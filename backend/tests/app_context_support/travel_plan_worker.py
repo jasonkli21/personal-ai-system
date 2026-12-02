@@ -60,7 +60,9 @@ def migrated_database() -> Iterator[Engine]:
             command.upgrade(config, "head")
             command.check(config)
             revision = connection.scalar(text("SELECT version_num FROM alembic_version"))
-            assert revision == "0022", revision
+            # The paired receipt contract starts at 0022. The pinned Travel head
+            # adds the private confirmation journal in 0023.
+            assert revision in {"0022", "0023"}, revision
         yield engine
     finally:
         engine.dispose()

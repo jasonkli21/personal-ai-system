@@ -4,8 +4,8 @@ PAS baseline `305a4bb844c583e95cec924873f80d1bc13dd3f9`, tree
 `bd729182b0bd4d5b5f23d35c423c3a4faf9c2cce`. Fetched `main` in PAS and
 verified unchanged Travel `3090bf25696dc44b7b6e90642acbe30b2d638d46` and Health
 `29f909311d4e2c62489dc279148e2a68e9bc88b5` heads. The Phase 1–7 integration and
-review commits are ancestors of the baseline. The verification patch adds
-test assertions and this record. Ordinary product composition stays gated.
+review commits are ancestors of the baseline. The verification commits add test assertions, a paired fixture correction,
+and this record. Ordinary product composition stays gated.
 No downstream tracked files were edited.
 
 ## Entry and integrity
@@ -64,6 +64,12 @@ turn lifecycle with its own app/client scope and public response projection.
 A native MCP token authorizes a read projection only. Model selection and
 usage belong to the host in that lane.
 
+The separate PAS Travel preview fixture initially failed at the stale
+migration assertion after applying the pinned Travel head. Its worker now
+recognizes the two known schema revisions, `0022` for receipt bindings
+and `0023` for the native confirmation journal. The fixture still runs the
+migration and Alembic drift check and rejects other revisions.
+
 ### Travel MCP handoff
 
 Travel's `read_personal_ai_context` uses the verified Travel owner and
@@ -98,20 +104,22 @@ independently of the Linux namespace.
 | Command or selection | Result |
 | --- | --- |
 | `make context-map context-check check`; `make source-contract-check`; `make reasoning-adaptive-conformance`; `git diff --check` | Exit 0 for context, lint/type checks, naming, portable source and diff checks. Adaptive conformance retains `NO_PROMOTION`. |
-| In `backend`, `python scripts/signed_http_checks.py -q -ra -m persistence_integration` with `tests/persistence/test_{routed_gemini_postgres,inference_monetary_accounting,strict_zero_gate,provider_usage_accounting,routing_decisions,application_plan_postgres,shared_application_service_postgres}.py` | Exit 0, 73 passed, 3 deselected, zero skips or forbidden attempts. The first run, with concurrent heavy checks and a different interpreter entry point, had 68 passed and five deadline/readiness failures. The locked-interpreter rerun used the original test deadlines.. By file in selection order, 11, 14, 0, 18, 22, 4 and 4 passed. All three strict-zero report-validator tests are unmarked. Run `python -m pytest -q tests/persistence/test_strict_zero_gate.py` separately (exit 0, three passed). |
-| From repository root, `PRIVATE_PROCESS_DELIVERY_TEST=1 python backend/scripts/signed_http_checks.py -q -ra backend/tests/test_application_plan_process_delivery.py` | Exit 0, 21 passed, zero skip or forbidden attempts. A plain interpreter first lacked the scrubbed child environment's dependencies. The next run passed 18 with three deadline failures under overlapping checks. The locked interpreter completed the full suite with the original limits.. Reproduce inside the dedicated Linux loopback namespace with only scoped packet capability and the locked dependencies installed in the interpreter used by subprocesses. |
+| In `backend`, `python scripts/signed_http_checks.py -q -ra -m persistence_integration` with `tests/persistence/test_{routed_gemini_postgres,inference_monetary_accounting,strict_zero_gate,provider_usage_accounting,routing_decisions,application_plan_postgres,shared_application_service_postgres}.py` | Exit 0, 73 passed, 3 deselected, zero skips or forbidden attempts. The first run, with concurrent heavy checks and a different interpreter entry point, had 68 passed and five deadline/readiness failures. The locked-interpreter rerun used the original test deadlines. By file in selection order, 11, 14, 0, 18, 22, 4 and 4 passed. All three strict-zero report-validator tests are unmarked. Run `python -m pytest -q tests/persistence/test_strict_zero_gate.py` separately (exit 0, three passed). |
+| From repository root, `PRIVATE_PROCESS_DELIVERY_TEST=1 python backend/scripts/signed_http_checks.py -q -ra backend/tests/test_application_plan_process_delivery.py` | Exit 0, 21 passed, zero skip or forbidden attempts. A plain interpreter first lacked the scrubbed child environment's dependencies. The next run passed 18 with three deadline failures under overlapping checks. The locked interpreter completed the full suite with the original limits. Reproduce inside the dedicated Linux loopback namespace with only scoped packet capability and the locked dependencies installed in the interpreter used by subprocesses. |
 | Same signed runner on `test_chatgpt_bridge_transport.py`, `test_chatgpt_local_turn.py`, `test_chatgpt_local_lifecycle.py` | Exit 0, 247 passed, zero forbidden attempts. Includes receipt rollback and repaired-process restart witnesses. |
 | Same signed runner on `backend/tests/check_dispatch_mcp_boundary.py` with `PYTHONPATH=backend:backend/src:backend/tests:adapters/mcp_context/tests:adapters/mcp_context/src`, separate MCP interpreter and local DSN | Exit 0, 2 passed, zero forbidden attempts. Denial counters were zero. Each matching credential worked, with one MCP lookup/read, one signed private POST/terminal and two successful native inference attempts for count and generation. |
 | `make mcp-context-check MCP_ADAPTER_PYTHON=<overlay interpreter>`, repeated with `MCP_CONTEXT_IMPORT_PATH=backend/src` after offline wheel install and `python -I` origin check | Exit 0 each, 214 + 214 passed, zero blocked attempts. Linux x86_64 installed import scope. ARM64 is the hosted job. |
 | Travel `backend/verification/step4_travel/run_pair.py` in PAS backend with the published runner's variables, then the distinct-owner variant in two fresh databases | Both exit 0. Aligned owners produced 28 rows and 8 issued / 8 received POSTs. The distinct opaque-owner case produced PAS create 201, Travel 404, and 0 / 0 POSTs. |
 | Health `verification-step4/run-matrix.sh` with separate Health/PAS Unix-socket databases, Health migration head `20261123d102`, and sibling checkout layout in disposable storage | Exit 0, 26 rows, 9 issued / 9 received POSTs. Ordinary confirmation stayed at 422. PAS native identity/memory and Health native intent were exercised alongside synthetic conversation/dispatch custody. |
+| PAS signed runner on `test_travel_plan_paired.py` and `test_health_preview_paired.py` with the separate locked workers and disposable Unix-socket source databases | Travel exit 0, one passed after the migration assertion fix. Health exit 0, 28 passed. Zero forbidden network attempts in both selections. |
 | Downstream disposable DB regressions, `python -m pytest` on Travel private dispatch/plan PostgreSQL, wire and delegation tests and Health dispatch, wire and R5 preview tests | Exit 0 each. Travel 35 passed plus 22 subtests. Health 32 passed. No skips. |
-| `make consumer-build sdk-build release-check`; installed private HTTP witness with each SDK wheel first in pytest's import path | Builds and the SDK wheel/sdist probe exited 0. Legacy 0.1.0 from `f059b8223e441db40a0844017d610e9b32d0d8f0` passed one HTTP node with seven deselected. Current 0.2.0 passed seven with one deselected, including the listener's intentional DNS denial. The macOS Reading Logbook native benchmark passed on the baseline rerun linked above. The final hosted job carries the published-SHA verdict. |
+| `make consumer-build sdk-build release-check`; installed private HTTP witness with each SDK wheel first in pytest's import path | Release and artifact checks exited 0. The installed Reading Logbook check passed 192 tests with one expected skip for the second host, which the source profile covers. Core-only and reference package isolation passed. The SDK wheel and rebuilt sdist both installed successfully. Legacy 0.1.0 from `f059b8223e441db40a0844017d610e9b32d0d8f0` passed one HTTP node with seven deselected. Current 0.2.0 passed seven with one deselected, including the listener's intentional DNS denial. The macOS Reading Logbook native benchmark passed on the baseline rerun linked above. The final hosted job carries the published-SHA verdict. |
 | Same signed runner on `test_inference_execution.py`, `test_subscription_entitlements.py`, `test_openapi.py` | Exit 0, 230 passed, zero forbidden attempts. Includes standalone provider-shaped SSE, paid/credit denials and public projection. |
-| `make backend-test-offline`; `make sdk-check`; `make hermetic-capability-check` normal and bounded CPU load | `sdk-check` exited 0 with 497 passed, 12 deselected, zero blocked attempts. The normal hermetic aggregate completed. The loaded aggregate and full backend offline run were in progress at the report cutoff. The first full run used a root-owned read-only container and was stopped after Git ownership failures. The replacement uses the locked checkout owner's interpreter. |
+| `make backend-test-offline`; `make sdk-check`; `make hermetic-capability-check` normal and bounded CPU load | `sdk-check` exited 0 with 497 passed, 12 deselected, zero blocked attempts. Both normal and bounded-load hermetic aggregates exited 0 with 972 passes each and zero blocked attempts. The full backend offline run was in progress at the report cutoff. The first full run used a root-owned read-only container and was stopped after Git ownership failures. The replacement uses the locked checkout owner's interpreter. |
+| `make provider-isolation-check` | BLOCKED on Linux. Exit 2 from Make because the standalone native IPv4/IPv6/Unix denial runner needs its reviewed macOS sandbox. The separate Linux process and hosted macOS benchmark fences have their own receipts. |
 | `make frontend-lint frontend-typecheck frontend-test frontend-build`; in `integrations/chatgpt_sites`, `pnpm test && pnpm build` | Exit 0 with frozen lockfiles, Node 24.22.1 and pnpm 11.25.0. Hosted Quality carries its pinned Node/pnpm toolchain and container builds. No Sites publication. |
 
-Local build fingerprints
+### Local build fingerprints
 
 | Artifact | SHA-256 |
 | --- | --- |
