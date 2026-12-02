@@ -154,6 +154,13 @@ IMMUTABLE_TEXT_SHA256 = {
     **HISTORICAL_FROZEN_CASES,
     **HISTORICAL_PLANNING_LOCKS,
     **HISTORICAL_OFFLINE_MANIFESTS,
+    # Active candidates carry exact inherited compatibility identifiers.
+    "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v45.json": (
+        "1712c82c2a1f5d29c4669b62af817a3164981d6c7a0afa773071bae8eed3b658"
+    ),
+    "backend/src/personal_ai/evaluation/fixtures/offline_information_handling/source-manifest-v2-generation-19.json": (
+        "3b3b845a291c0daf333c1b0fc036665227003fc5a4da3025819423896c4a4575"
+    ),
 }
 
 # Released migration files are checksum identities. Their historical phase

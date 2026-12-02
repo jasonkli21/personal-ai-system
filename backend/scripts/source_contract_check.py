@@ -100,14 +100,17 @@ FROZEN_CASE_SHA256 = {
 FROZEN_FIXTURE_SHA256 = dict(HISTORICAL_FIXTURES)
 VERSIONED_MIGRATION_SHA256 = dict(HISTORICAL_MIGRATIONS)
 PLANNING_SOURCE_CHANGE_SUMMARY = (
-    "Bind the verified chat, context, routing, research, export and provider-matrix boundaries while "
-    "retaining the selector protocol and non-promotion decision."
+    "Bind reviewed strict-free dispatch and usage accounting, subscription receipt binding, "
+    "capability-aware inference, and the ordinary conversation routing projection. Preserve the "
+    "planning protocol, corpus, runtime fingerprint and non-promotion decision."
 )
-PLANNING_FROZEN_AT = "2026-11-26T21:55:33Z"
+PLANNING_FROZEN_AT = "2026-12-02T03:30:52Z"
 OFFLINE_PREREGISTRATION = (
-    "Source generation 18 binds the reviewed context, routing, research and persistence refactoring. "
-    "Frozen cases, scoring and promotion status are preserved, and earlier measurements do not "
-    "validate this generation."
+    "Source generation 19 was preregistered at 2026-12-02T03:30:52Z for the reviewed context, "
+    "dispatch, inference and conversation projection changes and the additive longitudinal and "
+    "planning candidates. Frozen cases, protocol, scoring and custody are preserved. Earlier "
+    "measurements do not validate this generation, and no new measurements or promotion are "
+    "claimed."
 )
 # Deliberately retained so future additive proposals cannot recycle the obsolete
 # W0 restoration narrative or freeze date.
