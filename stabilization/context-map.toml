@@ -29,6 +29,10 @@ contracts = [
   "docs/platform-independence/private-application-inference-v1.md",
   "docs/decisions/0023-external-consumer-and-execution-authority.md",
 ]
+anchors = [
+  "backend/src/personal_ai/persistence/postgres/auth.py",
+  "backend/tests/test_context_authorization.py",
+]
 depends_on = ["auth", "context", "inference", "persistence"]
 checks = ["backend-test-focused", "consumer-contract-check", "source-contract-check"]
 invariant = "Recheck grants at preparation, dispatch and replay. Recover the original key without a new send."
@@ -44,8 +48,14 @@ paths = ["backend/src/personal_ai/auth/", "backend/src/personal_ai/persistence/p
 tests = [
   "backend/tests/test_auth*.py", "backend/tests/test_application_scope.py",
   "backend/tests/test_mutations.py", "backend/tests/test_task_identity.py",
+  "backend/tests/test_profile_consent.py", "backend/tests/test_context_authorization.py",
+  "backend/tests/test_memory_disclosure_authorization.py",
 ]
 contracts = ["SECURITY.md", "docs/decisions/0023-external-consumer-and-execution-authority.md"]
+anchors = [
+  "backend/src/personal_ai/context/authorization.py",
+  "backend/src/personal_ai/contracts/private_dispatch.py",
+]
 depends_on = ["persistence"]
 checks = ["backend-test-focused", "consent-check", "retrieval-security-check"]
 invariant = "Derive owner and scope from verified authority. Recheck current rights at disclosure."
@@ -81,6 +91,10 @@ tests = [
   "backend/tests/test_planning_experiment.py",
 ]
 contracts = ["docs/decisions/0006-context-token-budget.md", "docs/verification/evaluation.md"]
+anchors = [
+  "backend/tests/test_profile_consent.py",
+  "backend/src/personal_ai/llm/execution.py",
+]
 depends_on = ["auth", "inference", "persistence"]
 checks = ["backend-test-focused", "context-plan-eval", "source-contract-check"]
 invariant = "Account for required sources first. Recheck source and recipient permissions at disclosure."
@@ -146,11 +160,16 @@ paths = [
 tests = [
   "backend/tests/test_inference_execution.py", "backend/tests/test_litellm_gateway.py",
   "backend/tests/test_routing*.py", "backend/tests/test_provider_usage*.py",
+  "backend/tests/test_subscription_entitlements.py",
   "backend/tests/persistence/test_provider_usage_accounting.py",
 ]
 contracts = [
   "backend/src/personal_ai/llm/README.md", "backend/src/personal_ai/routing/README.md",
   "docs/decisions/0022-litellm-inference-transport-boundary.md",
+]
+anchors = [
+  "backend/tests/test_inference_execution.py",
+  "docs/context-inference-integration/strict-free-inference.md",
 ]
 depends_on = ["strict-free", "context", "auth"]
 checks = ["backend-test-focused", "provider-isolation-check", "source-contract-check"]
@@ -181,6 +200,11 @@ contracts = [
   "docs/context-inference-integration/free-first-operator-runbook.md",
   "docs/context-inference-integration/evidence/2026-12-01-phase-6-remediation.md",
 ]
+anchors = [
+  "backend/tests/test_application_plan_process_delivery.py",
+  "backend/src/personal_ai/persistence/postgres/auth.py",
+  "backend/tests/app_context_support/process_delivery.py",
+]
 depends_on = ["applications", "auth", "inference"]
 checks = ["backend-test-focused", "source-contract-check"]
 invariant = "Preserve root/key binding, owner confirmation, registration-specific current limits and signed terminal recovery."
@@ -197,9 +221,14 @@ paths = [
   "backend/src/personal_ai/memory/", "backend/src/personal_ai/worker.py",
   "backend/src/personal_ai/persistence/postgres/*memory*.py", "backend/src/personal_ai/api/*memory*.py",
   "backend/src/personal_ai/evaluation/memory_longitudinal/", "backend/src/personal_ai/evaluation/fixtures/memory/",
+  "docs/memory/*.json",
 ]
 tests = ["backend/tests/test_memory*.py", "backend/tests/persistence/test_memory*.py"]
 contracts = ["backend/src/personal_ai/memory/README.md", "docs/memory/owner-portability.md"]
+anchors = [
+  "backend/tests/test_profile_consent.py",
+  "backend/src/personal_ai/context/authorization.py",
+]
 depends_on = ["auth", "context", "persistence"]
 checks = ["backend-test-focused", "memory-governance-check", "memory-research-check", "source-contract-check"]
 invariant = "Tie retained memory and derived context to consent, provenance and current lifecycle state."
@@ -230,6 +259,11 @@ tests = ["adapters/mcp_context/tests/", "integrations/chatgpt_sites/tests/", "ba
 contracts = [
   "adapters/mcp_context/README.md", "docs/context-inference-integration/native-context-preview.md",
   "docs/decisions/0031-recipient-bound-outbound-context-mcp.md",
+]
+anchors = [
+  "backend/tests/test_context_authorization.py",
+  "backend/src/personal_ai/context/authorization.py",
+  "backend/tests/conftest.py",
 ]
 depends_on = ["auth", "context"]
 checks = ["mcp-context-check", "backend-test-focused"]
@@ -325,6 +359,30 @@ contracts = [
   "docs/context-inference-integration/strict-free-inference.md",
   "docs/context-inference-integration/free-first-operator-runbook.md",
 ]
+anchors = [
+  "backend/src/personal_ai/routing/service.py",
+  "backend/tests/test_profile_consent.py",
+  "backend/tests/app_context_support/routed_gemini.py",
+  "docs/context-inference-integration/evidence/2026-12-01-phase-4-remediation.md",
+]
 depends_on = ["auth", "context", "persistence"]
 checks = ["backend-test-focused", "source-contract-check"]
 invariant = "Require committed preparation, approved exact counters and bounded generation before the fixture attempt."
+
+
+[capabilities.research-streaming]
+summary = "Browser research request transport and progress event validation."
+entrypoints = [
+  "frontend/src/lib/research-api.ts::researchApi",
+  "frontend/src/lib/iterative-research-api.ts::iterativeResearchApi",
+  "frontend/src/lib/research-transport.ts::researchProgressFrames",
+]
+paths = ["frontend/src/lib/sse.ts", "frontend/src/app/api/research/"]
+tests = [
+  "frontend/tests/lib/research-api.test.ts", "frontend/tests/lib/iterative-research-api.test.ts",
+  "frontend/tests/lib/research-proxy.test.ts", "frontend/tests/app/research/research-panel.test.tsx",
+]
+contracts = ["docs/research-agent.md", "docs/api-contract.md"]
+depends_on = ["frontend", "retrieval"]
+checks = ["frontend-lint", "frontend-typecheck", "frontend-test", "frontend-build"]
+invariant = "Share request and frame bounds while enforcing protocol-specific validation and cancellation."

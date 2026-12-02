@@ -5,7 +5,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from context_map import ROOT, impact, load_registry, scope, tracked_paths, validate
+from context_map import (
+    ROOT, entrypoint_exists, impact, load_registry, scope, tracked_paths, validate,
+)
 from inventory import local_git, pas_inventory, resolve_revision
 
 
@@ -27,6 +29,68 @@ class ContextMapTests(unittest.TestCase):
             "backend/tests/test_application_plan_process_delivery.py",
         ):
             self.assertIn(path, paths)
+
+    def test_focused_authority_coverage(self):
+        cases = {
+            "auth": (
+                "backend/tests/test_profile_consent.py",
+                "backend/tests/test_context_authorization.py",
+                "backend/tests/test_memory_disclosure_authorization.py",
+            ),
+            "inference": ("backend/tests/test_subscription_entitlements.py",),
+            "strict-free": (
+                "backend/src/personal_ai/routing/service.py",
+                "backend/tests/test_inference_execution.py",
+                "backend/tests/app_context_support/routed_gemini.py",
+            ),
+            "local-bridge": (
+                "backend/tests/test_chatgpt_bridge_transport.py",
+                "backend/tests/test_application_plan_process_delivery.py",
+                "docs/context-inference-integration/evidence/2026-12-01-phase-6-remediation.md",
+            ),
+            "outbound-mcp": (
+                "adapters/mcp_context/tests/test_native_host_isolation.py",
+                "backend/tests/test_context_authorization.py",
+                "docs/decisions/0031-recipient-bound-outbound-context-mcp.md",
+            ),
+            "applications": (
+                "backend/tests/test_private_dispatch.py",
+                "backend/tests/app_context_support/process_delivery.py",
+                "docs/platform-independence/private-source-dispatch-v1.md",
+            ),
+        }
+        tracked = tracked_paths(ROOT)
+        for task, required in cases.items():
+            with self.subTest(task=task):
+                focused = set(scope(self.registry, tracked, task, focused=True))
+                expanded = set(scope(self.registry, tracked, task))
+                self.assertTrue(set(required) <= focused <= expanded)
+                self.assertIn("backend/tests/conftest.py", focused)
+                self.assertNotIn("docs/releases/phase-1-vertical-slice.md", focused)
+
+    def test_symbols_require_declarations(self):
+        for blob in (
+            b"// export const selected = 1",
+            b"/*\nexport const selected = 1\n*/",
+            b"const selected = 1",
+        ):
+            self.assertFalse(entrypoint_exists(blob, "client.ts", "selected"))
+        self.assertTrue(entrypoint_exists(b"export async function selected() {}", "client.ts", "selected"))
+        self.assertTrue(entrypoint_exists(b"async def selected(): pass", "worker.py", "selected"))
+        self.assertFalse(entrypoint_exists(b"import selected", "worker.py", "selected"))
+
+    def test_invalid_registry_reports_unknown_dependency_and_untracked_anchor(self):
+        registry = {
+            "auth": {
+                **self.registry["auth"],
+                "depends_on": ["missing"],
+                "anchors": ["untracked-secret.txt"],
+            }
+        }
+        self.assertEqual(validate(ROOT, registry), [
+            "auth: invalid dependency missing",
+            "auth: untracked shared anchor untracked-secret.txt",
+        ])
 
     def test_evaluation_history_and_generated_layers_are_explicit(self):
         tracked = [
@@ -91,6 +155,26 @@ class GitNavigationTests(unittest.TestCase):
                 {"status": "D", "paths": {removed: []}},
             ],
         )
+
+    def test_auth_impact_includes_authority_consumers_and_runnable_selectors(self):
+        auth = "backend/src/personal_ai/auth/scope.py"
+        target = "backend/tests/test_private_dispatch.py"
+        self.write(auth, b"original")
+        self.write(target, b"test")
+        base = self.commit("base")
+        self.write(auth, b"changed")
+        self.write(".github/workflows/quality.yml", b"changed")
+        head = self.commit("authority change")
+        registry = load_registry()
+        result = impact(self.root, registry, base, head)
+        self.assertEqual(result, impact(self.root, registry, base, head))
+        self.assertIn("auth", result["direct_verification"])
+        self.assertIn("outbound-mcp", result["dependent_capabilities"])
+        self.assertIn("reasoning", result["transitive_capabilities"])
+        self.assertIn("consumer-contract-check", result["downstream_verification"]["applications"]["checks"])
+        self.assertIn("tests/test_private_dispatch.py", result["downstream_verification"]["applications"]["backend_test_args"])
+        self.assertIn(".github/workflows/quality.yml", result["manual_review"])
+        self.assertEqual(impact(self.root, registry, head, head)["downstream_verification"], {})
 
     def test_inventory_uses_requested_commit_bytes_and_ignores_untracked_content(self):
         self.write(".gitignore", b"private.txt\n")

@@ -172,6 +172,10 @@ def context_layer(name: str) -> str:
         )
     ):
         return "history"
+    if name.endswith(".json") and name.startswith(
+        ("docs/memory/", "docs/context-inference-integration/evidence/")
+    ):
+        return "history"
     if name in GENERATED_CONTRACTS or PurePosixPath(name).name in {
         "uv.lock",
         "pnpm-lock.yaml",

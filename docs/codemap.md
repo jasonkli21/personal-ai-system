@@ -8,7 +8,7 @@ with Git and Python 3.11 or later.
 ```sh
 make context-map
 python3 stabilization/scripts/context_map.py show outbound-mcp
-python3 stabilization/scripts/context_map.py scope outbound-mcp
+python3 stabilization/scripts/context_map.py scope outbound-mcp --focused
 python3 stabilization/scripts/context_map.py impact --base origin/main
 make inventory
 ```
@@ -24,7 +24,9 @@ with paths relative to `backend/`. Use the
 verification prerequisites.
 
 `scope` lists tracked paths for the capability and its immediate neighbors.
-Omit the capability for a repository-wide view. Add `--include-eval`,
+Use `--focused` for the owner and its named shared authority anchors. Named
+entry points and contracts remain visible across layers. Omit the capability
+for a repository-wide view. Add `--include-eval`,
 `--include-history`, or `--include-generated` for those layers, or `--all` to
 open every layer within the selected scope. Use `scope --all` or ordinary
 `git grep` to search the full tracked checkout. The explicit `evaluation`
@@ -34,8 +36,11 @@ explains when they are required. Use `scope --null` for scripts processing paths
 ## Reviewing changes
 
 `impact` compares two committed trees. `--head` defaults to `HEAD`. The
-report includes both sides of renames, unmapped paths and immediate downstream
-capabilities. Multiple owners are intentional for shared modules. Use `--json` with `show` or
+report includes both sides of renames, paths flagged for manual review, and
+downstream capabilities up to three dependency hops. Use `--expanded` for
+per-capability contract paths and backend test candidates, or `--json` for the
+same data in scripts. Backend focused checks require a locked backend virtual
+environment and paths relative to `backend/`. Multiple owners are intentional for shared modules. Use `--json` with `show` or
 `impact` for structured output. The results are a lower bound for review.
 Follow imports and current contracts to choose the full set of required checks.
 

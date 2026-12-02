@@ -12,6 +12,8 @@ from pathlib import Path
 import tomllib
 from inventory import context_layer, local_git, resolve_revision
 
+IMPACT_DEPTH = 3
+BACKEND_SETUP = "backend/tests/conftest.py"
 ROOT = Path(__file__).resolve().parents[2]
 FIELDS = (
     "summary",
@@ -57,22 +59,32 @@ def tracked_paths(root):
     )
 
 
-def scope(registry, tracked, task=None, layers=(), *, all_layers=False):
+def named_paths(capability):
+    return {
+        target.partition("::")[0]
+        for target in (*capability["entrypoints"], *capability["contracts"])
+    } | set(capability.get("anchors", []))
+
+
+def scope(registry, tracked, task=None, layers=(), *, all_layers=False, focused=False):
     layers = set(layers) | {"default"}
-    patterns = []
+    patterns, named = [], set()
     if task:
         selected = registry[task]
         layers.add(task)  # The evaluation route explicitly includes its own tree.
-        for capability in [
-            selected,
-            *[registry[name] for name in selected["depends_on"]],
-        ]:
+        owners = [task] if focused else [task, *selected["depends_on"]]
+        for name in owners:
+            capability = registry[name]
             patterns.extend(path_patterns(capability))
+            named.update(named_paths(capability))
+        if "backend-test-focused" in selected["checks"]:
+            named.add(BACKEND_SETUP)
     return [
-        path
-        for path in tracked
-        if (all_layers or context_layer(path) in layers)
-        and (not task or any(matches(path, pattern) for pattern in patterns))
+        path for path in tracked
+        if path in named or (
+            (all_layers or context_layer(path) in layers)
+            and (not task or any(matches(path, pattern) for pattern in patterns))
+        )
     ]
 
 
@@ -83,7 +95,16 @@ def entrypoint_exists(blob, path, symbol):
             and node.name == symbol
             for node in ast.parse(blob).body
         )
-    return bool(re.search(rf"\b{re.escape(symbol)}\b", blob.decode("utf-8")))
+    if path.endswith((".ts", ".tsx")):
+        # This recognizes standalone exported declarations, not arbitrary TS syntax.
+        source = re.sub(r"/\*.*?\*/", "", blob.decode("utf-8"), flags=re.DOTALL)
+        return bool(re.search(
+            rf"^export\s+(?:default\s+)?(?:async\s+)?"
+            rf"(?:function|class|const|type|interface|enum)\s+{re.escape(symbol)}\b",
+            source,
+            re.MULTILINE,
+        ))
+    return False
 
 
 def validate(root, registry):
@@ -92,7 +113,7 @@ def validate(root, registry):
     targets = set(re.findall(r"^([a-z][a-z0-9-]*):", makefile, re.MULTILINE))
     errors = []
     for name, capability in sorted(registry.items()):
-        if not re.fullmatch(r"[a-z][a-z0-9-]*", name) or set(capability) != set(FIELDS):
+        if not re.fullmatch(r"[a-z][a-z0-9-]*", name) or set(capability) - {"anchors"} != set(FIELDS):
             errors.append(f"{name}: invalid capability ID or fields")
             continue
         for field, value in capability.items():
@@ -101,7 +122,7 @@ def validate(root, registry):
                     errors.append(f"{name}: {field} requires text")
             elif (
                 not isinstance(value, list)
-                or (not value and field != "depends_on")
+                or (not value and field not in {"depends_on", "anchors"})
                 or not all(isinstance(item, str) and item.strip() for item in value)
                 or len(value) != len(set(value))
             ):
@@ -124,13 +145,16 @@ def validate(root, registry):
                     local_git(root, "show", f":{path}"), path, symbol
                 ):
                     errors.append(f"{name}: missing entrypoint symbol {target}")
+        for path in capability.get("anchors", []):
+            if path not in tracked:
+                errors.append(f"{name}: untracked shared anchor {path}")
         for target in capability["checks"]:
             if target not in targets:
                 errors.append(f"{name}: unknown Make target {target}")
     return errors
 
 
-def routes(registry, task):
+def routes(registry, task, tracked=()):
     capability = registry[task]
     related = []
     for name in capability["depends_on"]:
@@ -142,7 +166,8 @@ def routes(registry, task):
                 "entrypoint": dependency["entrypoints"][0],
             }
         )
-    return {"id": task, **capability, "related": related}
+    verification = verification_candidates(registry, [task], tracked)[task]
+    return {"id": task, **capability, "related": related, "verification": verification}
 
 
 def changes_between(root, base, head):
@@ -167,6 +192,25 @@ def changes_between(root, base, head):
     return sorted(rows, key=lambda row: (row[1], row[0]))
 
 
+def verification_candidates(registry, names, tracked):
+    return {
+        name: {
+            "contracts": registry[name]["contracts"],
+            "checks": registry[name]["checks"],
+            "backend_test_args": [
+                path.removeprefix("backend/")
+                for path in sorted(
+                    tracked, key=lambda path: (path not in registry[name]["tests"], path)
+                )
+                if path.startswith("backend/tests/") and path.endswith(".py")
+                and Path(path).name.startswith("test_")
+                and any(matches(path, pattern) for pattern in registry[name]["tests"])
+            ] if "backend-test-focused" in registry[name]["checks"] else [],
+        }
+        for name in sorted(names)
+    }
+
+
 def impact(root, registry, base, head):
     base, head = (resolve_revision(root, ref) for ref in (base, head))
     patterns = {
@@ -186,18 +230,38 @@ def impact(root, registry, base, head):
             if not owners[path]:
                 unmapped.add(path)
         changes.append({"status": status, "paths": owners})
-    dependents = {
-        name
-        for name, capability in registry.items()
-        if affected.intersection(capability["depends_on"])
-    }
+    def consumers(names):
+        return {
+            name for name, capability in registry.items()
+            if names.intersection(capability["depends_on"])
+        }
+
+    immediate = consumers(affected) - affected
+    visited, frontier = affected | immediate, immediate
+    for _ in range(1, IMPACT_DEPTH):
+        frontier = consumers(frontier) - visited
+        visited.update(frontier)
+    downstream = visited - affected
+    tracked = tracked_paths(root)
     return {
         "base": base,
         "head": head,
         "changes": changes,
         "unmapped": sorted(unmapped),
         "capabilities": sorted(affected),
-        "dependent_capabilities": sorted(dependents - affected),
+        "dependent_capabilities": sorted(immediate),
+        "transitive_capabilities": sorted(downstream - immediate),
+        "downstream_depth": IMPACT_DEPTH,
+        "downstream_truncated": bool(consumers(frontier) - visited),
+        "direct_verification": verification_candidates(registry, affected, tracked),
+        "downstream_verification": verification_candidates(registry, downstream, tracked),
+        "manual_review": sorted({
+            path for change in changes for path in change["paths"]
+            if change["status"].startswith(("D", "R", "C")) or path in unmapped
+            or path == BACKEND_SETUP or path.startswith((".github/", "stabilization/"))
+            or Path(path).name in {"Makefile", ".gitignore", "pyproject.toml", "package.json"}
+            or context_layer(path) == "generated"
+        }),
         "contracts": sorted(
             {p for name in affected for p in registry[name]["contracts"]}
         ),
@@ -211,10 +275,14 @@ def print_route(route):
         ("Start", "entrypoints"),
         ("Search", "paths"),
         ("Tests", "tests"),
+        ("Shared anchors", "anchors"),
         ("Read", "contracts"),
         ("Make targets", "checks"),
     ):
-        print(f"{label}: {', '.join(route[field])}")
+        print(f"{label}: {', '.join(route.get(field, []))}")
+    args = route["verification"]["backend_test_args"]
+    if args:
+        print(f"Start tests: make backend-test-focused BACKEND_TEST_ARGS={args[0]}")
     print(f"Invariant: {route['invariant']}")
     for dependency in route["related"]:
         print(
@@ -222,7 +290,7 @@ def print_route(route):
         )
 
 
-def print_impact(result):
+def print_impact(result, expanded=False):
     print(f"{result['base']} .. {result['head']}")
     for change in result["changes"]:
         details = " -> ".join(
@@ -233,11 +301,23 @@ def print_impact(result):
     for key in (
         "capabilities",
         "dependent_capabilities",
+        "transitive_capabilities",
+        "manual_review",
         "contracts",
         "checks",
         "unmapped",
     ):
         print(f"{key.capitalize()}: {', '.join(result[key]) or 'none'}")
+    for key in ("direct_verification", "downstream_verification"):
+        for name, candidate in result[key].items():
+            print(f"{name} ({key.split('_')[0]}): {', '.join(candidate['checks'])}")
+            args = candidate["backend_test_args"]
+            if args:
+                print(f"  make backend-test-focused BACKEND_TEST_ARGS={args[0]}")
+            if expanded:
+                for path in candidate["contracts"] + args:
+                    print(f"  {path}")
+    print(f"Downstream depth: {result['downstream_depth']}; truncated: {result['downstream_truncated']}")
     print(
         "Review unmapped paths and use the full verification requirements for the change."
     )
@@ -253,6 +333,7 @@ def main():
     show.add_argument("--json", action="store_true")
     search = modes.add_parser("scope", help="list tracked paths for targeted search")
     search.add_argument("task", nargs="?", choices=sorted(registry))
+    search.add_argument("--focused", action="store_true", help="omit neighbor subtrees")
     search.add_argument("--null", action="store_true")
     search.add_argument("--all", action="store_true", help="include every layer")
     for layer, flag in zip(LAYERS, ("eval", "history", "generated"), strict=True):
@@ -262,6 +343,7 @@ def main():
     )
     compare.add_argument("--base", required=True)
     compare.add_argument("--head", default="HEAD")
+    compare.add_argument("--expanded", action="store_true")
     compare.add_argument("--json", action="store_true")
     args = parser.parse_args()
     try:
@@ -269,7 +351,7 @@ def main():
             for name in sorted(registry):
                 print(f"{name:<14} {registry[name]['summary']}")
         elif args.mode == "show":
-            result = routes(registry, args.task)
+            result = routes(registry, args.task, tracked_paths(ROOT))
             if args.json:
                 print(json.dumps(result, sort_keys=True))
             else:
@@ -277,7 +359,7 @@ def main():
         elif args.mode == "scope":
             layers = [layer for layer in LAYERS if getattr(args, layer)]
             paths = scope(
-                registry, tracked_paths(ROOT), args.task, layers, all_layers=args.all
+                registry, tracked_paths(ROOT), args.task, layers, all_layers=args.all, focused=args.focused
             )
             for path in paths:
                 if args.null:
@@ -291,7 +373,7 @@ def main():
             if args.json:
                 print(json.dumps(result, sort_keys=True))
             else:
-                print_impact(result)
+                print_impact(result, args.expanded)
     except (subprocess.CalledProcessError, ValueError) as error:
         parser.error(str(error))
 
