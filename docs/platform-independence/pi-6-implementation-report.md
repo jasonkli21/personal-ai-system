@@ -8,12 +8,12 @@ all 68 expected rows in both source and full installed-wheel runs. PI-5 remains
 The sections below preserve the c22c646 implementation report and its historical
 test iterations. The final review remediation, tests and identities are recorded
 in [Review remediation completion](#review-remediation-completion) and the
-[verification ledger](pi-6-verification.json). No independent acceptance is
+[verification ledger](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-6-verification.json). No independent acceptance is
 claimed; none is required to close this scoped review per the user's direction.
 
 The user authorized the handoff's bounded offline sequencing exception. The
 [entry decision](pi-6-conditional-entry-decision.md),
-[hardening/preregistration](pi-6-plan-hardening.md) and
+[hardening/preregistration](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-6-plan-hardening.md) and
 [contract](pi-6-benchmark-contract.md) were written before code. There were no
 historical PI-6 plan/prompt files in this checkout. The preserved user handoff
 supplies the original scenario matrix; the [revised plan](pi-6-detailed-implementation-plan.md)
@@ -111,7 +111,7 @@ force after this review closure; the measured counts do not support broader clai
 
 ## Verification and preserved failures
 
-The [machine ledger](pi-6-verification.json) owns exact commands, durations,
+The [machine ledger](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-6-verification.json) owns exact commands, durations,
 exit codes, warning summaries, source/fixture/artifact hashes and all 33 scenarios.
 Preflight R05: 17 passed under native deny-network; initial PI-5: 147 native/Python
 and 34 signed HTTP passed. Initial workspace socket/sandbox failures were local
@@ -241,7 +241,7 @@ tests; `make pi4-check` passed 898 tests; PI-2 and platform-independence package
 checks passed; the full native loopback-fenced offline backend suite passed
 2,385 tests with 119 deselected; planning, retrieval, research and memory
 evaluations exited successfully without promotion. The exact commands, warnings,
-wheel hashes and intermediate failures are in the [verification ledger](pi-6-verification.json).
+wheel hashes and intermediate failures are in the [verification ledger](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-6-verification.json).
 
 The user explicitly closed this scoped remediation without a review handoff and
 directed that no further review is required. This closure records local

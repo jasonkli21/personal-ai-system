@@ -63,7 +63,7 @@ and no feature was deployed or enabled.
 The new challenge manifest digest is
 `b50bd0253f316c318f700ec1e31d60522391f3323c68afc9e84d9dab624c1169`. V1 and
 v2 source fixtures remain byte-for-byte at their prior hashes. The machine-readable
-[remediation receipt](2026-11-04-consolidation-review-remediation.json) records
+[remediation receipt](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/2026-11-04-consolidation-review-remediation.json) records
 the changed source hashes and command statuses.
 
 ## Rollback and remaining gates

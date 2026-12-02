@@ -2,7 +2,7 @@
 
 Date: 2026-11-03. Supersedes the structural-only implementation boundary in the
 [initial report](2026-11-03-episode-implementation.md) and the corresponding
-[hardening decision](2026-11-03-episode-plan-hardening.md). The owner authorized
+[hardening decision](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/2026-11-03-episode-plan-hardening.md). The owner authorized
 implementation of remaining safe work and amendment into the original commit.
 No subagents, deployment, model calls or runtime host registration.
 

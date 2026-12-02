@@ -319,7 +319,7 @@ old records. No roadmap phase is itself permission for paid/provider/cloud actio
 
 The user separately authorized PI-4 despite pending earlier independent acceptance.
 The [implementation report](pi-4-implementation-report.md) records the bounded
-profile-consent candidate and [verification matrix](pi-4-verification.json).
+profile-consent candidate and [verification matrix](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-4-verification.json).
 This does not rewrite the roadmap's entry/exit gates: PI-0–4 independent acceptance
 is still pending. Exact-record memory sharing is explicitly unavailable without
 original source issuer/lease authority; browser consent UX remains incomplete.
@@ -330,8 +330,8 @@ MEM-3+ stays frozen. PI-5–8 and production readiness remain undelivered.
 
 The user separately authorized a one-session, one-commit PI-5 implementation
 without subagents despite pending prior independent acceptance. The
-[pre-code hardening](pi-5-plan-hardening.md), [report](pi-5-implementation-report.md)
-and [scenario matrix](pi-5-verification.json) describe an **incomplete** standalone
+[pre-code hardening](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-5-plan-hardening.md), [report](pi-5-implementation-report.md)
+and [scenario matrix](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-5-verification.json) describe an **incomplete** standalone
 retrieval/read-only-tool candidate. General model-context integration is
 intentionally unavailable; live Brave/P19, distributed authority/attempt storage,
 restore and production gates remain open. A17/A18 full acceptance and independent
@@ -357,7 +357,7 @@ and [revised plan](pi-6-detailed-implementation-plan.md) separate offline
 roadmap's original predecessor acceptance or P6-02/29. The original phase targets
 and all distributed/provider/cloud/restore/deletion obligations remain unchanged.
 The [local candidate report](pi-6-implementation-report.md) and
-[33-row ledger](pi-6-verification.json) record actual coverage and limitations.
+[33-row ledger](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-6-verification.json) record actual coverage and limitations.
 The R01–R11 review remediation is complete with 68/68 source and installed
 observations; the user closed this scoped review with no further review required.
 This local status does not imply real-model utility or production readiness.

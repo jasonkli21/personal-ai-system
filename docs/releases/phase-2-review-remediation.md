@@ -30,7 +30,7 @@ its single follow-up commit. Phase 3 has not started.
 - Fixture version 2 seeds an original summary, executes edit-and-retry, then
   verifies corrected facts, exclusion of obsolete facts, superseded audit records,
   and original-summary invalidation. The updated synthetic evaluation output is
-  [recorded separately](phase-2-context-evaluation.json).
+  [recorded separately](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/releases/phase-2-context-evaluation.json).
 
 ## Verification
 

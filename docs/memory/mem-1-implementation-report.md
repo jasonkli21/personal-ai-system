@@ -9,7 +9,7 @@ No subagents, live provider calls, deployments, external schema writes or pushes
 
 The bounded offline implementation is delivered as a review candidate; this is
 not an independent acceptance verdict. The [ADR](mem-1-contract-adr.md) records
-the selected ownership and the [handoff](mem-1-independent-review-handoff.md)
+the selected ownership and the [handoff](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/mem-1-independent-review-handoff.md)
 identifies separate review obligations. Both new flags remain false by default.
 
 ## Independent-review remediation addendum (2026-10-29)

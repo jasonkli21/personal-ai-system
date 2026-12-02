@@ -37,6 +37,6 @@ enabled-path P0/P1 findings must quarantine that path. Disabled distributed,
 provider, export, restore and deletion capabilities remain blocked_deferred.
 
 No production API, storage migration, provider, policy default or memory feature
-is authorized. See [preregistration](pi-6-plan-hardening.md) and
+is authorized. See [preregistration](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-6-plan-hardening.md) and
 [benchmark contract](pi-6-benchmark-contract.md). Independent review is a separate
 session; same-session self-review cannot supply that acceptance.

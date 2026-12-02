@@ -185,7 +185,7 @@ Rollback: disable all three new flags and frontend management gate, remove expli
 host/tool registration if any, retain forward migration, lifecycle forget and permanent
 anti-replay keys/fences. Confirm disabled routes and unchanged legacy fixture identities.
 Do not erase receipts merely to restore availability. The concrete review checklist is
-[mem-2-independent-review-handoff.md](mem-2-independent-review-handoff.md). MEM-3 planning
+[mem-2-independent-review-handoff.md](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/mem-2-independent-review-handoff.md). MEM-3 planning
 may use this bounded control architecture; production trace capture needs accepted
 identity/source/consent, retention/erase and live disclosure boundaries first.
 

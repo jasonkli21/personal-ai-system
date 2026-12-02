@@ -1,6 +1,8 @@
 # Platform and consumer contracts
 
-This directory documents the stable HTTP consumer boundary, profile sharing, retrieval, and source portability. Implementation reports, review receipts, plans, and frozen evidence remain in their original historical locations and retain their original names and bytes.
+This directory documents the stable HTTP consumer boundary, profile sharing, retrieval, and source portability. Current contracts, open gate records, pinned source manifests and the historical
+release verifier inputs stay in this checkout. The [history index](../history/README.md)
+links superseded planning and diagnostics at their published paths and bytes.
 
 ## Current contracts
 

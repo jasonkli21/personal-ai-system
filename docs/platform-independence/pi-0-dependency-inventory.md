@@ -1,7 +1,7 @@
 # PI-0 dependency inventory
 
 Inspected 2026-10-30 at `8571a8af33969f249614c2652a7d29c0c686f2d8`.
-[Machine inventory](pi-0-dependency-inventory.json) contains 60 sorted records:
+[Machine inventory](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-0-dependency-inventory.json) contains 60 sorted records:
 exact `from`, `to`, allowed `kind`, owner, classification, compatibility risk,
 phase and path/line evidence. The 20 implementation edges and four facade edges use paths relative to
 `backend/src/`; other records use repository-relative paths. This is source
@@ -238,7 +238,7 @@ fake closes these gates.
 ## PI-1 candidate follow-up — 2026-10-30
 
 The counts and line anchors above remain the historical PI-0 baseline. The
-[PI-1 candidate inventory](pi-1-dependency-inventory.json) now records zero core
+[PI-1 candidate inventory](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-1-dependency-inventory.json) now records zero core
 implementation/facade edges, and the executable exact waiver file has zero entries.
 The guard also classifies the disjoint reference namespace and detects removed
 legacy submodules imported through their parent packages. See the

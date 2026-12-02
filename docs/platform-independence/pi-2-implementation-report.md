@@ -3,7 +3,7 @@
 2026-10-30, America/Los_Angeles. Base/entry HEAD on `main`:
 `2746ea711248603b484f5985ab561978c4ec34bc`. Tested source is that revision plus
 this single implementation commit's runtime file identities, recorded in
-[verification JSON](pi-2-verification.json). Resolve the exact target commit with
+[verification JSON](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-2-verification.json). Resolve the exact target commit with
 `git log -1 --format=%H -- docs/platform-independence/pi-2-implementation-report.md`.
 The delivery message supplies its SHA. The report cannot embed its own commit hash.
 
@@ -19,7 +19,7 @@ connect); no passing hosted result is claimed.
 
 ## Design and delivered boundary
 
-[Plan hardening](pi-2-plan-hardening.md) preceded code and records the trust model,
+[Plan hardening](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-2-plan-hardening.md) preceded code and records the trust model,
 two registration and two client-binding alternatives, entry exception, revised
 sequence and rollback. Existing catalogs were smaller than a new descriptor or
 plugin framework. Verified Google public-client audience/azp binding was smaller
@@ -85,7 +85,7 @@ keys do not auto-send, refresh identity or mint a replacement intent.
 
 Local results below are limited to inspected fakes and built artifacts. Exact
 commands, artifact/fixture hashes, runtime and stdout summaries are in the
-[verification JSON](pi-2-verification.json). No row closes independent acceptance.
+[verification JSON](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-2-verification.json). No row closes independent acceptance.
 
 | ID | Observed result / limit |
 | --- | --- |
@@ -218,7 +218,7 @@ Already disclosed model input is irreversible. Real OAuth/native login, actual
 private service invocation, native PostgreSQL/DynamoDB restart/races, real model
 sends/cost, cloud recovery/deletion and production source revocation remain open.
 
-The [separate independent-review prompt](pi-2-independent-review-prompt.md) names
+The [separate independent-review prompt](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-2-independent-review-prompt.md) names
 the exact base/target resolution, commands, likely risk areas and obligations
 outside the supplied matrix. PI-0/1/2 acceptance and all production/security gates
 remain pending. No later phase is authorized by this implementation.

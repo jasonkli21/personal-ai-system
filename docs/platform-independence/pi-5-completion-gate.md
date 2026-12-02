@@ -27,6 +27,6 @@ satisfy Stage G/G5, P6-02/29 or PI-5 acceptance. PI-6 production promotion remai
 `no_go`; all production obligations in this gate are preserved.
 
 See the [completion implementation report](pi-5-completion-implementation-report.md),
-[verification ledger](pi-5-completion-verification.json), and
+[verification ledger](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-5-completion-verification.json), and
 [review remediation](pi-5-completion-independent-review-remediation-2026-11-01.md)
 for detailed evidence and limits.

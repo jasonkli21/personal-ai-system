@@ -3,7 +3,7 @@
 ## Scope and source identity
 
 This bounded remediation addresses findings R01–R03 from the [independent
-review](pi-0-review.md). It was performed on the exact reviewed base
+review](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-0-review.md). It was performed on the exact reviewed base
 `7db14ab72f29a520aba373b9cb3784fe01d45d3b` (`git rev-parse HEAD` before edits).
 The resulting source and documentation are delivered together in the single
 commit identified by repository history; the original [PI-0 source manifest](pi-0-source-manifest.json)

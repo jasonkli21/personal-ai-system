@@ -1,7 +1,7 @@
 # PI-8 implementation and verification
 
 2026-11-03. Baseline `9b4b0f4db358ac97c156a615831dbb81a0a636a9`.
-The [pre-code record](pi-8-plan-hardening.md) inventories the three original
+The [pre-code record](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-8-plan-hardening.md) inventories the three original
 untracked files and the attached prompt. The [ledger](pi-8-verification.json)
 binds the observed source, contracts, tests, fixtures, lockfile and static
 infrastructure by SHA-256. It reports scope per case. `make pi8-check` validates
@@ -114,5 +114,5 @@ and scan staged added lines for credential-shaped patterns and raw fixture
 payloads. Original test fixture files and historical results stay in place.
 The [readiness assessment](pi-8-readiness-assessment.md) distinguishes inherited
 P1 gaps from the export coverage hypothesis and audit defects. Use the
-[fresh-session review prompt](pi-8-independent-review-handoff.md) for independent
+[fresh-session review prompt](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-8-independent-review-handoff.md) for independent
 acceptance.

@@ -32,7 +32,7 @@ reported 52 optional-host arms as ineligible and incomplete, so it did not pass
 coverage. The separately installed core, Reading Logbook client and host full
 evaluator passed with 68/68 rows and complete coverage. Both full measurements
 had zero safety vetoes. The source report is
-[pi-6-benchmark-report-v2.json](pi-6-benchmark-report-v2.json); the first v2
+[pi-6-benchmark-report-v2.json](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-6-benchmark-report-v2.json); the first v2
 run with 13 evidence-incomplete arms is preserved at
 [pi-6-first-v2-measurement-2026-11-02.json](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/platform-independence/pi-6-first-v2-measurement-2026-11-02.json).
 
@@ -44,7 +44,7 @@ tests and 34 signed HTTP tests); `make pi3-check` (788 tests); `make pi4-check`
 `make memory-knowledge-causal-eval`; and the full native loopback-fenced
 `make backend-test-offline` (2,385 passed, 119 deselected, four warnings).
 Detailed results, skipped gates, runtime, hashes and preserved iterations are
-in [pi-6-verification.json](pi-6-verification.json).
+in [pi-6-verification.json](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-6-verification.json).
 
 ## Remaining evidence boundary
 

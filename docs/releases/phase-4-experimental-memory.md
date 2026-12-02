@@ -52,7 +52,7 @@ container builds were not run; CI retains both container build jobs.
 
 ## Measured comparison and acceptance evidence
 
-The [comparison JSON](phase-4-memory-lifecycle-evaluation.json) records fixture IDs,
+The [comparison JSON](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/releases/phase-4-memory-lifecycle-evaluation.json) records fixture IDs,
 variant/policy identities, candidates, rank/injected IDs, component scores, event IDs,
 job attempts/states, lifecycle exclusions, budgets and safe failure reasons. It
 contains no raw memory text, vectors, prompts or provider output. Results replay

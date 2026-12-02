@@ -5,14 +5,14 @@ independent review. Base and expected parent
 `57fc5ea53af6540c86f6f0df7ef2ff23b67a1d62` on main. The review target is the
 single child containing this report. A commit cannot embed its own SHA.
 Run `git log -1 --format='%H %P' -- docs/platform-independence/pi-7-implementation-report.md`
-to resolve the exact commit and parent. The [machine ledger](pi-7-verification.json)
+to resolve the exact commit and parent. The [machine ledger](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-7-verification.json)
 pins the tested executable files, original input hashes, commands, artifact
 identities and P7-01–36 dispositions.
 
-The [hardened plan](pi-7-implementation-plan.md) is committed separately
+The [hardened plan](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-7-implementation-plan.md) is committed separately
 from the two pre-existing untracked inputs. The PI-6 handoff and original
 PI-7 detailed plan remain untracked with their original bytes.
-The [pre-code critique](pi-7-plan-hardening.md) records the plan delta, source
+The [pre-code critique](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-7-plan-hardening.md) records the plan delta, source
 inspection, risk model and rejected alternatives. The attached implementation
 prompt governed the authorized repository task. No separate review session
 or delegation was used.
@@ -146,7 +146,7 @@ pre-commit revision.
   planning check at the pinned PI-7 parent. A new source binding would need
   separate planning and PI-6 evaluation versioning.
 
-Use the [review handoff](pi-7-independent-review-prompt.md) against the exact
+Use the [review handoff](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-7-independent-review-prompt.md) against the exact
 implementation commit in a fresh session. Production gates require separate
 authorization and evidence for account/provider/source rights, deployed IAM
 and network, distributed receipts and anti-rollback, physical deletion,
@@ -157,7 +157,7 @@ native restore and all predecessor blockers.
 The attached independent review identified R01–R06. Implementation follow-up,
 focused command evidence, the separate P7-01–36 follow-up matrix and remaining
 limits are recorded in the [dated remediation record](pi-7-review-remediation-2026-11-03.md)
-and [verification ledger](pi-7-verification.json). The smoke is fail-closed,
+and [verification ledger](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-7-verification.json). The smoke is fail-closed,
 store tooling is bounded by internal networking and explicit image approvals,
 the cloud planner identifies its static-only result, and dependency copy checks
 installed RECORD hashes. This managed environment rejected the native sandbox

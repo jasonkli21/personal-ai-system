@@ -5,7 +5,7 @@ Date: 2026-10-10. This is the local implementation model; it does not establish 
 **Status note (2026-10-10):** This document records the accepted Phase 25.2 gate before
 Phase 25.3. The user later directed authenticated HTTP/UI composition to proceed
 despite that gate. The local composition and its scoped authority are described in
-the [Phase 25.3 guide](phase-25-3-implementation-guide.md), [evidence](phase-25-3-implementation-evidence.md),
+the [Phase 25.3 guide](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/personal-ai-chapter-2/phase-25-3-implementation-guide.md), [evidence](phase-25-3-implementation-evidence.md),
 and [prerequisite decision review](phase-25-3-readiness-review-2026-10-10.md). Statements
 below that no HTTP/UI composition exists describe the Phase 25.2 baseline; canonical
 reservation ownership and the outstanding Phase 15/DynamoDB acceptance gates remain

@@ -138,7 +138,7 @@ snapshots; the positive runtime fixture uses an explicit personal-only server po
 ## 10. Verification and external limits
 
 Material source digest: `c0a6f42aa11a33ce33990daca257bb1703b437ab2e87845b89d2898272fe2e15`.
-See the [paired summary](phase-34-paired-evaluation-summary.json) and
+See the [paired summary](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/personal-ai-chapter-2/phase-34-paired-evaluation-summary.json) and
 [original baseline](../../backend/src/personal_ai/evaluation/fixtures/memory/memory-baseline-v1.json).
 
 | Check | Result |

@@ -24,7 +24,7 @@ resource, database migration, or application workflow was used or enabled.
 ## Architectural model and rewrite-risk review
 
 Read the [architecture model](phase-25-1-architecture.md), written before substantive
-runtime implementation, and [operator/interface guide](phase-25-1-implementation-guide.md).
+runtime implementation, and [operator/interface guide](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/personal-ai-chapter-2/phase-25-1-implementation-guide.md).
 The implementation was checked against the current P10 persistence cutover, P11–15
 context/policy boundaries, P16 neutral inference contracts, P18–24 routing/accounting
 ownership, and downstream P25.2–25.4 plans.

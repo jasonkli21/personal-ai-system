@@ -154,4 +154,4 @@ The pre-final audit found no new provider/app-name branch in generic routing,
 transport rediscovery, parallel accounting/state owner, caller-granted execution
 authority, hard-coded frontend capability list, migration/runtime coupling, or
 private-prompt training path. See the [experiment contract](../../experiments/ranking/README.md)
-and [measured summary](phase-35-evaluation-summary.json).
+and [measured summary](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/personal-ai-chapter-2/phase-35-evaluation-summary.json).

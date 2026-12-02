@@ -7,12 +7,12 @@ acceptance.
 
 2026-10-30, America/Los_Angeles. Entry/tested base:
 `0dbe7406fda20c58c784339647ca15c4c7ab3f7e` plus the implementation source digest
-and artifact identities in [verification](pi-3-verification.json). One implementing
+and artifact identities in [verification](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-3-verification.json). One implementing
 session, no subagents, no independent verdict, no push/merge/deployment/live call.
 The user's explicit phase-entry exception does not close independent PI-0/1/2
 acceptance, memory, Phase36, identity, native-storage or production gates.
 
-[Plan hardening](pi-3-plan-hardening.md) was written before runtime edits. Entry
+[Plan hardening](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-3-plan-hardening.md) was written before runtime edits. Entry
 tracked state was clean. Fourteen pre-existing untracked planning/review files,
 including the supplied PI-3 plan/prompt, remain untouched and outside this commit.
 No other repositories were edited.
@@ -173,7 +173,7 @@ probes retain their original Python-only fences; do not infer native isolation o
 real-storage acceptance from them. The final repeatable PI-3 script is the exact
 command behind `make pi3-check`; the final direct script invocation is recorded.
 
-See [machine record](pi-3-verification.json) for final command results, source and
+See [machine record](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-3-verification.json) for final command results, source and
 artifact hashes. No provider, cloud, native database or deployed identity check was
 run. Frontend code did not change; frontend build/browser/device acceptance was
 not rerun. The installed HTTP fixture uses synthetic signing keys/membership and

@@ -43,7 +43,7 @@ and the lock remain unchanged; reference metadata requires the matching core.
 
 ## Accepted design and behavior
 
-[Pre-implementation hardening](pi-1-plan-hardening.md) was written before code.
+[Pre-implementation hardening](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-1-plan-hardening.md) was written before code.
 Compared one vs four optional distributions, namespace overlays vs disjoint
 ownership, automatic registration vs explicit selection, a second plugin system
 vs existing catalogs, and core decoder discovery vs reference-owned construction.
@@ -199,6 +199,6 @@ Rollback clears optional selection on clean stores. With retained work, preserve
 compatible installed Shopping reconcilers/fingerprints and delegation transport
 while new writes are disabled; otherwise startup must refuse until restored.
 Never purge/rekey retained rows, remove deletion/forget/source fences or resend
-uncertain effects. [Independent-review instructions](pi-1-independent-review-prompt.md)
+uncertain effects. [Independent-review instructions](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-1-independent-review-prompt.md)
 route the next reviewer to exact source, commands and remaining gates. PI-2 waits
 for explicit PI-1 acceptance.

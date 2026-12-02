@@ -152,7 +152,7 @@ All PI artifacts belong in `docs/platform-independence/`. Keep historical MEM, C
 ## 8. Same-session implementation hardening — 2026-10-30
 
 The user authorized this plan's implementation in one session and one commit.
-[Pre-implementation hardening](pi-1-plan-hardening.md) controls the corrected design:
+[Pre-implementation hardening](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-1-plan-hardening.md) controls the corrected design:
 one separate `personal_ai_reference_apps` distribution with four selected entries;
 one JSON `APPLICATION_CONTRIBUTIONS` selection for both existing catalogs;
 application contributions attach routers/errors and bounded policy extensions;

@@ -70,7 +70,7 @@ external acceptance gaps above remain open.
 
 ## Next-scope reconciliation — 2026-10-05
 
-The [Phase 0 review](personal-ai-chapter-2/09-phase-0-reconciliation.md) independently preserves these open obligations. Next-scope Phase 11 owns new per-operation ledger delivery; 12 owns artifact lifecycle propagation; 28 must close existing physical deletion, full legacy-owner migration and operational release acceptance using this plan/checklist rather than treating duplicate names as completion. The existing bootstrap TTL policy conflicts with strict-free intent and remains an implementation gap. The current review adds no operational implementation or external acceptance evidence.
+The [Phase 0 review](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/personal-ai-chapter-2/09-phase-0-reconciliation.md) independently preserves these open obligations. Next-scope Phase 11 owns new per-operation ledger delivery; 12 owns artifact lifecycle propagation; 28 must close existing physical deletion, full legacy-owner migration and operational release acceptance using this plan/checklist rather than treating duplicate names as completion. The existing bootstrap TTL policy conflicts with strict-free intent and remains an implementation gap. The current review adds no operational implementation or external acceptance evidence.
 
 ## Chapter 2 supersession note — 2026-10-06
 

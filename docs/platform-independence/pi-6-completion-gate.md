@@ -8,7 +8,7 @@
 | `pi6_review_remediation` | `closed_no_further_review_required` | User directed closure without a review handoff |
 | `pi6_production_promotion` | `no_go` | No real-model utility, live cost, distributed source/send authority or production evidence |
 
-The [verification ledger](pi-6-verification.json) records the R01–R11 fixes,
+The [verification ledger](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-6-verification.json) records the R01–R11 fixes,
 failed iterations, final commands and P6-01–P6-33 dispositions. The
 [review closure](pi-6-review-closure.md) records the user's direction that no
 further review is required for this scoped remediation. This status is based on

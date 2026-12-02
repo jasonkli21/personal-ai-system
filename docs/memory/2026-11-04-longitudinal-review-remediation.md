@@ -54,7 +54,7 @@ Two independent fresh `make memory-research-eval` processes produced the same ru
 SHA `4e4ae79f3cc5805c7d1b3446a623ae9d8445ce058999b2169dcd260eb1ad839d` and semantic
 SHA `4a42baf547556ec4dd51eff9e859cb200c24b77f5d9983aea30e2e5e5489efc3`. Both
 packages replayed in fresh processes with `verified: true`. Their ignored local
-package paths and package-index hashes are in the [machine-readable receipt](2026-11-04-longitudinal-review-measurements.json).
+package paths and package-index hashes are in the [machine-readable receipt](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/2026-11-04-longitudinal-review-measurements.json).
 An unindexed-file tamper copy failed with `package_inventory_mismatch`.
 
 ## Verification
@@ -95,7 +95,7 @@ changed. `PERSISTENCE_TEST_POSTGRES_DSN` is unset, so native E2 checks were not 
 No provider send, private data, database, cloud, external account, live flag or
 production write was used. Full command outcomes, both package anchors, all
 comparisons and remaining gates are retained in the
-[machine-readable receipt](2026-11-04-longitudinal-review-measurements.json).
+[machine-readable receipt](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/2026-11-04-longitudinal-review-measurements.json).
 
 ## Remaining gates
 

@@ -19,7 +19,7 @@ deployment, new worktree or second commit.
 
 The seven user-owned untracked planning files present at entry are excluded from
 the commit. The supplied MEM-4 detailed plan was read in full, challenged and
-narrowed in the same session in the [pre-implementation decision](2026-11-03-consolidation-plan-hardening.md).
+narrowed in the same session in the [pre-implementation decision](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/2026-11-03-consolidation-plan-hardening.md).
 The authorization covers hermetic synthetic development, not enabling MEM-3.
 
 ## File map and package architecture
@@ -99,7 +99,7 @@ metric were frozen before scoring. SHA-256 of the complete additive corpus:
 `137b432e57ff35a2184c4cc4ace58befd2c27468b01ceadde0dd658c1253becf`.
 Adapter/policy/extractor generation is
 `synthetic-source-v1:bounded-extractor-v1:pending-policy-v1`.
-See the [machine-readable evaluation receipt](2026-11-03-consolidation-evaluation.json)
+See the [machine-readable evaluation receipt](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/2026-11-03-consolidation-evaluation.json)
 for code/file hashes, observed resource counters and elapsed time.
 
 | Exact pending-shape arm | Development | Reserved (author-visible) |

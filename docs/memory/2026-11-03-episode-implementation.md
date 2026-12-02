@@ -14,7 +14,7 @@ embed its own hash. No push, deployment, private source or provider call.
 component validates structural receipt consistency only. It does not satisfy
 the requested capture/search/forget vertical-slice exit. This is the prompt's
 smaller-component fallback, not phase completion. The
-[hardening decision](2026-11-03-episode-plan-hardening.md) was written before
+[hardening decision](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/2026-11-03-episode-plan-hardening.md) was written before
 implementation. It records the explicit development unfreeze, authority gaps,
 accepted/rejected designs, crash requirements and rollback. No subagents used.
 

@@ -82,7 +82,7 @@ its older source identities. This is source drift, not a new blind utility study
 
 Final package:
 `artifacts/memory-research/a7f60636f3fd7b6a693941e401607536d1b350a6f8b23d8fb0a23c80ef1a1656/80bb886850ee443285e9b128f63f901b/`.
-The retained [machine-readable evidence](2026-11-04-longitudinal-measurements.json)
+The retained [machine-readable evidence](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/2026-11-04-longitudinal-measurements.json)
 includes report, exact unsupported/status counts, per-arm resource observations,
 model/environment manifests, package-index anchor and both generation identities.
 

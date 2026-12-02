@@ -1,7 +1,7 @@
 # PI-7 operations
 
 The installed profiles use synthetic data. The preflight evaluates an operator
-proposal. Check the [verification ledger](pi-7-verification.json) for gate and
+proposal. Check the [verification ledger](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-7-verification.json) for gate and
 evidence status.
 
 ## Offline core and Reading Logbook

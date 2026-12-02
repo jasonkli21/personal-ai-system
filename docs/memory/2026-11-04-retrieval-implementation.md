@@ -8,7 +8,7 @@ All release profiles remain **NO_GO**. No subagents were used.
 
 ## Decision and delivered boundary
 
-The [in-session hardening decision](2026-11-04-retrieval-plan-hardening.md)
+The [in-session hardening decision](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/2026-11-04-retrieval-plan-hardening.md)
 preceded code. The supplied untracked MEM-5 plan remains untouched. The planned
 study grew from a minimum of 30 to **40** author-locked, author-visible public
 cases. No independent registration receipt or blind holdout exists. No SQL cache is justified:

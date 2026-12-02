@@ -99,5 +99,5 @@ system `python` executable is not available on `PATH`.
   mutation rights.
 
 See the [architecture and rewrite-risk review](phase-25-2-architecture.md) and
-[composition guide](phase-25-2-implementation-guide.md). The living status is in
+[composition guide](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/personal-ai-chapter-2/phase-25-2-implementation-guide.md). The living status is in
 [`docs/current-state.md`](../current-state.md).

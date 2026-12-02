@@ -10,7 +10,7 @@ Validated before archive creation on 2026-10-06:
 - Package-local Markdown links resolve and do not escape the package.
 - Generated Markdown/JSON/Python/text files have no trailing whitespace.
 - No active top-level target document reintroduces Firestore as canonical future storage.
-- Living/historical repository-link corrections are included under `repository-updates/`.
+- Living/historical repository-link corrections are included in the [archived repository-update checklist](https://github.com/jasonkli21/personal-ai-system/tree/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/personal-ai-chapter-2/repository-updates).
 
 External provider/cloud/domain compatibility was not run by package generation and remains governed by the corresponding phase plans.
 

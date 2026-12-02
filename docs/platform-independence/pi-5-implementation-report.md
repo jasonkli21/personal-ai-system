@@ -7,7 +7,7 @@ access or live/billable provider request was performed. MEM-3+ stays frozen.
 
 Entry/test base: `e5412a85e58fdf0a9d7b58d1361a23b37e477190` on `main`.
 The tested patch is identified by the runtime/source/artifact fingerprints in
-[verification JSON](pi-5-verification.json). Resolve the final single implementation
+[verification JSON](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-5-verification.json). Resolve the final single implementation
 commit with `git log -1 --format=%H -- docs/platform-independence/pi-5-implementation-report.md`;
 its parent must equal the entry SHA. That commit's tree binds this report and the
 machine evidence without an impossible self-referential commit hash. Initial
@@ -62,7 +62,7 @@ plan/prompt) were preserved unchanged and left unstaged.
   a trusted configured-path-derived namespace. Title-only matches no longer return
   body text without a matching token.
 
-See [pre-code hardening](pi-5-plan-hardening.md) for the authority graph, eight
+See [pre-code hardening](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-5-plan-hardening.md) for the authority graph, eight
 questions, flaws/deferrals and revised sequence, and [wire/operator instructions](retrieval-v1.md)
 for setup, retry, installation and rollback semantics. The original plan/prompt
 were not rewritten. No canonical research/memory migration or new provider
@@ -146,7 +146,7 @@ file, and a new v24 test checks the current source. No guard is waived.
 ## Verification
 
 Exact commands, log hashes, source/artifact identities, check results and P5-01–28
-are recorded in [machine evidence](pi-5-verification.json). Counts overlap and
+are recorded in [machine evidence](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-5-verification.json). Counts overlap and
 must not be added as unique cases. Python 3.11.15/macOS arm64; dependency builds
 used the existing offline environment. No dependency downloads or real secrets.
 The native runner denies IPv4/IPv6/Unix networking; signed HTTP/client checks use

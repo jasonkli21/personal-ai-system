@@ -10,7 +10,7 @@ Entry is `b694c5f26e0c5fc21880bac06f1fdf2eac5ca650`, tree
 `d1f6dbd80202ca8f7ab2136a7a657ea15087f3da`, branch `main`. The candidate is the
 single commit containing this report; resolve it with `git log -1 --format='%H %T'`
 at the delivered revision. Exact changed-file inventory and source hashes are in
-[verification](2026-11-04-governance-verification.json). Ten pre-existing
+[verification](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/2026-11-04-governance-verification.json). Ten pre-existing
 untracked planning documents remain excluded and unchanged. This report does not
 claim a clean working tree when those files are present.
 
@@ -76,8 +76,8 @@ native rows are boundary observations, never successful native operations or
 zero-valued utility scores. All 69 expected boundary outcomes match.
 
 Two fresh process outputs and two fresh verification/replay processes are stored
-as [run A](governance/2026-11-04/run-a.json) and
-[run B](governance/2026-11-04/run-b.json), with exact byte hashes, a shared semantic
+as [run A](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/governance/2026-11-04/run-a.json) and
+[run B](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/governance/2026-11-04/run-b.json), with exact byte hashes, a shared semantic
 digest, complete receipts and observed E1 timings/resource estimates in the
 verification receipt. Timing, local representation-size estimates and environment
 are separated from semantic equality. Actual native DB latency/storage, model

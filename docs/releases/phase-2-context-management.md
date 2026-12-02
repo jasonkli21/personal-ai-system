@@ -40,7 +40,7 @@ SDK's counting/generation transport and request shape, not a live provider.
 
 ## Offline evaluation comparison
 
-The [structured evaluation output](phase-2-context-evaluation.json) contains fixture
+The [structured evaluation output](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/releases/phase-2-context-evaluation.json) contains fixture
 version/configuration, baseline input count/result, selected/excluded IDs,
 synthetic summary ID, estimated/provider counts, budget, result, and failure
 reason. IDs refer to deterministic synthetic messages and ephemeral fake summary

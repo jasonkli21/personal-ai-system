@@ -3,7 +3,7 @@
 Date: **2026-10-30**, America/Los_Angeles. The implementation changes are based on
 reviewed entry commit `c0add2b15ec7dc6b4879bafdb0ec01e1b0eb68d6`. This is remediation
 evidence, not independent acceptance. The separate
-[review handoff](mem-2-independent-review-handoff.md) remains unchanged.
+[review handoff](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/mem-2-independent-review-handoff.md) remains unchanged.
 
 ## Disposition
 

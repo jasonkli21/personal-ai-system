@@ -23,4 +23,4 @@ The most consequential independent-review questions are whether authorization de
 
 ## Historical audit note
 
-Before the user's instruction to proceed, this file recorded a read-only discrepancy review and no Phase 25.3 implementation. That disposition was superseded by the explicit instruction above. The current implementation and its exact checks are recorded in the [Phase 25.3 guide](phase-25-3-implementation-guide.md) and [evidence](phase-25-3-implementation-evidence.md); the living status remains in [current state](../current-state.md).
+Before the user's instruction to proceed, this file recorded a read-only discrepancy review and no Phase 25.3 implementation. That disposition was superseded by the explicit instruction above. The current implementation and its exact checks are recorded in the [Phase 25.3 guide](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/personal-ai-chapter-2/phase-25-3-implementation-guide.md) and [evidence](phase-25-3-implementation-evidence.md); the living status remains in [current state](../current-state.md).

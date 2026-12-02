@@ -55,7 +55,7 @@ unchanged.
   `871fd335e6233981b27251d00b98d3236fdcb3667fae6a5fb944e84addbc0ba5`.
 - Synthetic corpus: unchanged v1 bytes, SHA-256
   `d7cf41366fa77e01fb9480eed0d617048d9abcfd468dca014417d91492b95d7a`.
-- Receipt: [v2 measurements](2026-11-04-retrieval-remediation-v2-measurements.json),
+- Receipt: [v2 measurements](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/2026-11-04-retrieval-remediation-v2-measurements.json),
   400 attempted rows across ten arms. Replay digest:
   `36165d76638e61ffd34267b353de89cadbac264e2f4d62ba023a84f714604838`.
 - No-memory reports zero index bytes/build time and zero retrieval/packing/

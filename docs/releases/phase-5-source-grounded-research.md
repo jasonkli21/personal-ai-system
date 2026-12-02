@@ -47,7 +47,7 @@ Existing non-failing warnings: Starlette's httpx TestClient deprecation; Vite's
 CJS API deprecation; Next.js reports the existing ESLint configuration lacks
 its Next plugin. These do not change the recorded pass results.
 
-The [checked-in evaluation report](phase-5-research-evaluation.json) contains
+The [checked-in evaluation report](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/releases/phase-5-research-evaluation.json) contains
 synthetic query/source links, source/exclusion/citation counts and terminal
 outcomes. Its baseline records that ordinary chat has no fresh external evidence;
 this corpus does not establish broad semantic research quality. No actual

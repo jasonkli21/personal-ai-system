@@ -55,7 +55,7 @@ matching episodic observations, explicit user generalizations, corrections,
 newer temporal statements, irrelevant semantic neighbors, duplicate extraction,
 edited source branches, foreign owners, whole-record context exclusion,
 sensitive-statement rejection, embedding/retrieval failure and no-match behavior.
-The [result artifact](phase-3-memory-evaluation.json) records baseline/selected IDs,
+The [result artifact](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/releases/phase-3-memory-evaluation.json) records baseline/selected IDs,
 fake model/dimension class, candidate scores, created/skipped IDs, safe reasons and
 context budgets. Results are deterministic and contain no private text/vectors.
 

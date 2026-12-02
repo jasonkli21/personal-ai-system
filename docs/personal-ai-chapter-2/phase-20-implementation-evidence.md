@@ -49,7 +49,7 @@ Real Postgres cases are explicitly added to the existing GitHub Actions Postgres
 - Routing/debug retention seams support future consumers; the current Gemini-only workflows have no routing selection to observe. Required canonical routing-decision replay facts and the 90-day reference horizon remain obligations of the later routing phase, independent of optional GCS support bodies.
 - Account deletion fences future artifact access/publication, verified API use, provider reservations and new worker claims, and reconciles artifact body cleanup. Full canonical physical deletion, in-flight non-provider effects, deletion-aware restore and deployed acceptance retain their existing Phase 9/security gates. Tombstones remain compact canonical metadata; no raw artifact body has indefinite retention.
 
-Phase 20's **local implementation is delivered**. Full phase acceptance remains open at the prerequisite, target-store and deployed/privacy/free-tier gates above. See the [guide](phase-20-implementation-guide.md) and [current state](../current-state.md).
+Phase 20's **local implementation is delivered**. Full phase acceptance remains open at the prerequisite, target-store and deployed/privacy/free-tier gates above. See the [guide](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/personal-ai-chapter-2/phase-20-implementation-guide.md) and [current state](../current-state.md).
 
 ## Independent review follow-up
 

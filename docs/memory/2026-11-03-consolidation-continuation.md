@@ -217,7 +217,7 @@ Review the exact amended commit with the focused and native targets, then inspec
 source-vs-derived restore heads, owner/source/SQL lock ordering, original-key
 recovery, observed-versus-certified outcomes, correction barriers, typed review
 tickets and the local pilot's existing admission path. The
-[additive evidence receipt](2026-11-03-consolidation-continuation-evaluation.json)
+[additive evidence receipt](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/memory/2026-11-03-consolidation-continuation-evaluation.json)
 pins code, migration, fixtures, results and unresolved release bindings for review.
 It is author evidence, not independent acceptance. MEM-5 must not index or select
 these pending fixtures as trusted memory.

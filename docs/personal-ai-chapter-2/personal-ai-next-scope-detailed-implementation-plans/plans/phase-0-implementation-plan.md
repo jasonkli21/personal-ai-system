@@ -1,6 +1,6 @@
 # Phase 0 implementation plan — Repository, architecture and planning reconciliation
 
-Phase 0 is completed historical scope. No future phase may rewrite its evidence to imply later architecture choices already existed. The [comprehensive review](../../09-phase-0-reconciliation.md) remains the current reconciliation outcome; later planning amendments must be additive and explicitly supersede forward-looking decisions only.
+Phase 0 is completed historical scope. No future phase may rewrite its evidence to imply later architecture choices already existed. The [comprehensive review](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/personal-ai-chapter-2/09-phase-0-reconciliation.md) remains the current reconciliation outcome; later planning amendments must be additive and explicitly supersede forward-looking decisions only.
 
 ## P0.0 — Verify the baseline
 

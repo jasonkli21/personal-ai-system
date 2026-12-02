@@ -3,7 +3,7 @@
 This is a new conditional offline plan, not a replacement checksum for a missing
 historical plan. The preserved handoff's Appendix A contains the original P6-01–33
 intents. [Conditional entry](pi-6-conditional-entry-decision.md) changes sequencing
-only. [Preregistration](pi-6-plan-hardening.md) and [contract](pi-6-benchmark-contract.md)
+only. [Preregistration](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-6-plan-hardening.md) and [contract](pi-6-benchmark-contract.md)
 preceded code; the manifest froze task/rubric bytes before candidate measurement.
 
 1. W0: reconcile the exact source and user files; inspect/test R05; record separate
@@ -39,4 +39,4 @@ P6-02/29 predecessor acceptance stays blocked_deferred. P6-14/30 local fake
 subcases may pass; external context remains blocked. P6-15/32 distributed
 leases, attempts, restore/deletion and live proof stay blocked_deferred. P6-26/33
 require exact command histories and skips, not retrospective green summaries.
-See the [gate](pi-6-completion-gate.md) and [verification](pi-6-verification.json).
+See the [gate](pi-6-completion-gate.md) and [verification](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-6-verification.json).

@@ -2,7 +2,7 @@
 
 Status: **blocked_missing_authority**, not full PI-5 acceptance. The human subsequently directed PI-6 local implementation despite this gate. Base/tested HEAD is `af233c5672d204e1ad080250a89ad7b921c79716`;
 verification used the uncommitted source manifest in
-[verification](pi-5-completion-verification.json). The human subsequently authorized
+[verification](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-5-completion-verification.json). The human subsequently authorized
 a separate PI-5 commit; resolve its identity with `git log -1 --format=%H --
 docs/platform-independence/pi-5-completion-implementation-report.md`. No push or deployment,
 live provider, personal-data or destructive persistence action occurred.
@@ -47,7 +47,7 @@ Full operator details and limits: [retrieval contract](retrieval-v1.md).
 
 ## Critical review and fixes
 
-[Hardening](pi-5-completion-plan-hardening.md) preceded runtime changes. It rejects
+[Hardening](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-5-completion-plan-hardening.md) preceded runtime changes. It rejects
 an in-process lock as proof of distributed revocation or restore safety. The last
 source check is a local observation/dispatch boundary: a concurrent replacement
 between check and wire remains possible. Deploying this local authority is denied

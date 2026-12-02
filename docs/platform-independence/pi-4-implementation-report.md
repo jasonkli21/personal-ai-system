@@ -16,9 +16,9 @@ git log -1 --format=%H -- docs/platform-independence/pi-4-implementation-report.
 ```
 
 The final user handoff supplies the SHA. The report cannot embed its own Git hash.
-[Machine evidence](pi-4-verification.json) binds final implementation/test files,
+[Machine evidence](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-4-verification.json) binds final implementation/test files,
 source/fixture/artifact identities, exact commands and P4-01–P4-24 dispositions.
-[Pre-code hardening](pi-4-plan-hardening.md) was written before runtime changes.
+[Pre-code hardening](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-4-plan-hardening.md) was written before runtime changes.
 [API/operations](profile-sharing-v1.md) owns examples, CAS/error recovery and rollout.
 
 ## Independent review remediation
