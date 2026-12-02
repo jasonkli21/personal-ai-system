@@ -77,13 +77,17 @@ Core installation does not need llama.cpp or download a model.
    From the repository root, run `make run-backend` with the approved
    environment and use normal PAS chat for one synthetic turn. Use a fresh
    disposable conversation with no existing private history. The expected
-   witness is one successful `token_counting` operation and one
-   `bounded_generation` operation, in that order, with identical prepared
-   token IDs, exact input usage, bounded output, and a validated terminal.
-   Recover the original intent after uncertainty. If the caller has no
-   original-key recovery surface, stop and reconcile the ledger before a
-   new request. Run the separate three-arm case only with a budget for all
-   arms.
+   normal-chat witness is one successful `streaming` ledger operation for
+   exactly one buffered `/completion` request (there is no upstream SSE),
+   with identical prepared token IDs, exact input usage, bounded output, and
+   a validated terminal. `/tokenize` is separate model work: budget its
+   `tokenizer_request_bytes` reservation and record the exact reported usage.
+   `/props` calls are consistency probes, not generation operations. The
+   synchronous `complete` API uses `bounded_generation`; do not use that name
+   for normal chat. Recover the original intent after uncertainty. If the
+   caller has no original-key recovery surface, stop and reconcile the ledger
+   before a new request. Run the separate three-arm case only with a budget
+   for all arms.
 
 The client uses a Unix-socket-only transport with a fixed HTTP authority,
 no environment proxies, no redirects, and no transport retries. It checks

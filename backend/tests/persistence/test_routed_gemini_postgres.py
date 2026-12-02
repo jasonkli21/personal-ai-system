@@ -91,6 +91,11 @@ def test_joined_completion_and_original_key_replay(shared_factory, shared_db, mo
     assert count_url.host == generate_url.host == "generativelanguage.googleapis.com"
     assert counted["generateContentRequest"]["contents"] == generated["contents"]
     assert count_wire_sha256 != generate_wire_sha256
+    # Keep the positive receiver witness joined to the exact native
+    # preparation/count event and terminal below. Digests are safe to retain;
+    # request contents are synthetic and are not emitted as test properties.
+    record_property("joined_count_wire_sha256", count_wire_sha256)
+    record_property("joined_generate_wire_sha256", generate_wire_sha256)
     message, = generated["contents"]
     part, = message["parts"]
     assert message["role"] == "user" and part == {"text": PROMPT}
@@ -107,6 +112,8 @@ def test_joined_completion_and_original_key_replay(shared_factory, shared_db, mo
     )
     count_event_id = uuid5(root, f"exact-count:{prepared_sha256}")
     assert count_event["event_id"] == str(count_event_id)
+    record_property("joined_normalized_input_sha256", prepared_sha256)
+    record_property("joined_count_event_id", str(count_event_id))
     count_invocation_id = uuid5(root, f"auxiliary:{count_event_id}")
     count_attempt_id = uuid5(count_invocation_id, "provider-attempt:1")
     assert authorization["preparation"]["prepared_input_sha256"] == prepared_sha256

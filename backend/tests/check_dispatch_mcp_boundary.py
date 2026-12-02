@@ -158,7 +158,9 @@ def test_combined_mcp_private_dispatch_and_inference_authority_swaps(
                         "content-type": MEDIA_TYPE,
                     },
                 )
-                assert denied.status_code in {401, 403, 404}
+                # The foreign token audience is rejected by the private
+                # receiving verifier; no later owner/client gate is claimed.
+                assert denied.status_code == 401
         assert verified_crossings == [target.token]
         assert phases == phases_before and private.reverse.calls == calls_before
         assert private_issued == [] and not private_arrivals.poll()
@@ -177,21 +179,22 @@ def test_combined_mcp_private_dispatch_and_inference_authority_swaps(
                     headers=target.headers | {"Authorization": f"Bearer {token}"},
                     json=payload,
                 )
-                assert denied.status_code in {401, 403, 404}
+                # The private-issued token has the wrong inference audience.
+                assert denied.status_code == 401
             wrong_owner = inference.token(READING_APP, human=B)
             denied = inference.http.post(
                 f"/v1/conversations/{conversation}/continue",
                 headers=target.headers | {"Authorization": f"Bearer {wrong_owner}"},
                 json=payload,
             )
-            assert denied.status_code in {403, 404}
+            assert denied.status_code == 404
             wrong_client = inference.token(TRAVEL_APP, human=A)
             denied = inference.http.post(
                 f"/v1/conversations/{conversation}/continue",
                 headers=target.headers | {"Authorization": f"Bearer {wrong_client}"},
                 json=payload,
             )
-            assert denied.status_code in {401, 403, 404}
+            assert denied.status_code == 403
         assert verified_crossings == [target.token, private_token, wrong_owner, wrong_client]
         assert inference_arrivals() == []
         assert query(shared_db, "SELECT count(*) FROM provider_attempts") == [(0,)]
