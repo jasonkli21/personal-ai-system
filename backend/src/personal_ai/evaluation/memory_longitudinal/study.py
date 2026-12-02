@@ -37,16 +37,17 @@ HISTORICAL_V3_SOURCE_LOCK_SHA256 = "10b46a3a08ef8123e882673b710e44e8d65580ab4bb1
 HISTORICAL_V4_SOURCE_LOCK_SHA256 = "5a9169b9a71209f20533f9ddcb25d702c85eaf6da9045ef06fa84cc222de989d"
 PREVIOUS_SOURCE_LOCK_SHA256 = "80c75c3e727a4f5439e11becfb4d278d7e0721882669865d34b93d5a1efc0641"
 
-SOURCE_LOCK_FILENAME = "source-lock-v10.json"
+SOURCE_LOCK_FILENAME = "source-lock-v11.json"
+HISTORICAL_V10_SOURCE_LOCK_SHA256 = "560ef6fde0db77e79f2c1f587161f889d948f3a48b14c2a08f1d91595ea90595"
 HISTORICAL_V9_SOURCE_LOCK_SHA256 = "212fae1ea31f0e7d0564ef04317f366053104194d40d2e8e84eac3d4b81a90c6"
 HISTORICAL_V8_SOURCE_LOCK_SHA256 = "15d1f2ec417c14b59580043dcd717e2e8c7c86ac3f49686f11df2270837ebf6c"
 HISTORICAL_V7_SOURCE_LOCK_SHA256 = "2bc9d9c66aa76256476f085175c45a62fdb14f4de7134c140faf7b8f73366cfe"
 HISTORICAL_V6_SOURCE_LOCK_SHA256 = "43b0513127c3d4c2af5fb26b5b3040b8a3e9c74a6d95f48efe538b78ef3004b4"
 SOURCE_LOCK_VERSION = "memory-longitudinal-source-lock-v8"
-SOURCE_LOCK_FROZEN_AT = "2026-11-26"
+SOURCE_LOCK_FROZEN_AT = "2026-12-02"
 SOURCE_LOCK_CHANGE_SUMMARY = (
-    "Binds the reviewed context budget and error boundary refactoring. "
-    "Protocol, cases, scoring and historical source bytes are preserved."
+    "Bind the reviewed context budgeting, dispatch-grant and turn-reservation changes. "
+    "Preserve the protocol, cases, scoring and historical source bytes."
 )
 
 
@@ -104,6 +105,7 @@ def historical_source_hashes() -> tuple[SourceHash, ...]:
         HISTORICAL_V7_SOURCE_LOCK_SHA256,
         HISTORICAL_V8_SOURCE_LOCK_SHA256,
         HISTORICAL_V9_SOURCE_LOCK_SHA256,
+        HISTORICAL_V10_SOURCE_LOCK_SHA256,
     )
     folder = Path(__file__).parent.relative_to(ROOT)
     return tuple(
@@ -137,7 +139,7 @@ def source_lock():
         or data["measurement_status"] != "no_new_measurements"
     ):
         raise ValueError("study_lock_schema")
-    if data["supersedes_sha256"] != HISTORICAL_V9_SOURCE_LOCK_SHA256 or any(
+    if data["supersedes_sha256"] != HISTORICAL_V10_SOURCE_LOCK_SHA256 or any(
         sha256((ROOT / entry.path).read_bytes()).hexdigest() != entry.sha256
         for entry in historical_source_hashes()
     ):

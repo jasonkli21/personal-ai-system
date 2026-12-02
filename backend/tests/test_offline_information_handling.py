@@ -113,7 +113,7 @@ def test_v1_history_is_byte_preserved_and_v2_has_new_agent_authored_cases():
     assert sha(historical_v2) == "ad69387bca873df3e9b3522ff15d222122d49ed572d8a113423cae5fd0af336c"
     old_hashes = json.loads(historical_v2)["hashes"]
     changed_in_source_rename = {"core_runtime", "contracts", "driver", "http"}
-    if manifest["source_generation"] in (11, 12, 13, 14, 15, 16, 17, 18):
+    if manifest["source_generation"] in (11, 12, 13, 14, 15, 16, 17, 18, 19):
         changed_in_source_rename |= {"audit", "runner", "scoring"}
     for name in old_hashes.keys() - changed_in_source_rename:
         assert manifest["hashes"][name] == old_hashes[name]

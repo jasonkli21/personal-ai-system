@@ -2,6 +2,7 @@
 
 import json
 
+from personal_ai.api.chat_stream import PRIVATE_RESERVATION_ROUTING_FIELDS
 from personal_ai.api.schemas import (
     ErrorResponse,
     ExternalCreateConversationRequest,
@@ -45,6 +46,11 @@ def consumer_openapi():
         schemas[model.__name__] = schema
         if name:
             events[name] = {"$ref": "#/components/schemas/" + model.__name__}
+    # The ordinary detail and SSE transport remove these server-owned bindings.
+    # Private profiles and persistence still use the complete reservation.
+    reservation = schemas["TurnReservation"]
+    for field in PRIVATE_RESERVATION_ROUTING_FIELDS:
+        del reservation["properties"][field]
     paths = {
         path: {method: full["paths"][path][method] for method in methods}
         for path, methods in OPERATIONS.items()

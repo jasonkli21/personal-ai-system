@@ -272,13 +272,21 @@ def test_predecessor_fixture_bytes():
                     "source-manifest-v2-generation-16.json",
                     "source-manifest-v2-generation-17.json",
                     "source-manifest-v2-generation-18.json",
+                    "source-manifest-v2-generation-19.json",
                 }
             ),
             *(evaluation / "fixtures/real_tasks").glob("*.json"),
             *(
                 path
                 for path in longitudinal.glob("source-lock-*.json")
-                if path.name not in {"source-lock-v6.json", "source-lock-v7.json", "source-lock-v8.json", "source-lock-v9.json", "source-lock-v10.json"}
+                if path.name not in {
+                    "source-lock-v6.json",
+                    "source-lock-v7.json",
+                    "source-lock-v8.json",
+                    "source-lock-v9.json",
+                    "source-lock-v10.json",
+                    "source-lock-v11.json",
+                }
             ),
         ]
 

@@ -11,12 +11,20 @@ from personal_ai.api.schemas import (
     SSEResponseError,
 )
 from personal_ai.auth.application_clients import external_conversation_namespace
+from personal_ai.entities import Message
 from personal_ai.services.chat.events import (
     TurnCompleted,
     TurnDelta,
     TurnEvent,
     TurnFailed,
     TurnMessageCreated,
+)
+
+PRIVATE_RESERVATION_ROUTING_FIELDS = (
+    "routing_root",
+    "routing_operation_key",
+    "required_routing_root",
+    "required_routing_operation_key",
 )
 
 
@@ -54,14 +62,17 @@ def sse_frames(events: AsyncIterator[TurnEvent]) -> SSEFrameStream:
     return SSEFrameStream(events)
 
 
-def conversation_message_for_response(message):
-    """Keep retained grant identities inside the isolated service."""
+def conversation_message_for_response(message: Message) -> Message:
+    """Project persisted messages onto the ordinary conversation wire contract."""
+    updates: dict[str, object] = {}
     attribution = message.attribution
     if external_conversation_namespace() and attribution and attribution.source_snapshots:
-        return message.model_copy(update={
-            "attribution": attribution.model_copy(update={"source_snapshots": ()}),
-        })
-    return message
+        updates["attribution"] = attribution.model_copy(update={"source_snapshots": ()})
+    if message.execution is not None:
+        updates["execution"] = message.execution.model_copy(
+            update=dict.fromkeys(PRIVATE_RESERVATION_ROUTING_FIELDS)
+        )
+    return message.model_copy(update=updates) if updates else message
 
 
 def _serialize_event(event: TurnEvent) -> str:

@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import shutil
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -16,6 +17,55 @@ SOURCE_CHECK_SPEC = importlib.util.spec_from_file_location(
 )
 source_contract_check = importlib.util.module_from_spec(SOURCE_CHECK_SPEC)
 SOURCE_CHECK_SPEC.loader.exec_module(source_contract_check)
+
+ADAPTIVE_CHECK_SPEC = importlib.util.spec_from_file_location(
+    "replay_adaptive_history", ROOT / "backend/scripts/replay_adaptive_history.py"
+)
+replay_adaptive_history = importlib.util.module_from_spec(ADAPTIVE_CHECK_SPEC)
+ADAPTIVE_CHECK_SPEC.loader.exec_module(replay_adaptive_history)
+
+
+@pytest.fixture
+def adaptive_conformance_copy(tmp_path):
+    seals = replay_adaptive_history.CONFORMANCE_SEALS
+    path = None
+    for generation in range(1, len(seals) + 1):
+        relative = Path(f"backend/evaluation/adaptive-development-conformance-v{generation}.json")
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / relative, path)
+    manifest = json.loads(path.read_bytes())
+    for relative in manifest["sources"]:
+        destination = tmp_path / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / relative, destination)
+    assert replay_adaptive_history.validate_conformance(tmp_path, seals) == manifest
+    return path, manifest, seals
+
+
+@pytest.mark.parametrize("field", ["supersedes_sha256", "protocol", "custody", "promotion", "sources"])
+def test_adaptive_conformance_rejects_changed_migration(adaptive_conformance_copy, field):
+    path, manifest, seals = adaptive_conformance_copy
+    manifest[field] = {} if field == "sources" else "invalid"
+    payload = json.dumps(manifest).encode()
+    path.write_bytes(payload)
+    with pytest.raises(ValueError, match="adaptive_conformance_migration_invalid"):
+        replay_adaptive_history.validate_conformance(
+            path.parents[2], (*seals[:-1], source_contracts.sha(payload))
+        )
+
+
+def test_adaptive_conformance_checks_seals_and_bound_source(adaptive_conformance_copy):
+    path, manifest, seals = adaptive_conformance_copy
+    root = path.parents[2]
+    source = root / next(iter(manifest["sources"]))
+    source.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="adaptive_conformance_source_changed"):
+        replay_adaptive_history.validate_conformance(root, seals)
+    predecessor = path.with_name(f"adaptive-development-conformance-v{len(seals) - 1}.json")
+    predecessor.write_bytes(predecessor.read_bytes() + b"\n")
+    with pytest.raises(ValueError, match="adaptive_conformance_manifest_changed"):
+        replay_adaptive_history.validate_conformance(root, seals)
 
 
 def test_planning_source_closure_is_sorted_broad_and_excludes_only_versioned_locks():
@@ -118,12 +168,12 @@ def test_planning_v35_and_offline_information_handling_generation_nine_are_immut
 
 def test_additive_current_identities_bind_the_final_source_and_preserve_history():
     planning_lock = json.loads(planning.FREEZE_PATH.read_bytes())
-    planning_v43 = json.loads(
-        (ROOT / "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v43.json").read_bytes()
+    planning_v44 = json.loads(
+        (ROOT / "backend/src/personal_ai/evaluation/fixtures/context/planning-baseline-v44.json").read_bytes()
     )
     planning_entries = source_contracts.planning_source_entries(ROOT)
-    assert planning_lock["baseline_lock_version"] == "planning-baseline-lock-v44"
-    assert planning_lock["supersedes"] == planning_v43["baseline_lock_version"]
+    assert planning_lock["baseline_lock_version"] == "planning-baseline-lock-v45"
+    assert planning_lock["supersedes"] == planning_v44["baseline_lock_version"]
     assert planning_lock["source_contract_version"] == "planning-source-closure-v1"
     assert planning_lock["source_identity_files"] == planning_entries
     assert planning_lock["source_identity_digest"] == source_contracts.planning_source_digest(
@@ -138,11 +188,11 @@ def test_additive_current_identities_bind_the_final_source_and_preserve_history(
     )
     manifest = json.loads(manifest_path.read_bytes())
     previous = json.loads(
-        (manifest_path.parent / "source-manifest-v2-generation-17.json").read_bytes()
+        (manifest_path.parent / "source-manifest-v2-generation-18.json").read_bytes()
     )
     hashes, files = source_contracts.offline_benchmark_source_identity(ROOT)
-    assert manifest["source_generation"] == 18
-    assert manifest["supersedes"] == "source-manifest-v2-generation-17"
+    assert manifest["source_generation"] == 19
+    assert manifest["supersedes"] == "source-manifest-v2-generation-18"
     assert manifest["source_files"] == files
     assert manifest["hashes"] == hashes
     assert manifest["legacy_corpus_identity"] == {

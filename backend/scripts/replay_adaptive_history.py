@@ -16,19 +16,20 @@ CONFORMANCE_SEALS = (
     "103e2973aefc05d59df78acb3b779cdd602ad86c9eead963c12e141841c10bf5",
     "5f5ecb2152016509353999c2ed5cc080d5b20477a2d7c83b67908f774a641398",
     "464d4af4dfd5cd95afc4dc9535d18b92985ac0caafe74ec3f7429852afb77a71",
+    "fb25b1d8fd968ee852b404643bbbd27e99a0c482a3a234f0f365bf594a59c217",
 )
 
 
-def conformance():
-    for generation, expected in enumerate(CONFORMANCE_SEALS, 1):
-        path = ROOT / f"backend/evaluation/adaptive-development-conformance-v{generation}.json"
+def validate_conformance(root=ROOT, seals=CONFORMANCE_SEALS):
+    for generation, expected in enumerate(seals, 1):
+        path = root / f"backend/evaluation/adaptive-development-conformance-v{generation}.json"
         raw = path.read_bytes()
         if sha256(raw).hexdigest() != expected:
             raise ValueError("adaptive_conformance_manifest_changed")
         manifest = json.loads(raw)
-        if generation > 1 and manifest.get("supersedes_sha256") != CONFORMANCE_SEALS[generation - 2]:
+        if generation > 1 and manifest.get("supersedes_sha256") != seals[generation - 2]:
             raise ValueError("adaptive_conformance_migration_invalid")
-        if generation == len(CONFORMANCE_SEALS) - 1:
+        if generation == len(seals) - 1:
             predecessor = manifest
     if (
         manifest.get("version") != f"adaptive-development-source-identity-v{generation}"
@@ -37,10 +38,15 @@ def conformance():
     ):
         raise ValueError("adaptive_conformance_migration_invalid")
     if any(
-        sha256((ROOT / path).read_bytes()).hexdigest() != expected
+        sha256((root / path).read_bytes()).hexdigest() != expected
         for path, expected in manifest["sources"].items()
     ):
         raise ValueError("adaptive_conformance_source_changed")
+    return manifest
+
+
+def conformance():
+    manifest = validate_conformance()
     print(
         json.dumps(
             {
