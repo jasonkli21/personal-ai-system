@@ -29,7 +29,7 @@ loopback-only namespace. Targeted independent review and joined native SIWC
 verification remain open. See the December 1 review remediation in the
 [integration evidence](context-inference-integration/evidence/).
 
-See the [synthetic Travel integration demo](context-inference-integration/application-integration-demo.md) for the native reads, browser preview and original-key recovery. The [dated acceptance matrix](context-inference-integration/evidence/2026-12-02-application-integration.md) records the exact tested scope and release holds.
+See the [synthetic Travel integration demo](context-inference-integration/application-integration-demo.md) for the native reads, browser preview and original-key recovery. The [dated acceptance matrix](context-inference-integration/evidence/2026-12-02-application-integration.md) records the exact tested scope and release holds. The [MCP follow-up](context-inference-integration/evidence/2026-12-02-mcp-grant-restore.md) covers the three wires, timeout and named grant-store restore.
 
 ## Product and safety boundary
 

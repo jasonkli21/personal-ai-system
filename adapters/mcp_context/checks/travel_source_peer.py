@@ -5,12 +5,14 @@ import json
 import socket
 import ssl
 import sys
+from contextlib import AsyncExitStack
 from datetime import UTC, datetime
 from time import monotonic, time
 
 import httpx
 import jwt
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from mcp import types
 from personal_ai.auth.contracts import AuthenticatedPrincipal
 from personal_ai.auth.delegation import delegated_user_assertion
 from personal_ai.auth.scope import ApplicationScope
@@ -175,43 +177,66 @@ async def main():
             native_wire_enabled=family in {"claude", "gemini"},
         )
 
-    active = app()
-    print(json.dumps({"origin": travel.__file__, "fence_sentinel": True}), flush=True)
-    for line in sys.stdin:
-        call = json.loads(line)
-        if grant_change := call.get("set_grant"):
-            subject, grant = grant_change
-            config["grants"][subject] = grant
-            print(json.dumps({"binding_updated": True}), flush=True)
-            continue
-        if call.get("restart"):
-            active = app()
-            print(json.dumps({"restarted": True}), flush=True)
-            continue
-        if call.get("stop"):
-            assert attempts == []
-            return
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=active)
-        ) as client:
-            response = await client.post(
-                profile.resource,
-                headers={
-                    "Accept": "application/json, text/event-stream",
-                    "MCP-Protocol-Version": "2025-11-25",
-                    "Authorization": f"Bearer {call['access']}",
-                },
-                json={
-                    "jsonrpc": "2.0",
-                    "id": 1,
-                    "method": "tools/call",
-                    "params": {"name": call["name"], "arguments": call["arguments"]},
-                },
-            )
-        result = response.json().get("result") if response.is_success else None
+    async with AsyncExitStack() as lifetime:
+        active = app()
+        await lifetime.enter_async_context(active.router.lifespan_context(active))
         print(
-            json.dumps({"status": response.status_code, "result": result}), flush=True
+            json.dumps({"origin": travel.__file__, "fence_sentinel": True}), flush=True
         )
+        for line in sys.stdin:
+            call = json.loads(line)
+            if grant_change := call.get("set_grant"):
+                subject, grant = grant_change
+                config["grants"][subject] = grant
+                print(json.dumps({"binding_updated": True}), flush=True)
+                continue
+            if call.get("restart"):
+                await lifetime.aclose()
+                active = app()
+                await lifetime.enter_async_context(
+                    active.router.lifespan_context(active)
+                )
+                print(json.dumps({"restarted": True}), flush=True)
+                continue
+            if call.get("stop"):
+                assert attempts == []
+                return
+            headers = {
+                "Accept": "application/json, text/event-stream",
+                "MCP-Protocol-Version": "2025-11-25",
+                "Authorization": f"Bearer {call['access']}",
+            }
+            params = {"name": call["name"], "arguments": call["arguments"]}
+            if family == "chatgpt":
+                version = "2026-07-28"
+                headers |= {
+                    "MCP-Protocol-Version": version,
+                    "MCP-Method": "tools/call",
+                    "MCP-Name": call["name"],
+                }
+                params["_meta"] = {
+                    types.PROTOCOL_VERSION_META_KEY: version,
+                    types.CLIENT_CAPABILITIES_META_KEY: {},
+                }
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=active),
+                trust_env=False,
+            ) as client:
+                response = await client.post(
+                    profile.resource,
+                    headers=headers,
+                    json={
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "method": "tools/call",
+                        "params": params,
+                    },
+                )
+            result = response.json().get("result") if response.is_success else None
+            print(
+                json.dumps({"status": response.status_code, "result": result}),
+                flush=True,
+            )
 
 
 asyncio.run(main())
