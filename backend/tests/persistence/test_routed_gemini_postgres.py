@@ -4,7 +4,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from threading import Barrier
-from uuid import uuid4
+from uuid import uuid4, uuid5
 
 import httpx
 import pytest
@@ -89,11 +89,39 @@ def test_joined_completion_and_original_key_replay(shared_factory, shared_db, mo
     )
     assert count_url.host == generate_url.host == "generativelanguage.googleapis.com"
     assert counted["generateContentRequest"]["contents"] == generated["contents"]
-    normalized_sha256 = sha256(json.dumps(
-        generated["contents"], sort_keys=True, separators=(",", ":"), ensure_ascii=False,
-    ).encode()).hexdigest()
-    assert len(normalized_sha256) == len(count_wire_sha256) == len(generate_wire_sha256) == 64
     assert count_wire_sha256 != generate_wire_sha256
+    message, = generated["contents"]
+    part, = message["parts"]
+    assert message["role"] == "user" and part == {"text": PROMPT}
+    prepared_sha256 = sha256(json.dumps(
+        {"messages": [[message["role"], part["text"]]], "schema": None},
+        sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    ).encode()).hexdigest()
+    (root, count_event), (_, authorization), (_, dispatched) = query(
+        shared_db,
+        """
+        SELECT decision_id, payload FROM routing_decision_events
+        WHERE kind IN ('auxiliary', 'authorized', 'dispatched') ORDER BY sequence
+        """,
+    )
+    count_event_id = uuid5(root, f"exact-count:{prepared_sha256}")
+    assert count_event["event_id"] == str(count_event_id)
+    count_invocation_id = uuid5(root, f"auxiliary:{count_event_id}")
+    count_attempt_id = uuid5(count_invocation_id, "provider-attempt:1")
+    assert authorization["preparation"]["prepared_input_sha256"] == prepared_sha256
+    assert authorization["preparation"]["input_tokens"] == 35
+    assert authorization["permit"]["attempt_id"] == dispatched["attempt_id"]
+    assert query(
+        shared_db,
+        """
+        SELECT i.operation, a.attempt_id::text
+        FROM provider_attempts a JOIN provider_invocations i USING (invocation_id)
+        WHERE a.status = 'success' ORDER BY a.started_at
+        """,
+    ) == [
+        ("token_counting", str(count_attempt_id)),
+        ("bounded_generation", dispatched["attempt_id"]),
+    ]
     assert attempts(shared_db) == [
         ("token_counting", "success", True, 128, 35, None, "exact"),
         ("bounded_generation", "success", True, 135, 35, 1, "exact"),
