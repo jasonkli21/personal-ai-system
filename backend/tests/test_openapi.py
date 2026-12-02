@@ -19,6 +19,7 @@ from personal_ai.entities import Conversation, Message
 from personal_ai.entities.turn_execution import TurnReservation
 from personal_ai.main import app, create_app
 from personal_ai.services.chat.events import TurnCompleted, TurnMessageCreated
+from personal_ai.settings import Settings, get_settings
 
 
 def test_openapi_documents_health_response() -> None:
@@ -112,6 +113,9 @@ def test_routing_bindings_stay_private_in_conversation_http_and_sse() -> None:
             return conversation, [message]
 
     local_app = create_app(selected_contributions=())
+    local_app.dependency_overrides[get_settings] = lambda: Settings(
+        ai_provider="fake", ai_model="test"
+    )
     local_app.dependency_overrides[get_conversation_service] = ConversationService
     local_app.dependency_overrides[get_context_permission_revalidator] = lambda: None
     local_app.dependency_overrides[get_chat_turn_service] = lambda: None

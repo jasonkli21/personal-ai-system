@@ -50,7 +50,7 @@ Experimental capabilities remain off until their owning acceptance evidence is c
 
 ## Current-source verification repair
 
-Planning lock v44, offline information-handling generation 18, longitudinal lock v10, and adaptive conformance v4 bind the reviewed source through additive identities. The earlier runtime identity and frozen evaluation inputs are retained. Prior observations remain evidence for their original sources. The portable source check verifies bytes and ancestry. Strict historical runtime replay and installed native validation have separate gates. [Source integrity procedure](verification/current-source-integrity.md) · [Repository review follow-up](verification/2026-11-26-pas-review-follow-up.md)
+Planning lock v45, offline information-handling generation 19, longitudinal lock v11, and adaptive conformance v5 bind the reviewed source through additive identities. The portable source check passed on the clean source seal. Strict historical replay, installed native validation, complete hosted Quality, and independent acceptance have separate evidence. Earlier observations remain tied to their original revisions. [Repository integrity verification](verification/2026-12-02-repository-integrity.md) · [Source integrity procedure](verification/current-source-integrity.md)
 
 `make source-contract-check` is read-only and fails on dirty bound files or digest drift. Proposals create a new versioned candidate and refuse to overwrite an existing one.
 

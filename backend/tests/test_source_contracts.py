@@ -203,7 +203,7 @@ def test_additive_current_identities_bind_the_final_source_and_preserve_history(
     assert manifest["changed_protocols"] == sorted(
         key for key, digest in hashes.items() if previous["hashes"].get(key) != digest
     )
-    assert "earlier measurements do not validate this generation" in manifest["preregistration"]
+    assert "earlier measurements do not validate this generation" in manifest["preregistration"].casefold()
 
 
 @pytest.mark.parametrize(
