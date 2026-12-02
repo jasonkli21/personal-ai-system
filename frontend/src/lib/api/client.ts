@@ -9,7 +9,7 @@ type ResponseDeltaEvent = { message_id: string; delta: string };
 type ResponseCompletedEvent = { message: Message };
 type ResponseErrorPayload = ResponseErrorEvent;
 
-export async function request<T>(path: string, init?: RequestInit, scope?: ApplicationScopeRequest): Promise<T> {
+async function apiResponse(path: string, init?: RequestInit, scope?: ApplicationScopeRequest) {
   let response: Response;
   try {
     response = await authenticatedFetch(`/api${path}`, {
@@ -23,23 +23,16 @@ export async function request<T>(path: string, init?: RequestInit, scope?: Appli
     const body = (await response.json().catch(() => ({}))) as ErrorPayload;
     throw new ApiError(body.error?.message ?? "The request could not be completed. Please try again.", response.status);
   }
+  return response;
+}
+
+export async function request<T>(path: string, init?: RequestInit, scope?: ApplicationScopeRequest): Promise<T> {
+  const response = await apiResponse(path, init, scope);
   return response.json() as Promise<T>;
 }
 
 export async function streamRequest(path: string, init: RequestInit, handlers: StreamHandlers, scope?: ApplicationScopeRequest): Promise<void> {
-  let response: Response;
-  try {
-    response = await authenticatedFetch(`/api${path}`, {
-      ...init,
-      headers: { "Content-Type": "application/json", ...applicationScopeHeaders(scope), ...init.headers },
-    });
-  } catch {
-    throw new ApiError("Unable to reach the Personal AI service. Please try again.");
-  }
-  if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as ErrorPayload;
-    throw new ApiError(body.error?.message ?? "The request could not be completed. Please try again.", response.status);
-  }
+  const response = await apiResponse(path, init, scope);
   if (!response.body) throw new ApiError("The response stream could not be read. Please try again.");
 
   let terminal = false;
