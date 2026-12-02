@@ -18,6 +18,7 @@ applies to the revision and topology it actually covers.
 | Task | Start here |
 | --- | --- |
 | Architecture or core API | [Architecture](architecture.md), [API contract](api-contract.md), [glossary](glossary.md) |
+| Synthetic Travel integration | [Travel demo and contracts](context-inference-integration/application-integration-demo.md) |
 | Inference and routing | [LLM](../backend/src/personal_ai/llm/README.md), [routing](../backend/src/personal_ai/routing/README.md), [strict-free](context-inference-integration/strict-free-inference.md), [operator runbook](context-inference-integration/free-first-operator-runbook.md) |
 | Subscriptions and local ChatGPT | [Subscription integration](context-inference-integration/subscription-integration.md), [local bridge](../backend/src/personal_ai/local_bridge/README.md) |
 | Applications and consumer SDK | [Integration contracts](context-inference-integration/README.md), [consumer compatibility](platform-independence/README.md), [reference apps](../reference-apps/README.md) |

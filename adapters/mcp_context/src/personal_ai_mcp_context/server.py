@@ -7,6 +7,7 @@ from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from inspect import isawaitable
 from secrets import token_bytes, token_urlsafe
 from threading import BoundedSemaphore, Lock
 from time import monotonic
@@ -400,7 +401,11 @@ def context_mcp_app(
                     or await verify_browser(request) != principal
                 ):
                     return denied
-                read.revalidate()
+                current = read.revalidate()
+                if isawaitable(current):
+                    await current
+                    if await resolve(identity, "fetch") != binding or await verify_browser(request) != principal:
+                        return denied
                 await anyio.lowlevel.checkpoint_if_cancelled()
                 budget.check()
                 if (
@@ -520,7 +525,14 @@ def context_mcp_app(
                 current_access = await authenticate(request.token)
                 if current_access.identity != identity:
                     raise ValueError("unavailable")
-                read.revalidate()
+                current = read.revalidate()
+                if isawaitable(current):
+                    await current
+                    if await resolve(identity, name) != binding:
+                        raise ValueError("unavailable")
+                    current_access = await authenticate(request.token)
+                    if current_access.identity != identity:
+                        raise ValueError("unavailable")
                 await anyio.lowlevel.checkpoint_if_cancelled()
                 valid_until = min([
                     binding.expires_at, current_access.expires_at,

@@ -186,7 +186,7 @@ class FetchedRecord:
 class AuthorizedRead:
     value: SearchPage | FetchedRecord
     # Recheck owning-source rights, projection, revision and freshness without a second read.
-    revalidate: Callable[[], None]
+    revalidate: Callable[[], None | Awaitable[None]]
 
 
 class ReadBudget(Protocol):
@@ -201,7 +201,8 @@ class AuthorizedSourceReader(Protocol):
     Resolve raises or returns None for absent, revoked or ambiguous bindings and
     never searches records. Read issues at most one delegated source request,
     charges it and its results to budget, and never retries. Revalidation uses
-    the same deadline and examines current dependencies without awaiting.
+    the same deadline. It may await one bounded authority-only exchange
+    without fetching content again.
     Async calls must stop producing results on cancellation. If an implementation
     detaches synchronous work that cannot be physically cancelled, it must bound
     outstanding work and prevent late publication. Credentials stay in the verifier.

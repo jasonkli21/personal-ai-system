@@ -124,7 +124,10 @@ def test_combined_mcp_private_dispatch_and_inference_authority_swaps(
                 generation=lambda host: RoutedGemini(host, shared_db, inference_receiver),
             )
             target = provision(inference, READING_APP, workspace=None, grant=False)
+            enrolled_other = provision(inference, READING_APP, human=B, workspace=None, grant=False)
+            assert enrolled_other.principal.owner_id != target.principal.owner_id
             inference.generation.approve(target.principal)
+            inference.generation.approve(enrolled_other.principal)
             conversation = create(inference, target)
 
         # Model a shared synthetic identity boundary: either issuer's already
@@ -181,7 +184,7 @@ def test_combined_mcp_private_dispatch_and_inference_authority_swaps(
                 )
                 # The private-issued token has the wrong inference audience.
                 assert denied.status_code == 401
-            wrong_owner = inference.token(READING_APP, human=B)
+            wrong_owner = enrolled_other.token
             denied = inference.http.post(
                 f"/v1/conversations/{conversation}/continue",
                 headers=target.headers | {"Authorization": f"Bearer {wrong_owner}"},
@@ -226,4 +229,4 @@ def test_combined_mcp_private_dispatch_and_inference_authority_swaps(
         record_property("foreign_provider_attempts", 0)
         record_property("matching_private_dispatches", 1)
         record_property("matching_mcp_reads", reads(mcp))
-        record_property("matching_gemini_receiver", arrivals)
+        record_property("matching_gemini_receiver_operations", [operation for operation, _ in arrivals])

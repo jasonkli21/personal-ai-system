@@ -145,3 +145,9 @@ and returns ordinary JSON responses without MCP sessions. It shares exact
 authorization and tool execution with the SDK path. The default ChatGPT
 factory continues to use `2026-07-28`. See the [offline preview and operator
 contract](../../docs/context-inference-integration/native-context-preview.md).
+
+
+For the isolated Travel source, use [the paired demo](../../docs/context-inference-integration/application-integration-demo.md).
+The adapter's Travel reader uses one bounded TLS content exchange and one metadata only authority recheck.
+Both use the existing tool deadline and budget. The synthetic registration supplies the verified PAS
+connection and an independent service and delegation identity. The adapter never forwards the host access token.

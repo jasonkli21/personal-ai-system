@@ -51,7 +51,9 @@ def attempts(database):
     )
 
 
-def test_joined_completion_and_original_key_replay(shared_factory, shared_db, monkeypatch):
+def test_joined_completion_and_original_key_replay(
+    shared_factory, shared_db, monkeypatch, record_property
+):
     arrivals = []
 
     def receiver(request):
