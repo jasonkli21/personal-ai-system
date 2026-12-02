@@ -1,25 +1,38 @@
 # Personal AI System
 
-A reusable personal AI platform under active development, with capabilities around chat, context, memory, retrieval, evidence, and evaluation. It is experimental software, not a production-ready personal-data service. Provider, cloud, native-storage, and independent security acceptance remain incomplete; see [current state](docs/current-state.md).
+Personal AI System is an open-source project for building personal assistants
+and adding AI capabilities to existing applications. It includes a web chat
+client, an API, and optional tools for working with personal context and
+research sources.
+
+The project is under active development. The quick start uses a simulated
+model and requires no provider credentials. Use synthetic data for local
+development. See [current status and release readiness](docs/current-state.md)
+for the capabilities available in each environment.
 
 ## What is here
 
-- A FastAPI core with streaming chat, token-budgeted context assembly, provider-neutral inference contracts, policy and usage boundaries, and persistence adapters.
-- Governed memory and local retrieval/research capabilities. These are separately controlled; experimental and privacy-sensitive features default off. Retrieval can enter model context only through its gated, permission-checked path.
-- A Next.js web client and optional Travel, Shopping, Finance, and Health reference integrations. Reference applications are a separate distribution and are not part of the standalone core.
-- HTTP contracts for independent applications, including the optional HTTP-only [Reading Logbook example](examples/reading-logbook/README.md).
-
-Hosted model adapters require provider credentials. The offline fake profile is for local development and tests; it does not prove real provider behavior or production readiness.
-
-## ChatGPT Sites integration
-
-[PAS Personal Context](integrations/chatgpt_sites/README.md) is an optional, owner-private ChatGPT Site with read-only MCP tools for a fabricated Travel itinerary. The Site runs in synthetic mode with PAS disconnected. See the [development and deployment guide](integrations/chatgpt_sites/DEPLOYMENT.md) for local checks and the Sites release workflow.
+- **Chat** with streaming replies, saved conversations, and the ability to edit
+  a message or retry a reply.
+- **Memory, retrieval, and research** for working with saved context and
+  producing source-grounded responses. These features are optional and
+  disabled in the quick start.
+- **Application integrations** through a versioned HTTP API and a Python SDK.
+  Explore the independent Reading Logbook example or the optional Travel,
+  Shopping, Finance, and Health reference apps.
+- **MCP and ChatGPT Sites previews** for trying read-only context tools with
+  synthetic data.
 
 ## Quick start with local stores
 
-Requirements: Python 3.11+, [uv](https://docs.astral.sh/uv/) 0.11.13, Node.js 22, and pnpm 11.19.0 for the web client. The local API uses Docker Compose for Postgres and DynamoDB Local.
+You’ll need Git, Make, Python 3.11+, [uv](https://docs.astral.sh/uv/) 0.11.13,
+and Docker with Compose. For the web client, install Node.js 22 and pnpm 11.19.0.
+
+Clone the repository and start the API with local Postgres and DynamoDB:
 
 ```sh
+git clone https://github.com/jasonkli21/personal-ai-system.git
+cd personal-ai-system
 cp backend/.env.example backend/.env
 (cd backend && uv sync --locked --extra dev --group build)
 make persistence-up
@@ -27,42 +40,45 @@ make persistence-ready persistence-bootstrap
 (cd backend && .venv/bin/python -m uvicorn personal_ai.main:app --reload --port 8002)
 ```
 
-The example environment selects `INFERENCE_PROFILE=offline_fake` and `INFERENCE_COST_MODE=offline_fake`, with memory, retrieval and other gated capabilities disabled. No real provider key is needed. Settings reads `backend/.env` when launched from `backend/`. The API checks retained reconciliation records at startup even when mutation writes are disabled. Verify it is serving with `curl --fail http://localhost:8002/health`. Stop Uvicorn before running `make persistence-down`.
+Check the API with `curl --fail http://localhost:8002/health`.
 
-In another terminal, install and start the UI:
+From the repository root in a second terminal, prepare the web client:
 
 ```sh
 cd frontend
+cp .env.local.example .env.local
 pnpm install --frozen-lockfile
-pnpm dev
 ```
 
-The frontend reads the server-side `API_BASE_URL` from `frontend/.env.local`; copy `frontend/.env.local.example` and set `API_BASE_URL=http://localhost:8002` for this setup. See [API and consumer contracts](docs/api-contract.md) before building an independent client.
+Set `API_BASE_URL=http://localhost:8002` in `frontend/.env.local`, run
+`pnpm dev` from `frontend/`, and open <http://localhost:3000>. When you’re
+finished, stop the two development servers and run `make persistence-down`
+from the repository root.
 
 ## Development checks
 
-Run commands from the repository root. The backend environment must be installed as above; install frontend dependencies with the frozen lockfile for frontend commands.
+Run these commands from the repository root after installing the locked
+dependencies. The offline backend tests require a checkout without local
+runtime settings in `.env` or `backend/.env`.
 
 ```sh
-make backend-lint
-make backend-test-offline
-make backend-build
+make backend-lint backend-test-offline
 make frontend-lint frontend-typecheck frontend-test frontend-build
 ```
 
-`make backend-test-offline` runs the provider-free source suite and allows synthetic loopback. It requires a checkout without `backend/.env`. Use `make hermetic-capability-check` for the selected suite that fences Python networking. Run checks before copying the local runtime settings file, or use a separate clean checkout. `make consumer-contract-check` builds the core, reference, and Reading Logbook packages and runs offline artifact/contract checks. Native persistence and provider checks are opt-in; see the [current status and gates](docs/current-state.md).
+See [Contributing](CONTRIBUTING.md) for focused checks and development guidance.
 
-## Architecture and contribution routes
+## Documentation
 
-The core owns shared chat, context, inference, memory, retrieval, usage, policy, and storage interfaces. Optional domain applications own their records and rules and contribute through explicit extension points. The API is FastAPI; the browser uses the Next.js API proxy; external consumers use versioned HTTP contracts. See [architecture](docs/architecture.md), [extensions](reference-apps/README.md), and the [documentation router](docs/README.md).
+| I want to… | Start here |
+| --- | --- |
+| Develop or troubleshoot locally | [Local storage setup](docs/local-persistence.md) |
+| Build an independent client | [Consumer API](docs/platform-independence/consumer-v1.md), [Python SDK](sdk/python/README.md), [Reading Logbook example](examples/reading-logbook/README.md) |
+| Explore optional integrations | [Reference apps](reference-apps/README.md), [MCP context adapter](adapters/mcp_context/README.md), [ChatGPT Sites preview](integrations/chatgpt_sites/README.md) |
+| Find code and project documentation | [Documentation](docs/README.md), [code map](docs/codemap.md) |
 
-Repository map:
+## Contributing, security, and license
 
-- `backend/src/personal_ai/` — core services, contracts, adapters, and API
-- `backend/tests/` — backend unit, contract, and integration tests
-- `frontend/` — Next.js UI and tests
-- `reference-apps/` — separately installable reference contributions
-- `examples/` — independent consumer examples
-- `docs/` — architecture, contracts, current implementation state, and evidence
-
-Contributors: read [CONTRIBUTING.md](CONTRIBUTING.md). Security reports: see [SECURITY.md](SECURITY.md). This project is licensed under [Apache License 2.0](LICENSE).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes. For
+vulnerability reporting, see [SECURITY.md](SECURITY.md). The project is
+licensed under the [Apache License 2.0](LICENSE).
