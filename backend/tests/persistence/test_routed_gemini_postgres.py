@@ -146,9 +146,11 @@ def test_joined_completion_and_original_key_replay(shared_factory, shared_db, mo
     assert len(arrivals) == 2
 
 
-@pytest.mark.parametrize("mismatch", ["count-event-link", "wire-payload"])
+@pytest.mark.parametrize(
+    "mismatch", ["count-event-link", "wire-payload", "successful-count-wrong-digest"]
+)
 def test_committed_preparation_mismatch_never_generates_or_completes(
-    shared_factory, shared_db, mismatch,
+    shared_factory, shared_db, mismatch, monkeypatch,
 ):
     arrivals = []
 
@@ -159,6 +161,27 @@ def test_committed_preparation_mismatch_never_generates_or_completes(
     host, target = make_host(shared_factory, shared_db, receiver)
     if mismatch == "count-event-link":
         host.generation.count_event_id_override = uuid4()
+    elif mismatch == "successful-count-wrong-digest":
+        # Let the real count request settle successfully, then ask the native
+        # routing repository to authorize a different prepared payload. The
+        # foreign digest is deterministic synthetic evidence, independent of
+        # the successful count's root and payload.
+        from hashlib import sha256
+
+        finalize = host.generation.routing.finalize
+        foreign_digest = sha256(b"independent synthetic payload").hexdigest()
+
+        def finalize_with_foreign_digest(*args, preparation, **kwargs):
+            assert preparation.prepared_input_sha256 != foreign_digest
+            return finalize(
+                *args,
+                preparation=preparation.model_copy(
+                    update={"prepared_input_sha256": foreign_digest}
+                ),
+                **kwargs,
+            )
+
+        monkeypatch.setattr(host.generation.routing, "finalize", finalize_with_foreign_digest)
     else:
         from personal_ai.llm.client import ChatMessage
 
@@ -171,7 +194,10 @@ def test_committed_preparation_mismatch_never_generates_or_completes(
     assert "response.completed" not in replay.text
     assert arrivals == ([] if mismatch == "count-event-link" else ["countTokens"])
     rows = attempts(shared_db)
-    assert len(rows) == (1 if mismatch == "count-event-link" else 2)
+    assert len(rows) == (1 if mismatch != "wire-payload" else 2)
+    if mismatch == "successful-count-wrong-digest":
+        assert rows[0][0:2] == ("token_counting", "success")
+        assert all(row[0] != "bounded_generation" for row in rows)
     if mismatch == "wire-payload":
         assert rows[-1][1:3] == ("unknown", True)
 

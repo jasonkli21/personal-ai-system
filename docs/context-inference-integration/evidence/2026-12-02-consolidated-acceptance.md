@@ -8,6 +8,35 @@ review commits are ancestors of the baseline. The verification commits add test 
 and this record. Ordinary product composition stays gated.
 No downstream tracked files were edited.
 
+## Provenance qualification added 2026-12-02
+
+The local acceptance counts below are implementation-reported. The original
+per-run receipts and raw receiver/database observations were not present in
+the checkout or attached handoff, so the counts are not independently
+reproduced by this record. In particular, the crossed-boundary, native
+accounting, process-delivery, and paired Travel/Health rows do not prove a
+current independent run at the PAS and downstream pins listed here. The
+historical Travel 7/7 observation and later 8/8 implementation reports remain
+separate observations.
+
+The remediation checkout is PAS `37dd7062cc7653dfd633a0da68e0168fea98d731`
+(tree `4a67350b5502b615418cef5a065bd7065d07c4e1`), clean at start. Runtime
+changes are limited to acceptance tests and evidence. The `check_dispatch_mcp_boundary.py`
+test now composes the two test verifiers so foreign PAS tokens resolve to the
+issuer's original synthetic claims before receiving-lane policy checks. The
+routed Gemini PostgreSQL test now adds a successful-count / foreign-prepared-
+digest claim case. These additions have only passed Python bytecode compilation
+and `git diff --check` in this workspace; the signed test runner could not
+start because `pytest` is absent (`ModuleNotFoundError`). No Postgres DSN,
+disposable server, paired downstream checkout/interpreter, process fence, or
+raw receiver artifacts were provisioned in this run. The findings therefore
+remain unverified until the exact regression commands below pass on their
+specified topology and content-free run receipts capture the actual tree,
+downstream pins/migration, package origins, commands, counters, and artifacts.
+
+This evidence correction does not promote a gate. Production remains
+**NO_GO** and Phase 9 live entry remains held.
+
 ## Entry and integrity
 
 The first Quality attempt at `305a4bb` failed one of 11 jobs. Its installed

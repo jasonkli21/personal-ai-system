@@ -92,8 +92,8 @@ def test_combined_mcp_private_dispatch_and_inference_authority_swaps(
     shared_db,  # noqa: F811
     monkeypatch,
 ):
-    inference_verifier = verification._verified_claims
     private = setup(runtime_options={"model": "fake", "maximum_sensitivity": "restricted"})
+    private_verifier = verification._verified_claims
     private_receiver, private_arrivals, private_issued = receiver()
     _, creates, _, phases = install(private, private_receiver, tmp_path)
     with TestClient(private.app) as client:
@@ -127,21 +127,38 @@ def test_combined_mcp_private_dispatch_and_inference_authority_swaps(
             target = provision(inference, READING_APP, workspace=None, grant=False)
             inference.generation.approve(target.principal)
             conversation = create(inference, target)
+            inference_verifier = verification._verified_claims
+
+        # Model a shared synthetic identity boundary: either issuer's already
+        # verified claims are returned unchanged to each receiving policy.
+        # This ensures the crossed-token assertions reach owner/client policy,
+        # rather than passing only because the receiving fixture cannot find
+        # the foreign token ID.
+        def shared_verified_claims(token, audiences):
+            for verifier in (private_verifier, inference_verifier):
+                try:
+                    return verifier(token, audiences)
+                except verification.InvalidIdentityToken:
+                    continue
+            raise verification.InvalidIdentityToken
+
         payload = body(content=PROMPT)
 
         _, private_path, private_status, confirmation, _ = pending(private, client, creates)
         phases_before = list(phases)
         calls_before = list(private.reverse.calls)
-        for token in (mcp_token, target.token):
-            denied = client.post(
-                private_path,
-                content=confirmation,
-                headers=private.headers | {
-                    "authorization": f"Bearer {token}",
-                    "content-type": MEDIA_TYPE,
-                },
-            )
-            assert denied.status_code in {401, 403, 404}
+        with monkeypatch.context() as shared_auth:
+            shared_auth.setattr(verification, "_verified_claims", shared_verified_claims)
+            for token in (mcp_token, target.token):
+                denied = client.post(
+                    private_path,
+                    content=confirmation,
+                    headers=private.headers | {
+                        "authorization": f"Bearer {token}",
+                        "content-type": MEDIA_TYPE,
+                    },
+                )
+                assert denied.status_code in {401, 403, 404}
         assert phases == phases_before and private.reverse.calls == calls_before
         assert private_issued == [] and not private_arrivals.poll()
 
@@ -152,7 +169,7 @@ def test_combined_mcp_private_dispatch_and_inference_authority_swaps(
         assert inspect(private, client, private_status).json()["state"] == "completed"
 
         with monkeypatch.context() as inference_auth:
-            inference_auth.setattr(verification, "_verified_claims", inference_verifier)
+            inference_auth.setattr(verification, "_verified_claims", shared_verified_claims)
             for token in (private_token, mcp_token):
                 denied = inference.http.post(
                     f"/v1/conversations/{conversation}/continue",
