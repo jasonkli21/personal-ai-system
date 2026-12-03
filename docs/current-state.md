@@ -9,6 +9,15 @@ host/account admission, and deployed recovery are open at their respective
 profiles. Manual editing stays available when assistant features are
 unavailable. See the [subscription and release readiness packet](context-inference-integration/evidence/2026-12-03-release-readiness.md).
 
+Release scorecards now use v2 projections bound to the canonical input manifest
+and identify the SDK, consumer contract, and validated receipt bytes. The
+current SDK also has a separate synthetic installed `ApplicationPlan` witness.
+These checks do not authenticate operator trust pins or establish native
+installed identity; the current and legacy preflights remain blocked, release
+is `NO_GO`, and independent acceptance is `PENDING`. See the [Phase 14
+remediation follow-up](context-inference-integration/evidence/2026-12-03-phase14-remediation-followup.md)
+for exact local evidence, CI state, and remaining holds.
+
 The shared dispatch review is complete for the isolated Travel and Health test compositions. Scoped E1 results, named native stores, final R7 checks and remaining release holds are in the [five-step reconciliation](context-inference-integration/evidence/2026-11-24-dispatch-reconciliation.md).
 
 Private fixture offers now use exact owner/app narrowing, current quota or
