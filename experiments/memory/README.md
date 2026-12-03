@@ -67,3 +67,40 @@ forged outcomes, wrong receipt, duplicate directives and causal action order.
 The fixture SHA256 is pinned in `test_memory_knowledge_evaluation.py`; earlier
 task-corpus bytes and historical acceptance records are unchanged. See the
 historical architecture decision and implementation report in the archive.
+
+## Matched context comparison
+
+Run `make memory-context-utility-check` with the locked backend environment.
+The comparison is a repository-side evaluator that runs against the source
+checkout or a separately installed PAS core wheel. It has no provider or
+production entry point.
+
+```sh
+export LITELLM_LOCAL_MODEL_COST_MAP=True
+backend/.venv/bin/python -m experiments.memory.context_utility --output /tmp/memory-context.json
+backend/.venv/bin/python -m experiments.memory.context_utility --verify /tmp/memory-context.json
+```
+
+A omits durable memory and can read the same current project source as the
+other arms. B ranks current eligible records by single-token overlap with the
+rendered record, then preserves canonical order on ties. C uses the frozen
+verified-project selection order. D moves exact whole-token proposal-title
+matches ahead of that order. D versus C ablates the sole change. All four
+keep the same active conversation, authorized source, receiver and budgets.
+B through D share the canonical knowledge service, authority dependencies and
+packer. Time is split between fixture setup and the turn. The cold/warm
+contrast concerns an extra fixture-project authority access before the turn.
+OS caches and native index costs are outside that contrast.
+
+The receiver only receives serialized role/content messages and a one-read
+tool declaration. The scorer checks typed results and disclosure controls
+outside the receiver. Replay recalculates every deterministic observation from
+the fixture, including supported denials and failures. It checks timing fields
+for format and internal consistency. Raw timings require a fresh run to
+compare. The retained receipt contains counters and digests. It omits source
+text, model requests and raw source identifiers.
+
+D exists solely in this harness. Select C or stop running the experiment to
+revert it. The experiment does not change durable records, permission epochs
+or production defaults. The [implementation evidence](../../docs/memory/2026-12-03-context-utility.md)
+records the observed results and the independent review gates.

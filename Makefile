@@ -38,6 +38,11 @@ naming-policy-check:
 source-contract-check:
 	$(PLATFORM_PYTHON) -I backend/scripts/source_contract_check.py --check
 
+.PHONY: memory-context-utility-check
+memory-context-utility-check:
+	$(PLATFORM_PYTHON) -m ruff check experiments/memory/context_utility
+	LITELLM_LOCAL_MODEL_COST_MAP=True $(PLATFORM_PYTHON) -m pytest -q experiments/memory/context_utility/test_comparison.py
+
 .PHONY: real-task-eval
 real-task-eval:
 	$(PLATFORM_PYTHON) -m personal_ai.evaluation.real_tasks $(REAL_TASK_FLAGS)
