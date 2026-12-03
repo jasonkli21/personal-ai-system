@@ -21,11 +21,12 @@ types, unknown import origins, and rewritten Git claims.
 New runs use the additive v2 receipt. Its schema is strict; Git revision/tree,
 source files, lock digest, and source profile are checked independently from
 the current replay profile. Installed profiles require a separate profile
-receipt that records the wheel and optional sdist hashes, PEP 610 installed
-wheel hash, lock hash, imported baseline module hashes, resolved origin, and
-Python version. A verification-run receipt binds the input receipt digest to
-the current replay profile. These hashes establish byte custody within the
-repository; they do not establish a signed author identity.
+receipt that records the wheel and optional sdist hashes, confirms the PEP 610
+local archive URL, checks every non-RECORD wheel member against installed
+files, and records the lock hash, imported baseline module hashes, resolved
+origin, and Python version. A verification-run receipt binds the input receipt
+digest to the current replay profile. These hashes establish byte custody
+within the repository; they do not establish a signed author identity.
 
 ### F11-02 — bounded work and resource accounting
 
@@ -48,15 +49,16 @@ packed recall or current-read deltas as model utility or overall cost savings.
 
 ### F11-03 — lifecycle and side-effect witness
 
-The independent chat integration and memory permission suites exercise
-selected verified memory injection, source revocation, and edited branch
-retrieval. They do not join a selected persisted memory with canonical
-terminal output and original-key replay under an independent receiver,
-receipt, and multi-store observer. The evaluator's `published` and `replay`
-fields remain scripted permission checks, not a persisted chat result.
-M05 therefore remains **PARTIAL** and the joined native memory lane remains
-**BLOCKED_UNVERIFIED**. No product path or permission was added to close this
-evidence gap.
+The bounded permission and revalidation suites exercise adjacent authorization
+and source-revocation seams. The repository integration and retrieval-context
+files contain selected-memory injection and edited-branch retrieval cases, but
+those reruns did not complete under the available offline fence. None joins a
+selected persisted memory with canonical terminal output and original-key
+replay under an independent receiver, receipt, and multi-store observer. The
+evaluator's `published` and `replay` fields remain scripted permission checks,
+not a persisted chat result. M05 therefore remains **PARTIAL** and the joined
+native memory lane remains **BLOCKED_UNVERIFIED**. No product path or
+permission was added to close this evidence gap.
 
 ### F11-04 — candidate identity and challenge coverage
 
@@ -106,5 +108,41 @@ from this implementation run.
 
 ## Verification
 
-The recorded command results and artifact digests are appended below after the
-locked evaluator, targeted canonical suites, and installed profile replays.
+The locked environment was synchronized with Python 3.12.14. The evaluator
+check passed Ruff and all 23 comparison/control tests; its offline runner
+reported zero blocked network attempts. `make naming-policy-check` passed its
+policy check and five unit tests. `make context-check` passed ten tests.
+`make source-contract-check` reported `PORTABLE_SOURCE=PASS`; its output
+explicitly marked strict historical runtime replay and installed native
+capability as `NOT_RUN`.
+
+The bounded canonical offline runs passed 57 knowledge tests, 31 revalidation
+tests, and 28 combined consumer, disclosure-authorization, and context-builder
+tests. `test_memory_integration.py` and `test_retrieval_context.py` were
+attempted separately under the Python offline fence, but those runs hung and
+were interrupted; they are not counted as passes. This is why the joined
+native M05 witness remains open.
+
+The frozen v1 verifier replayed all 192 historical observations and reported
+`timing custody=published_sha256`. The new v2 receipt is published with the
+sidecar digest
+`6146ae5b6a09d493ff047148de78788c1c81f6dfb7557f00d52fd6d773813843`.
+Source-tree, direct-wheel, and sdist-rebuilt-wheel verifiers each replayed all
+192 observations and reported `timing custody=published_sha256`. Their
+verification-run receipts, including the installed artifact-profile records,
+are checked in beside the observation receipt.
+
+The locked backend build produced an sdist with SHA-256
+`b82d33dca227e31ce6bec24cfc3ab37b33835f7a84f96b248a08120f216b2192` and a
+wheel with SHA-256
+`ba0b08449cac8403d4bf1d20e38c0069453b43bfa87a37a2ba3589c926eff64a`. The
+wheel independently rebuilt from the sdist had the same SHA-256 as the direct
+wheel. Installed profile checks matched every non-RECORD wheel member to the
+installed payload and matched all seven frozen production-module digests.
+
+The review-head-to-baseline production source, lockfile, and OpenAPI comparison
+was clean. No backend runtime source, lockfile, migration, API, or production
+default was changed. The integration/native fence, original longitudinal
+package, real-model approval, and independent holdout remain unavailable or
+blocked as stated above; the passing synthetic replays do not close those
+gates.

@@ -108,8 +108,10 @@ backend/.venv/bin/python -m experiments.memory.context_utility \
 
 For an installed replay, first run `make backend-build`. In the isolated
 environment that installed the selected core wheel, record its archive, lock, PEP 610 installed
-wheel hash, resolved module origin, imported baseline module hashes, and Python
-version:
+archive URL, resolved module origin, imported baseline module hashes, and Python
+version. The recorder checks that the PEP 610 URL points to the supplied wheel,
+compares every non-RECORD wheel member with the installed file, and records the
+verified wheel digest:
 
 ```sh
 python -m experiments.memory.context_utility.artifact_profile \
