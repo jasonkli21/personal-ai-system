@@ -416,6 +416,15 @@ reasoning-adaptive-conformance:
 reasoning-adaptive-rollback:
 	PYTHONPATH=$(CURDIR)/backend/src $(PLATFORM_PYTHON) -B -m personal_ai.reasoning.adaptive_control "$${REASONING_ADAPTIVE_CONTROL_DIR:-}"
 
+.PHONY: reasoning-strategy-comparison-check reasoning-strategy-comparison-eval
+reasoning-strategy-comparison-check:
+	$(PLATFORM_PYTHON) -m ruff check experiments/reasoning/strategy_comparison
+	PYTHONPATH=$(CURDIR) $(PLATFORM_PYTHON) -B backend/scripts/offline_test_runner.py -q experiments/reasoning/strategy_comparison/test_comparison.py
+
+reasoning-strategy-comparison-eval:
+	@test -n "$(REASONING_COMPARISON_OUTPUT)"
+	LITELLM_LOCAL_MODEL_COST_MAP=True $(PLATFORM_PYTHON) -B -m experiments.reasoning.strategy_comparison --output "$(REASONING_COMPARISON_OUTPUT)"
+
 .PHONY: synthetic-reasoning-check synthetic-reasoning-install-check
 synthetic-reasoning-check:
 	$(PLATFORM_PYTHON) -B backend/scripts/offline_test_runner.py -q backend/tests/test_synthetic_reasoning_http.py
@@ -428,7 +437,7 @@ hermetic-fence-check:
 	$(PLATFORM_PYTHON) -B backend/scripts/offline_test_runner.py -q backend/scripts/test_offline_test_runner.py
 
 hermetic-capability-check: hermetic-fence-check reasoning-check reasoning-orchestrator-check reasoning-grounded-check \
-	reasoning-adaptive-check reasoning-adaptive-conformance synthetic-reasoning-check \
+	reasoning-adaptive-check reasoning-adaptive-conformance reasoning-strategy-comparison-check synthetic-reasoning-check \
 	memory-episode-check memory-consolidation-check memory-navigation-check memory-research-check \
 	memory-governance-check workflow-check memory-context-utility-check
 
