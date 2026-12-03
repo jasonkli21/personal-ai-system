@@ -57,6 +57,17 @@ The reports are available at published revision
 | [docs/personal-ai-chapter-2/phase-32-implementation-report.md](https://github.com/jasonkli21/personal-ai-system/blob/fbaaed32f071af91cfb1ac54ae8483613b6ab659/docs/personal-ai-chapter-2/phase-32-implementation-report.md) | `6fbcca1462a0da4ad9fdea0888747440defb1f1f` | [Planning review and remaining limits](../personal-ai-chapter-2/phase-32-review-remediation-evidence-2026-10-12.md) |
 | [docs/personal-ai-chapter-2/phase-33-implementation-report.md](https://github.com/jasonkli21/personal-ai-system/blob/fbaaed32f071af91cfb1ac54ae8483613b6ab659/docs/personal-ai-chapter-2/phase-33-implementation-report.md) | `e78482edf3a07ff202ad04df80760e132b216ce2` | [Retrieval review and remaining integration gap](../personal-ai-chapter-2/phase-33-independent-review-remediation-evidence-2026-10-12.md) |
 
+## Superseded memory and inference plans and reviews
+
+The original files have mode `100644` at `5b8fd6ebed04141cb064c7dae40d9d1a527784df`.
+Retrieve a file from a full-history checkout with `git show 5b8fd6ebed04141cb064c7dae40d9d1a527784df:PATH`.
+
+| Original path | Git blob | Current owner |
+| --- | --- | --- |
+| [docs/phase-3-implementation-plan.md](https://github.com/jasonkli21/personal-ai-system/blob/5b8fd6ebed04141cb064c7dae40d9d1a527784df/docs/phase-3-implementation-plan.md) | `7d4ad8cf1ab2ccb0893c2176c47ec8ef9e338e75` | [Memory contract](../decisions/0009-simple-attributable-memory.md) and [offline verification and release holds](../releases/phase-3-simple-memory.md) |
+| [docs/phase-16-independent-review-2026-10-07.md](https://github.com/jasonkli21/personal-ai-system/blob/5b8fd6ebed04141cb064c7dae40d9d1a527784df/docs/phase-16-independent-review-2026-10-07.md) | `3c75e0daee9a5c6ed6c799d4a4292edb7f914f58` | [Nine resolved findings and remaining acceptance checks](../personal-ai-chapter-2/phase-16-implementation-evidence.md) |
+| [docs/personal-ai-chapter-2/memory/mem-0-independent-review.md](https://github.com/jasonkli21/personal-ai-system/blob/5b8fd6ebed04141cb064c7dae40d9d1a527784df/docs/personal-ai-chapter-2/memory/mem-0-independent-review.md) | `26c6d13d09d042fd76f602f0cda0cbdbc34e94bd` | [Finding-by-finding remediation](../personal-ai-chapter-2/memory/mem-0-review-remediation.md) and [entry verification with independent acceptance still open](../memory/mem-0-entry-reverification.md) |
+
 ## Retention
 
 Keep one maintained owner for each living subject. Close a plan or report in

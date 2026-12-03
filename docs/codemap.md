@@ -15,7 +15,8 @@ make inventory
 
 ## Reading a route
 
-Start with the named symbols, owning contract and focused tests. Inspect the
+Start with the named symbols, owning contract and focused tests. Add
+`--locations` to `show` for Python declaration line ranges in the working tree. Inspect the
 listed neighbors when changing authorization, persistence, disclosure or
 dispatch. A test pattern is a discovery aid. For a concrete test, use
 `make backend-test-focused BACKEND_TEST_ARGS=tests/test_context_authorization.py`,

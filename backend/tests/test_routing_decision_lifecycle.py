@@ -430,7 +430,7 @@ def test_semantic_identity_replay_retention_and_registry_changes(system):
     assert system[0].registry.historical(decision.selected).ref == decision.selected
 
 
-def test_maximum_attempt_and_auxiliary_budgets_fit_bounded_lifecycle_storage(system):
+def _failed_attempt_history(system, *, attempts):
     decision = route(
         system,
         task=task(max_physical_attempts=32, max_auxiliary_calls=16, deadline_ms=600_000),
@@ -444,7 +444,7 @@ def test_maximum_attempt_and_auxiliary_budgets_fit_bounded_lifecycle_storage(sys
                 occurred_at=decision.created_at + timedelta(milliseconds=index + 1),
             )
         )
-    for index in range(32):
+    for index in range(attempts):
         started = decision.created_at + timedelta(milliseconds=100 + index * 3)
         attempt_id = uuid4()
         permit = DispatchPermit(
@@ -477,7 +477,11 @@ def test_maximum_attempt_and_auxiliary_budgets_fit_bounded_lifecycle_storage(sys
                 ),
             )
         )
+    return decision, preparation, events
 
+
+def test_maximum_attempt_and_auxiliary_budgets_fit_bounded_lifecycle_storage(system):
+    decision, _, events = _failed_attempt_history(system, attempts=32)
     record = RoutingRecord(decision=decision, status="failed", events=tuple(events))
     assert len(record.events) == 113
 
@@ -489,52 +493,7 @@ def test_maximum_attempt_and_auxiliary_budgets_fit_bounded_lifecycle_storage(sys
 
 
 def test_finalization_does_not_reserve_when_required_followup_events_cannot_fit(system):
-    decision = route(
-        system,
-        task=task(max_physical_attempts=32, max_auxiliary_calls=16, deadline_ms=600_000),
-    )
-    preparation = prepare(decision, system[1])
-    events = [RoutingEvent(kind="selected", occurred_at=decision.created_at)]
-    for index in range(16):
-        events.append(
-            RoutingEvent(
-                kind="auxiliary",
-                occurred_at=decision.created_at + timedelta(milliseconds=index + 1),
-            )
-        )
-    for index in range(36):
-        started = decision.created_at + timedelta(milliseconds=100 + index * 3)
-        attempt_id = uuid4()
-        permit = DispatchPermit(
-            decision_id=decision.routing_decision_id,
-            invocation_id=uuid4(),
-            attempt_id=attempt_id,
-            expires_at=started + timedelta(seconds=1),
-        )
-        events.extend(
-            (
-                RoutingEvent(
-                    kind="authorized",
-                    occurred_at=started,
-                    preparation=preparation,
-                    permit=permit,
-                    authorization_reference="grant:v1",
-                    attempt_id=attempt_id,
-                ),
-                RoutingEvent(
-                    kind="dispatched",
-                    occurred_at=started + timedelta(milliseconds=1),
-                    attempt_id=attempt_id,
-                    authorization_reference="grant:v1",
-                ),
-                RoutingEvent(
-                    kind="failed",
-                    occurred_at=started + timedelta(milliseconds=2),
-                    attempt_id=attempt_id,
-                    reason="attempt-failed",
-                ),
-            )
-        )
+    decision, preparation, events = _failed_attempt_history(system, attempts=36)
     last_started = decision.created_at + timedelta(milliseconds=300)
     last_attempt_id = uuid4()
     last_permit = DispatchPermit(

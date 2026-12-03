@@ -546,7 +546,7 @@ def test_request_rejects_extraneous_finance_wire_identity_fields() -> None:
         )
 
 
-def test_monthly_budget_federation_adapter_preserves_exact_fields_and_dependency() -> None:
+def _budget_federation(request_id, **selection_limits):
     now = datetime.now(UTC)
     budget_id = str(uuid4())
     source = ApplicationScope(application_id="finance")
@@ -598,7 +598,7 @@ def test_monthly_budget_federation_adapter_preserves_exact_fields_and_dependency
         application_id="shopping",
         owner_id="verified-owner",
         acting_user_id="issuer|verified-user",
-        request_id="finance-budget-export-test",
+        request_id=request_id,
     )
     selection = ContextSelection(
         provider_id=FINANCE_BUDGET_EXPORT_PROVIDER_ID,
@@ -614,7 +614,14 @@ def test_monthly_budget_federation_adapter_preserves_exact_fields_and_dependency
             purpose=grant.purpose,
             entities=grant.entities,
         ),
-        max_tokens=512,
+        **selection_limits,
+    )
+    return intent, record, client, adapter, grant, scope, selection
+
+
+def test_monthly_budget_federation_adapter_preserves_exact_fields_and_dependency() -> None:
+    _, _, client, adapter, grant, scope, selection = _budget_federation(
+        "finance-budget-export-test", max_tokens=512
     )
 
     assert adapter.authorize_export(grant, selection, scope, deadline=monotonic() + 1)
@@ -627,7 +634,7 @@ def test_monthly_budget_federation_adapter_preserves_exact_fields_and_dependency
     assert item.payload.amount.value == "850.50"
     assert item.payload.currency.value == "USD"
     assert item.payload.period.value == "2026-11"
-    assert item.permission_dependencies == (source_policy,)
+    assert item.permission_dependencies == (grant.source_policy,)
     assert all(
         request.destination_application_id == "shopping"
         and request.purpose == "shopping_discretionary_budget"
@@ -649,74 +656,11 @@ def test_monthly_budget_federation_adapter_preserves_exact_fields_and_dependency
     ],
 )
 def test_monthly_budget_federation_rejects_mismatched_source_binding(mismatch) -> None:
-    now = datetime.now(UTC)
-    budget_id = str(uuid4())
+    intent, valid_record, client, adapter, grant, scope, selection = _budget_federation(
+        "finance-budget-mismatch-test"
+    )
+    budget_id = valid_record.entity_id
     other_id = str(uuid4())
-    source = ApplicationScope(application_id="finance")
-    destination = ApplicationScope(application_id="shopping")
-    source_entity = ContextEntityReference(
-        entity_type="discretionary_budget",
-        entity_id=budget_id,
-        application_id="finance",
-        workspace_id=None,
-    )
-    valid_record = _budget_record(budget_id)
-    client = FakeFinanceClient(FinanceContextReadResponse(items=(valid_record,)))
-    adapter = FinanceBudgetFederationAdapter(client)
-    intent = FederationGrantIntent(
-        grant_id=uuid4(),
-        owner_id="verified-owner",
-        acting_user_id="issuer|verified-user",
-        source=source,
-        destination=destination,
-        category="discretionary_budget",
-        purpose="shopping_discretionary_budget",
-        entities=(source_entity,),
-        fields=("amount", "currency", "period"),
-        expires_at=now + timedelta(minutes=10),
-    )
-    source_policy = adapter.resolve_source_policy(intent, deadline=monotonic() + 1)
-    grant = FederationGrant(
-        grant_id=intent.grant_id,
-        issuance_id=uuid4(),
-        revision=1,
-        epoch=1,
-        source=source,
-        destination=destination,
-        category=intent.category,
-        purpose=intent.purpose,
-        entities=intent.entities,
-        owner_id=intent.owner_id,
-        acting_user_id=intent.acting_user_id,
-        fields=intent.fields,
-        expires_at=intent.expires_at,
-        created_at=now,
-        updated_at=now,
-        source_policy=source_policy,
-        sensitivity="restricted",
-        maximum_sensitivity="restricted",
-    )
-    scope = RequestScope(
-        application_id="shopping",
-        owner_id="verified-owner",
-        acting_user_id="issuer|verified-user",
-        request_id="finance-budget-mismatch-test",
-    )
-    selection = ContextSelection(
-        provider_id=FINANCE_BUDGET_EXPORT_PROVIDER_ID,
-        operation="entity",
-        fields=intent.fields,
-        federation=FederationSelection(
-            grant_id=grant.grant_id,
-            issuance_id=grant.issuance_id,
-            revision=grant.revision,
-            epoch=grant.epoch,
-            source=source,
-            category=grant.category,
-            purpose=grant.purpose,
-            entities=grant.entities,
-        ),
-    )
 
     record = valid_record
     if mismatch == "entity_id":

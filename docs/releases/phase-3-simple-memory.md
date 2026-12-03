@@ -8,7 +8,7 @@ memory evaluation was also rerun after commit when writing this record.
 Phase 3 is implemented and verified offline. Credentialed provider, emulator,
 production vector-index and deployed acceptance remain pending. Gates default off;
 Phase 4 has not started. See the [guide](https://github.com/jasonkli21/personal-ai-system/blob/482c8bb57c0c76f2a9b170ce8a3cbbd06b431952/docs/phase-3-implementation-guide.md),
-[plan](../phase-3-implementation-plan.md) and [ADR](../decisions/0009-simple-attributable-memory.md).
+[plan](https://github.com/jasonkli21/personal-ai-system/blob/5b8fd6ebed04141cb064c7dae40d9d1a527784df/docs/phase-3-implementation-plan.md) and [ADR](../decisions/0009-simple-attributable-memory.md).
 
 ## Commit boundaries
 

@@ -102,23 +102,24 @@ class ArtifactTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "wheel_metadata"):
                 inspect_wheel(self.wheel, pin)
 
-    def test_dirty_checkout_stops_before_installer(self):
+    def write_origin_pins(self):
         pin = self.write()
+        trust = {
+            "schema": "sdk-origin-v1",
+            "source": source(),
+            "origin": "synthetic-operator-fixture",
+            "filename": self.wheel.name,
+            "sha256": pin,
+            "name": "personal-ai-sdk",
+            "version": "0.1.0",
+            "tools": {"uv_sha256": "a" * 64, "python_sha256": "b" * 64},
+        }
         pins = self.root / "pins.json"
-        pins.write_text(
-            json.dumps(
-                {
-                    "schema": "sdk-origin-v1",
-                    "source": source(),
-                    "origin": "synthetic-operator-fixture",
-                    "filename": self.wheel.name,
-                    "sha256": pin,
-                    "name": "personal-ai-sdk",
-                    "version": "0.1.0",
-                    "tools": {"uv_sha256": "a" * 64, "python_sha256": "b" * 64},
-                }
-            )
-        )
+        pins.write_text(json.dumps(trust))
+        return pins
+
+    def test_dirty_checkout_stops_before_installer(self):
+        pins = self.write_origin_pins()
         with (
             patch("release_artifacts.checkout_state", return_value={"clean": False}),
             patch("release_artifacts.native_fence") as fence,
@@ -134,19 +135,7 @@ class ArtifactTest(unittest.TestCase):
         fence.assert_not_called()
 
     def test_untrusted_tool_pin_stops_before_installer(self):
-        pin = self.write()
-        trust = {
-            "schema": "sdk-origin-v1",
-            "source": source(),
-            "origin": "synthetic-operator-fixture",
-            "filename": self.wheel.name,
-            "sha256": pin,
-            "name": "personal-ai-sdk",
-            "version": "0.1.0",
-            "tools": {"uv_sha256": "a" * 64, "python_sha256": "b" * 64},
-        }
-        pins = self.root / "pins.json"
-        pins.write_text(json.dumps(trust))
+        pins = self.write_origin_pins()
         with (
             patch("release_artifacts.checkout_state", return_value={"clean": True}),
             patch("release_artifacts.native_fence") as fence,
@@ -162,19 +151,7 @@ class ArtifactTest(unittest.TestCase):
         fence.assert_not_called()
 
     def test_install_requires_exact_external_source_and_tooling_pins(self):
-        pin = self.write()
-        trust = {
-            "schema": "sdk-origin-v1",
-            "source": source(),
-            "origin": "synthetic-operator-fixture",
-            "filename": self.wheel.name,
-            "sha256": pin,
-            "name": "personal-ai-sdk",
-            "version": "0.1.0",
-            "tools": {"uv_sha256": "a" * 64, "python_sha256": "b" * 64},
-        }
-        pins = self.root / "pins.json"
-        pins.write_text(json.dumps(trust))
+        pins = self.write_origin_pins()
         expected_tools = release_tool_digests()
         wrong_source = {**source(), "tree": "0" * 40}
         with patch("release_artifacts.native_fence") as fence:

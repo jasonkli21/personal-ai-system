@@ -245,16 +245,21 @@ def test_client_context_is_non_authoritative_and_only_selected_fields_are_disclo
     assert item.payload.value == "compact"
 
 
-def test_conversation_wrapper_projects_only_requested_fields_from_active_branch():
+def _local_context(request_id):
     registry = default_application_registry()
     application = registry.registration("personal_ai")
-    scope = RequestScope(owner_id="local", request_id="request-1", application_id="personal_ai")
+    scope = RequestScope(owner_id="local", request_id=request_id, application_id="personal_ai")
     context = ApplicationContextRequest(
         definition=application.definition,
         scope=scope,
         context_provider_capabilities=application.context_providers,
         tool_capabilities=application.tools,
     )
+    return scope, context
+
+
+def test_conversation_wrapper_projects_only_requested_fields_from_active_branch():
+    scope, context = _local_context("request-1")
     messages, _ = _conversation_history(2)
     coordinator = ContextProviderCoordinator(
         {"conversation_history": ConversationContextProviderFactory()}
@@ -279,15 +284,7 @@ def test_conversation_wrapper_projects_only_requested_fields_from_active_branch(
 
 
 def test_failed_assistant_content_cannot_be_reinjected_by_conversation_provider():
-    registry = default_application_registry()
-    application = registry.registration("personal_ai")
-    scope = RequestScope(owner_id="local", request_id="request-failed-turn", application_id="personal_ai")
-    context = ApplicationContextRequest(
-        definition=application.definition,
-        scope=scope,
-        context_provider_capabilities=application.context_providers,
-        tool_capabilities=application.tools,
-    )
+    _, context = _local_context("request-failed-turn")
     conversation_id = uuid4()
     prior_user = Message(
         id=uuid4(),
@@ -476,15 +473,7 @@ def test_summary_projection_omission_and_incompatible_branch_keep_history():
 
 
 def test_memory_wrapper_preserves_source_refs_without_disclosing_embeddings():
-    registry = default_application_registry()
-    application = registry.registration("personal_ai")
-    scope = RequestScope(owner_id="local", request_id="request-1", application_id="personal_ai")
-    context = ApplicationContextRequest(
-        definition=application.definition,
-        scope=scope,
-        context_provider_capabilities=application.context_providers,
-        tool_capabilities=application.tools,
-    )
+    scope, context = _local_context("request-1")
     source_message_id = uuid4()
     memory = Memory(
         id=uuid4(),
@@ -889,15 +878,7 @@ def test_summary_manifest_log_keeps_summary_identity_after_preparation(caplog):
 
 
 def test_memory_context_uses_assembler_eligibility_and_does_not_restore_excluded_records():
-    registry = default_application_registry()
-    application = registry.registration("personal_ai")
-    scope = RequestScope(owner_id="local", request_id="request-memory", application_id="personal_ai")
-    context = ApplicationContextRequest(
-        definition=application.definition,
-        scope=scope,
-        context_provider_capabilities=application.context_providers,
-        tool_capabilities=application.tools,
-    )
+    scope, context = _local_context("request-memory")
     ordinary = _memory_record(scope)
     derived = _derived_memory_record(scope)
     rejected = _memory_record(scope, content="I prefer imperial units.", status="rejected")
@@ -961,15 +942,7 @@ def test_memory_context_uses_assembler_eligibility_and_does_not_restore_excluded
 
 
 def test_research_wrapper_keeps_expiry_and_exact_source_attribution():
-    registry = default_application_registry()
-    application = registry.registration("personal_ai")
-    scope = RequestScope(owner_id="local", request_id="request-1", application_id="personal_ai")
-    context = ApplicationContextRequest(
-        definition=application.definition,
-        scope=scope,
-        context_provider_capabilities=application.context_providers,
-        tool_capabilities=application.tools,
-    )
+    scope, context = _local_context("request-1")
     passage = "Synthetic opening hours are 09:00 to 17:00."
     fingerprint = sha256(" ".join(passage.split()).encode()).hexdigest()
     session_id, query_id, observation_id, evidence_id = (uuid4() for _ in range(4))
@@ -1025,28 +998,8 @@ def test_research_wrapper_keeps_expiry_and_exact_source_attribution():
     assert item.source_refs[0].uri == "https://example.org/synthetic-hours"
 
 
-@pytest.mark.parametrize(
-    "override",
-    [
-        {"owner_id": "foreign-owner", "canonical_url": "https://foreign.example/owner"},
-        {"application_id": "travel", "canonical_url": "https://foreign.example/app"},
-        {"workspace_id": "foreign-workspace", "canonical_url": "https://foreign.example/workspace"},
-        {"session_id": uuid4(), "canonical_url": "https://foreign.example/session"},
-        {"status": "stale", "canonical_url": "https://foreign.example/stale"},
-    ],
-)
-def test_research_wrapper_rejects_foreign_or_unaccepted_observations(override):
-    registry = default_application_registry()
-    application = registry.registration("personal_ai")
-    scope = RequestScope(owner_id="local", request_id="request-research", application_id="personal_ai")
-    context = ApplicationContextRequest(
-        definition=application.definition,
-        scope=scope,
-        context_provider_capabilities=application.context_providers,
-        tool_capabilities=application.tools,
-    )
-    evidence, observations = _research_case(scope, observation_overrides=(override,))
-    result = ContextProviderCoordinator(
+def _prepare_research(scope, context, evidence, observations, *, fields):
+    return ContextProviderCoordinator(
         {"external_research": ResearchEvidenceContextProviderFactory()}
     ).prepare(
         context,
@@ -1054,7 +1007,7 @@ def test_research_wrapper_rejects_foreign_or_unaccepted_observations(override):
             ContextSelection(
                 provider_id="external_research",
                 operation="search",
-                fields=("passage",),
+                fields=fields,
                 max_results=1,
                 max_bytes=8_192,
                 timeout_seconds=1,
@@ -1066,21 +1019,29 @@ def test_research_wrapper_rejects_foreign_or_unaccepted_observations(override):
             evidence_records=((evidence, observations),),
         ),
     )
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"owner_id": "foreign-owner", "canonical_url": "https://foreign.example/owner"},
+        {"application_id": "travel", "canonical_url": "https://foreign.example/app"},
+        {"workspace_id": "foreign-workspace", "canonical_url": "https://foreign.example/workspace"},
+        {"session_id": uuid4(), "canonical_url": "https://foreign.example/session"},
+        {"status": "stale", "canonical_url": "https://foreign.example/stale"},
+    ],
+)
+def test_research_wrapper_rejects_foreign_or_unaccepted_observations(override):
+    scope, context = _local_context("request-research")
+    evidence, observations = _research_case(scope, observation_overrides=(override,))
+    result = _prepare_research(scope, context, evidence, observations, fields=("passage",))
     assert result.items == ()
     assert "foreign.example" not in str(result)
 
 
 @pytest.mark.parametrize("malformation", ["missing", "duplicate_observation", "duplicate_reference"])
 def test_research_wrapper_rejects_incomplete_or_ambiguous_observation_ids(malformation):
-    registry = default_application_registry()
-    application = registry.registration("personal_ai")
-    scope = RequestScope(owner_id="local", request_id="request-research", application_id="personal_ai")
-    context = ApplicationContextRequest(
-        definition=application.definition,
-        scope=scope,
-        context_provider_capabilities=application.context_providers,
-        tool_capabilities=application.tools,
-    )
+    scope, context = _local_context("request-research")
     evidence, observations = _research_case(
         scope,
         observation_overrides=({}, {}) if malformation == "duplicate_reference" else ({},),
@@ -1094,60 +1055,14 @@ def test_research_wrapper_rejects_incomplete_or_ambiguous_observation_ids(malfor
             update={"source_observation_ids": (observations[0].id, observations[0].id)}
         )
         observations = (observations[0],)
-    result = ContextProviderCoordinator(
-        {"external_research": ResearchEvidenceContextProviderFactory()}
-    ).prepare(
-        context,
-        (
-            ContextSelection(
-                provider_id="external_research",
-                operation="search",
-                fields=("passage",),
-                max_results=1,
-                max_bytes=8_192,
-                timeout_seconds=1,
-            ),
-        ),
-        ContextProviderInputs(
-            scope=scope,
-            application_context=context,
-            evidence_records=((evidence, observations),),
-        ),
-    )
+    result = _prepare_research(scope, context, evidence, observations, fields=("passage",))
     assert result.items == ()
 
 
 def test_research_wrapper_preserves_valid_multi_source_attribution_in_order():
-    registry = default_application_registry()
-    application = registry.registration("personal_ai")
-    scope = RequestScope(owner_id="local", request_id="request-research", application_id="personal_ai")
-    context = ApplicationContextRequest(
-        definition=application.definition,
-        scope=scope,
-        context_provider_capabilities=application.context_providers,
-        tool_capabilities=application.tools,
-    )
+    scope, context = _local_context("request-research")
     evidence, observations = _research_case(scope, observation_overrides=({}, {}))
-    result = ContextProviderCoordinator(
-        {"external_research": ResearchEvidenceContextProviderFactory()}
-    ).prepare(
-        context,
-        (
-            ContextSelection(
-                provider_id="external_research",
-                operation="search",
-                fields=("passage", "expires_at"),
-                max_results=1,
-                max_bytes=8_192,
-                timeout_seconds=1,
-            ),
-        ),
-        ContextProviderInputs(
-            scope=scope,
-            application_context=context,
-            evidence_records=((evidence, observations),),
-        ),
-    )
+    result = _prepare_research(scope, context, evidence, observations, fields=("passage", "expires_at"))
     item = result.items[0]
     assert tuple(ref.reference_id for ref in item.source_refs) == tuple(
         str(observation.id) for observation in observations

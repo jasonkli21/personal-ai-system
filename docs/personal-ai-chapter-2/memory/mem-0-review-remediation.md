@@ -3,7 +3,7 @@
 Date: 2026-10-29. Implementation/evaluation base revision:
 `987bba5f6479791b54ac626d9959b1b39e23fbb3`; all checks below ran with the
 remediation source present in a dirty tree. The independent report is preserved
-unchanged at [`mem-0-independent-review.md`](mem-0-independent-review.md). This
+unchanged at [`mem-0-independent-review.md`](https://github.com/jasonkli21/personal-ai-system/blob/5b8fd6ebed04141cb064c7dae40d9d1a527784df/docs/personal-ai-chapter-2/memory/mem-0-independent-review.md). This
 document records the implementation response; it is not a new independent review
 or acceptance sign-off.
 

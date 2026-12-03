@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from context_map import (
-    ROOT, entrypoint_exists, impact, load_registry, scope, tracked_paths, validate,
+    ROOT, entrypoint_exists, entrypoint_location, impact, load_registry, scope, tracked_paths, validate,
 )
 from inventory import local_git, pas_inventory, resolve_revision
 
@@ -86,6 +86,21 @@ class ContextMapTests(unittest.TestCase):
         self.assertTrue(entrypoint_exists(service, "worker.py", "Service.select"))
         self.assertFalse(entrypoint_exists(service, "worker.py", "Other.select"))
         self.assertFalse(entrypoint_exists(service, "worker.py", "Service.fake"))
+
+    def test_entrypoint_location_includes_decorator_and_requires_class_owner(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "worker.py").write_text(
+                "class Service:\n    @decorator\n    def handle(self):\n        pass\n"
+            )
+            self.assertEqual(
+                entrypoint_location(root, "worker.py::Service.handle"),
+                "worker.py::Service.handle (lines 2-4)",
+            )
+            self.assertEqual(
+                entrypoint_location(root, "worker.py::Other.handle"),
+                "worker.py::Other.handle (declaration missing)",
+            )
 
     def test_focused_backend_check_requires_a_runnable_test_path(self):
         capability = {**self.registry["auth"], "tests": ["backend/tests/conftest.py"]}

@@ -462,13 +462,13 @@ def _sse(payload):
     return b"data: " + json.dumps(payload).encode() + b"\n\n"
 
 
-async def _collect_stream(adapter):
+async def _collect_stream(adapter, *, max_output_tokens=20, timeout_seconds=3):
     return [
         event
         async for event in adapter.stream_events(
             [ChatMessage("user", "hello")],
             max_output_tokens=20,
-            timeout_seconds=3,
+            timeout_seconds=timeout_seconds,
             inference_context=_context(),
         )
     ]
@@ -675,19 +675,8 @@ def test_stream_line_and_event_caps_stop_before_sdk_parsing(monkeypatch):
         ),
     )
 
-    async def consume():
-        return [
-            event
-            async for event in adapter.stream_events(
-                [ChatMessage("user", "hello")],
-                max_output_tokens=10,
-                timeout_seconds=3,
-                inference_context=_context(),
-            )
-        ]
-
     with pytest.raises(LLMInvalidResponseError, match="size limit"):
-        asyncio.run(consume())
+        asyncio.run(_collect_stream(adapter, max_output_tokens=10))
 
 
 def test_total_stream_cap_stops_many_small_events_before_sdk_parsing(monkeypatch):
@@ -706,19 +695,8 @@ def test_total_stream_cap_stops_many_small_events_before_sdk_parsing(monkeypatch
         ),
     )
 
-    async def consume():
-        return [
-            event
-            async for event in adapter.stream_events(
-                [ChatMessage("user", "hello")],
-                max_output_tokens=10,
-                timeout_seconds=3,
-                inference_context=_context(),
-            )
-        ]
-
     with pytest.raises(LLMInvalidResponseError, match="size limit"):
-        asyncio.run(consume())
+        asyncio.run(_collect_stream(adapter, max_output_tokens=10))
 
 
 def test_external_provider_preflight_blocks_dispatch_and_structured_capability():
@@ -955,19 +933,8 @@ def test_stream_deadline_closes_a_reader_blocked_after_done(provider):
         async_mode=True,
     )
 
-    async def collect():
-        return [
-            event
-            async for event in adapter.stream_events(
-                [ChatMessage("user", "hello")],
-                max_output_tokens=20,
-                timeout_seconds=0.1,
-                inference_context=_context(),
-            )
-        ]
-
     with pytest.raises(LLMTimeoutError):
-        asyncio.run(collect())
+        asyncio.run(_collect_stream(adapter, timeout_seconds=0.1))
     assert source.closed
 
 
@@ -1143,19 +1110,8 @@ def test_async_generation_transport_fences_sdk_replay(monkeypatch):
         async_transport_factory=lambda: httpx.MockTransport(unavailable),
     )
 
-    async def consume():
-        return [
-            event
-            async for event in adapter.stream_events(
-                [ChatMessage("user", "hello")],
-                max_output_tokens=10,
-                timeout_seconds=2,
-                inference_context=_context(),
-            )
-        ]
-
     with pytest.raises(LLMUnavailableError):
-        asyncio.run(consume())
+        asyncio.run(_collect_stream(adapter, max_output_tokens=10, timeout_seconds=2))
     assert len(calls) == 1
 
 
@@ -1299,19 +1255,8 @@ def test_async_generation_status_failures_make_one_physical_send(provider, statu
         async_mode=True,
     )
 
-    async def consume():
-        return [
-            event
-            async for event in adapter.stream_events(
-                [ChatMessage("user", "hello")],
-                max_output_tokens=10,
-                timeout_seconds=2,
-                inference_context=_context(),
-            )
-        ]
-
     with pytest.raises(error_type) as raised:
-        asyncio.run(consume())
+        asyncio.run(_collect_stream(adapter, max_output_tokens=10, timeout_seconds=2))
     assert len(calls) == 1
     assert "private provider detail" not in str(raised.value)
 
@@ -1341,20 +1286,9 @@ def test_async_transport_failures_make_one_physical_send(provider, exception_typ
         async_mode=True,
     )
 
-    async def consume():
-        return [
-            event
-            async for event in adapter.stream_events(
-                [ChatMessage("user", "hello")],
-                max_output_tokens=10,
-                timeout_seconds=2,
-                inference_context=_context(),
-            )
-        ]
-
     expected = LLMTimeoutError if exception_type is httpx.ReadTimeout else LLMUnavailableError
     with pytest.raises(expected) as raised:
-        asyncio.run(consume())
+        asyncio.run(_collect_stream(adapter, max_output_tokens=10, timeout_seconds=2))
     assert len(calls) == 1
     assert not late_clients
     assert "private transport detail" not in str(raised.value)

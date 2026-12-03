@@ -7,7 +7,7 @@ implementation prompt and companion plan required independent MEM-0 v2
 acceptance and disposition of the full-suite failure before MEM-1 work.
 
 No new independent acceptance record was present. The
-[original review](../personal-ai-chapter-2/memory/mem-0-independent-review.md)
+[original review](https://github.com/jasonkli21/personal-ai-system/blob/5b8fd6ebed04141cb064c7dae40d9d1a527784df/docs/personal-ai-chapter-2/memory/mem-0-independent-review.md)
 requires independent re-verification, and the
 [remediation](../personal-ai-chapter-2/memory/mem-0-review-remediation.md)
 explicitly leaves it open. The user then instructed “continue without

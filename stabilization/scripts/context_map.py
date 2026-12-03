@@ -88,21 +88,27 @@ def scope(registry, tracked, task=None, layers=(), *, all_layers=False, focused=
     ]
 
 
+def python_declaration(blob, symbol):
+    declarations = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+    body = ast.parse(blob).body
+    owners, _, member = symbol.rpartition(".")
+    if owners:
+        for owner in owners.split("."):
+            match = next(
+                (node for node in body if isinstance(node, ast.ClassDef) and node.name == owner),
+                None,
+            )
+            if match is None:
+                return None
+            body = match.body
+    return next(
+        (node for node in body if isinstance(node, declarations) and node.name == member), None
+    )
+
+
 def entrypoint_exists(blob, path, symbol):
     if path.endswith(".py"):
-        declarations = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
-        body = ast.parse(blob).body
-        owners, _, member = symbol.rpartition(".")
-        if owners:
-            for owner in owners.split("."):
-                match = next(
-                    (node for node in body if isinstance(node, ast.ClassDef) and node.name == owner),
-                    None,
-                )
-                if match is None:
-                    return False
-                body = match.body
-        return any(isinstance(node, declarations) and node.name == member for node in body)
+        return python_declaration(blob, symbol) is not None
     if path.endswith((".ts", ".tsx")):
         # This recognizes standalone exported declarations, not arbitrary TS syntax.
         source = re.sub(r"/\*.*?\*/", "", blob.decode("utf-8"), flags=re.DOTALL)
@@ -287,7 +293,18 @@ def impact(root, registry, base, head):
     }
 
 
-def print_route(route):
+def entrypoint_location(root, target):
+    path, _, symbol = target.partition("::")
+    if not symbol or not path.endswith(".py"):
+        return target
+    node = python_declaration((root / path).read_bytes(), symbol)
+    if node is None:
+        return f"{target} (declaration missing)"
+    start = min((item.lineno for item in node.decorator_list), default=node.lineno)
+    return f"{target} (lines {start}-{node.end_lineno})"
+
+
+def print_route(route, locations=False):
     print(f"{route['id']} — {route['summary']}")
     for label, field in (
         ("Start", "entrypoints"),
@@ -297,7 +314,10 @@ def print_route(route):
         ("Read", "contracts"),
         ("Make targets", "checks"),
     ):
-        print(f"{label}: {', '.join(route.get(field, []))}")
+        targets = route.get(field, [])
+        if locations and field == "entrypoints":
+            targets = [entrypoint_location(ROOT, target) for target in targets]
+        print(f"{label}: {', '.join(targets)}")
     args = route["verification"]["backend_test_args"]
     if args:
         print(f"Start tests: make backend-test-focused BACKEND_TEST_ARGS={args[0]}")
@@ -348,7 +368,9 @@ def main():
     modes.add_parser("list", help="list capability IDs")
     show = modes.add_parser("show", help="show implementation, contracts and tests")
     show.add_argument("task", choices=sorted(registry))
-    show.add_argument("--json", action="store_true")
+    output = show.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true")
+    output.add_argument("--locations", action="store_true", help="show Python declaration ranges")
     search = modes.add_parser("scope", help="list tracked paths for targeted search")
     search.add_argument("task", nargs="?", choices=sorted(registry))
     search.add_argument("--focused", action="store_true", help="omit neighbor subtrees")
@@ -373,7 +395,7 @@ def main():
             if args.json:
                 print(json.dumps(result, sort_keys=True))
             else:
-                print_route(result)
+                print_route(result, locations=args.locations)
         elif args.mode == "scope":
             layers = [layer for layer in LAYERS if getattr(args, layer)]
             paths = scope(
