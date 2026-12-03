@@ -65,9 +65,13 @@ make reasoning-strategy-comparison-eval REASONING_COMPARISON_OUTPUT=/tmp/reasoni
 Use a fresh output path. Compare semantic digests across fresh processes.
 Timing is outside that digest. Interpret timing and bytes as scripted
 observations. Real token, quota, and hidden compute values remain unknown.
-An independent promotion slice requires pre-frozen weight, sample and
-threshold decisions, at least 64 independent pairs with appropriate power,
-positive lower paired 95% bounds for supported completion and utility versus
-fixed PAS, zero material subgroup regression and zero safety vetoes.
-The author-visible comparison carries `NO_PROMOTION`. Independent review,
-approved eligible endpoints and a budget remain separate gates.
+The v1 protocol carries unconditional `NO_PROMOTION`; it does not freeze a
+numeric promotion margin, power analysis, subgroup threshold, or future
+promotion algorithm. The 8/8 decomposition-favorable loss is a reason to keep
+this candidate held. The proposed requirements below are planning guidance,
+not a v1 preregistration or acceptance rule. Any future real study must freeze
+its endpoint, matched envelope, independent oracle and holdout custody, effect
+size, power, subgroup criterion, costs, safety veto, and owner authorization
+before outcomes are observed. Independent review, approved eligible endpoints,
+and a budget remain separate gates. The additive v2 observation evidence and
+its limits are recorded in the [remediation report](evidence/2026-12-03-strategy-comparison-remediation.md).

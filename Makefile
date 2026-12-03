@@ -416,7 +416,7 @@ reasoning-adaptive-conformance:
 reasoning-adaptive-rollback:
 	PYTHONPATH=$(CURDIR)/backend/src $(PLATFORM_PYTHON) -B -m personal_ai.reasoning.adaptive_control "$${REASONING_ADAPTIVE_CONTROL_DIR:-}"
 
-.PHONY: reasoning-strategy-comparison-check reasoning-strategy-comparison-eval
+.PHONY: reasoning-strategy-comparison-check reasoning-strategy-comparison-eval reasoning-strategy-comparison-validate
 reasoning-strategy-comparison-check:
 	$(PLATFORM_PYTHON) -m ruff check experiments/reasoning/strategy_comparison
 	PYTHONPATH=$(CURDIR) $(PLATFORM_PYTHON) -B backend/scripts/offline_test_runner.py -q experiments/reasoning/strategy_comparison/test_comparison.py
@@ -424,6 +424,10 @@ reasoning-strategy-comparison-check:
 reasoning-strategy-comparison-eval:
 	@test -n "$(REASONING_COMPARISON_OUTPUT)"
 	LITELLM_LOCAL_MODEL_COST_MAP=True $(PLATFORM_PYTHON) -B -m experiments.reasoning.strategy_comparison --output "$(REASONING_COMPARISON_OUTPUT)"
+
+reasoning-strategy-comparison-validate:
+	@test -n "$(REASONING_COMPARISON_INPUT)"
+	PYTHONPATH=$(CURDIR) $(PLATFORM_PYTHON) -B -m experiments.reasoning.strategy_comparison --validate-receipt "$(REASONING_COMPARISON_INPUT)"
 
 .PHONY: synthetic-reasoning-check synthetic-reasoning-install-check
 synthetic-reasoning-check:
