@@ -6,6 +6,17 @@ import type { Message } from "../../../src/lib/api/conversations";
 import type { PreparedExternalTurn } from "../../../src/lib/api/external-turns";
 import type { FederationChoiceOption } from "../../../src/lib/api/external-turns";
 
+function freshPairing() {
+  return {
+    caller_id: "caller-1",
+    audience: "audience-1",
+    connection_id: "connection-1",
+    connection_revision: 1,
+    expires_at: Math.floor(Date.now() / 1000) + 300,
+    caller_authorization: "a".repeat(48),
+  };
+}
+
 const target: Message = {
   id: "answer-1",
   conversation_id: "conversation-1",
@@ -509,14 +520,7 @@ describe("continuation sidecar", () => {
       capabilities: ["streaming"],
       maximum_sensitivity: "sensitive",
     };
-    const pairing = {
-      caller_id: "caller-1",
-      audience: "audience-1",
-      connection_id: "connection-1",
-      connection_revision: 1,
-      expires_at: Math.floor(Date.now() / 1000) + 300,
-      caller_authorization: "a".repeat(48),
-    };
+    const pairing = freshPairing();
     const connection = {
       connection_id: "connection-1",
       state: "connected",
@@ -577,14 +581,7 @@ describe("continuation sidecar", () => {
   });
 
   it("shows local recovery steps when the paired account lacks plan-use permission", async () => {
-    const pairing = {
-      caller_id: "caller-1",
-      audience: "audience-1",
-      connection_id: "connection-1",
-      connection_revision: 1,
-      expires_at: Math.floor(Date.now() / 1000) + 300,
-      caller_authorization: "a".repeat(48),
-    };
+    const pairing = freshPairing();
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url === "/api/conversations/execution-options") {
@@ -634,14 +631,7 @@ describe("continuation sidecar", () => {
   });
 
   it("blocks connected preparation while the local bridge reports a current usage limit", async () => {
-    const pairing = {
-      caller_id: "caller-1",
-      audience: "audience-1",
-      connection_id: "connection-1",
-      connection_revision: 1,
-      expires_at: Math.floor(Date.now() / 1000) + 300,
-      caller_authorization: "a".repeat(48),
-    };
+    const pairing = freshPairing();
     const profile = {
       endpoint: { endpoint_profile_id: "fixture-local", profile_version: 1 },
       provider_id: "fixture_provider",
@@ -731,14 +721,7 @@ describe("continuation sidecar", () => {
   });
 
   it("keeps canceled connected output transient and lets the user switch back to automatic", async () => {
-    const pairing = {
-      caller_id: "caller-1",
-      audience: "audience-1",
-      connection_id: "connection-1",
-      connection_revision: 1,
-      expires_at: Math.floor(Date.now() / 1000) + 300,
-      caller_authorization: "a".repeat(48),
-    };
+    const pairing = freshPairing();
     const profile = {
       endpoint: { endpoint_profile_id: "chatgpt-plan", profile_version: 1 },
       provider_id: "openai_chatgpt_plan",

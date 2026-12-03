@@ -304,6 +304,19 @@ describe("Home", () => {
     expect(screen.queryByLabelText("Transient connected output")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel connected execution" }));
     await waitFor(() => expect(screen.queryByText("partial answer")).not.toBeInTheDocument());
+    await waitFor(() => {
+      const reads = fetchMock.mock.calls
+        .filter(([url]) => url === `/api/conversations/${conversation.id}`)
+        .map(([, init]) => ({
+          application: new Headers(init?.headers).get("X-Application-ID"),
+          cancelable: Boolean(init?.signal),
+        }));
+      expect(reads).toEqual([
+        { application: "personal_ai", cancelable: true },
+        { application: "personal_ai", cancelable: false },
+        { application: "personal_ai", cancelable: false },
+      ]);
+    });
   });
 
   it("aborts an active request when the chat unmounts", async () => {

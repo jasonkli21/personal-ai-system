@@ -7,7 +7,7 @@ import { attributionLabel } from "../features/chat/attribution-label";
 import { ContinuationSidecar } from "../features/chat/continuation-sidecar/ContinuationSidecar";
 import { ApiError, type ApplicationScopeRequest } from "../lib/api/common";
 import type { ApplicationLaunchContext } from "../lib/api/external-turns";
-import { conversationEndpoints, type Message, type StreamHandlers } from "../lib/api/conversations";
+import { conversationEndpoints, type ConversationDetail, type Message, type StreamHandlers } from "../lib/api/conversations";
 import styles from "./page.module.css";
 
 function readableError(error: unknown) {
@@ -57,6 +57,13 @@ export default function Home() {
     };
   }, []);
 
+  function finishOpening(detail: ConversationDetail) {
+    setEditingMessage(null);
+    setContinuationTarget(null);
+    dispatch({ type: "opened", detail });
+    mainHeading.current?.focus();
+  }
+
   async function openConversation(id: string) {
     if (activeNavigation.current || activeStream.current) return;
     const controller = new AbortController();
@@ -64,11 +71,7 @@ export default function Home() {
     dispatch({ type: "request-started", requestState: "opening" });
     try {
       const detail = await conversationEndpoints.get(id, controller.signal);
-      if (controller.signal.aborted) return;
-      setEditingMessage(null);
-      setContinuationTarget(null);
-      dispatch({ type: "opened", detail });
-      mainHeading.current?.focus();
+      if (!controller.signal.aborted) finishOpening(detail);
     } catch (error) {
       if (!controller.signal.aborted) dispatch({ type: "failed", error: readableError(error) });
     } finally {
@@ -87,11 +90,7 @@ export default function Home() {
       dispatch({ type: "list-loaded", conversations: [conversation, ...state.conversations] });
       dispatch({ type: "request-started", requestState: "opening" });
       const detail = await conversationEndpoints.get(conversation.id, controller.signal);
-      if (controller.signal.aborted) return;
-      setEditingMessage(null);
-      setContinuationTarget(null);
-      dispatch({ type: "opened", detail });
-      mainHeading.current?.focus();
+      if (!controller.signal.aborted) finishOpening(detail);
     } catch (error) {
       if (!controller.signal.aborted) dispatch({ type: "failed", error: readableError(error) });
     } finally {
@@ -99,10 +98,14 @@ export default function Home() {
     }
   }
 
-  async function refreshConversation(conversationId: string, signal: AbortSignal) {
+  async function refreshConversation(
+    conversationId: string,
+    signal?: AbortSignal,
+    scope?: ApplicationScopeRequest,
+  ) {
     try {
-      const detail = await conversationEndpoints.get(conversationId, signal);
-      if (signal.aborted) return;
+      const detail = await conversationEndpoints.get(conversationId, signal, scope);
+      if (signal?.aborted) return;
       dispatch({ type: "opened", detail });
       dispatch({
         type: "list-loaded",
@@ -234,23 +237,12 @@ export default function Home() {
     }
   }
 
-  async function refreshCanonicalConversation(_messageId: string, scope: ApplicationScopeRequest) {
-    const conversationId = selectedId;
-    if (!conversationId) return;
-    try {
-      const detail = await conversationEndpoints.get(conversationId, undefined, scope);
-      dispatch({ type: "opened", detail });
-      dispatch({
-        type: "list-loaded",
-        conversations: state.conversations.map(item => item.id === conversationId ? detail.conversation : item),
-      });
-    } catch {
-      // Reopening the conversation refreshes canonical state.
-    }
+  async function refreshCanonicalConversation(scope: ApplicationScopeRequest) {
+    if (selectedId) await refreshConversation(selectedId, undefined, scope);
   }
 
   async function refreshAfterExternalSave(scope: ApplicationScopeRequest) {
-    if (selectedId) await refreshCanonicalConversation("", scope);
+    if (selectedId) await refreshCanonicalConversation(scope);
     setContinuationTarget(null);
   }
 
@@ -346,12 +338,12 @@ export default function Home() {
         target={continuationTarget}
         onClose={closeContinuation}
         onAutomatic={continueWithAutomatic}
-        onExternalPrepared={messageId => refreshCanonicalConversation(messageId, PERSONAL_AI_SCOPE)}
+        onExternalPrepared={() => refreshCanonicalConversation(PERSONAL_AI_SCOPE)}
         onExternalDelta={(messageId, delta) => dispatch({ type: "external-delta", messageId, delta })}
         onExternalCompleted={message => dispatch({ type: "stream-completed", message })}
         onExternalInterrupted={messageId => {
           dispatch({ type: "external-clear", messageId });
-          void refreshCanonicalConversation(messageId, PERSONAL_AI_SCOPE);
+          void refreshCanonicalConversation(PERSONAL_AI_SCOPE);
         }}
         onSaved={() => void refreshAfterExternalSave(PERSONAL_AI_SCOPE)}
       />}

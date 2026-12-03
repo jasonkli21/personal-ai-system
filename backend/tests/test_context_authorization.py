@@ -281,9 +281,8 @@ def test_unselected_payload_field_is_denied_from_model_input():
     )
 
 
-def test_denied_conversation_policy_fails_before_history_summary_and_counting():
-    context = _context(ApplicationContextPolicy(provider_policies=()))
-
+@pytest.fixture
+def observed_context_work():
     class Counter(FakeTokenCounter):
         calls = 0
 
@@ -298,8 +297,14 @@ def test_denied_conversation_policy_fails_before_history_summary_and_counting():
             self.calls += 1
             return super().compatible(**kwargs)
 
-    counter = Counter()
-    summaries = SummaryRepository()
+    return Counter(), SummaryRepository()
+
+
+def test_denied_conversation_policy_fails_before_history_summary_and_counting(
+    observed_context_work,
+):
+    context = _context(ApplicationContextPolicy(provider_policies=()))
+    counter, summaries = observed_context_work
     assembler = ContextAssembler(
         Settings(ai_provider="fake", ai_model="fake-model"), counter, summaries
     )
@@ -414,26 +419,11 @@ def test_explicit_source_access_without_model_disclosure_fails_before_fetch():
     assert source.calls == 0
 
 
-def test_context_assembler_denies_before_summary_or_counter_calls():
+def test_context_assembler_denies_before_summary_or_counter_calls(observed_context_work):
     source = Source()
     context = _context(_policy(sensitivity="restricted"))
 
-    class Counter(FakeTokenCounter):
-        calls = 0
-
-        def count(self, messages):
-            self.calls += 1
-            return super().count(messages)
-
-    class SummaryRepository(InMemorySummaryRepository):
-        calls = 0
-
-        def compatible(self, **kwargs):
-            self.calls += 1
-            return super().compatible(**kwargs)
-
-    counter = Counter()
-    summaries = SummaryRepository()
+    counter, summaries = observed_context_work
     assembler = ContextAssembler(
         Settings(
             ai_provider="fake", ai_model="fake-model", max_context_tokens=4_096,

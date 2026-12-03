@@ -462,6 +462,17 @@ def _sse(payload):
     return b"data: " + json.dumps(payload).encode() + b"\n\n"
 
 
+async def _collect_stream(adapter):
+    return [
+        event
+        async for event in adapter.stream_events(
+            [ChatMessage("user", "hello")],
+            max_output_tokens=20,
+            timeout_seconds=3,
+            inference_context=_context(),
+        )
+    ]
+
 @pytest.mark.parametrize("provider", ["gemini", "groq", "cloudflare_workers_ai"])
 def test_streaming_uses_sdk_and_preserves_terminal_and_usage(provider):
     body = _stream_payload(provider)
@@ -475,18 +486,7 @@ def test_streaming_uses_sdk_and_preserves_terminal_and_usage(provider):
         async_mode=True,
     )
 
-    async def collect():
-        return [
-            event
-            async for event in adapter.stream_events(
-                [ChatMessage("user", "hello")],
-                max_output_tokens=20,
-                timeout_seconds=3,
-                inference_context=_context(),
-            )
-        ]
-
-    events = asyncio.run(collect())
+    events = asyncio.run(_collect_stream(adapter))
     terminal = events[-1]
     assert terminal.kind == "terminal"
     assert terminal.metadata.status == "success"
@@ -511,18 +511,7 @@ def test_openai_stream_without_done_is_incomplete():
         async_mode=True,
     )
 
-    async def collect():
-        return [
-            event
-            async for event in adapter.stream_events(
-                [ChatMessage("user", "hello")],
-                max_output_tokens=20,
-                timeout_seconds=3,
-                inference_context=_context(),
-            )
-        ]
-
-    events = asyncio.run(collect())
+    events = asyncio.run(_collect_stream(adapter))
     assert events[-1].metadata.status == "incomplete"
 
     async def consume_text():
@@ -939,18 +928,7 @@ def test_chunked_streams_drain_to_eof_and_allow_split_done_and_usage(provider):
         async_mode=True,
     )
 
-    async def collect():
-        return [
-            event
-            async for event in adapter.stream_events(
-                [ChatMessage("user", "hello")],
-                max_output_tokens=20,
-                timeout_seconds=3,
-                inference_context=_context(),
-            )
-        ]
-
-    events = asyncio.run(collect())
+    events = asyncio.run(_collect_stream(adapter))
     terminal = events[-1]
     assert terminal.kind == "terminal"
     assert terminal.metadata.status == "success"
@@ -1016,19 +994,8 @@ def test_chunked_openai_stream_rejects_duplicate_or_trailing_data(provider, term
         async_mode=True,
     )
 
-    async def collect():
-        return [
-            event
-            async for event in adapter.stream_events(
-                [ChatMessage("user", "hello")],
-                max_output_tokens=20,
-                timeout_seconds=3,
-                inference_context=_context(),
-            )
-        ]
-
     with pytest.raises(LLMInvalidResponseError):
-        asyncio.run(collect())
+        asyncio.run(_collect_stream(adapter))
 
 
 @pytest.mark.parametrize("provider", ["gemini", "groq", "cloudflare_workers_ai"])
