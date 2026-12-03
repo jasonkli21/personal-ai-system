@@ -1,4 +1,4 @@
-# Phase 14 remediation follow-up — 2026-12-03
+# Release scorecard remediation follow-up — 2026-12-03
 
 **Disposition:** F14-001 is fixed and the feasible current-SDK hermetic witness
 is added. Release remains **NO_GO**; independent engineering acceptance remains
@@ -123,10 +123,10 @@ for the exact remediation commit. At **2026-12-03 15:04 UTC**, the workflow was
 | `backend-artifact-profiles (3.11)` | 144346073867 | SUCCESS |
 
 The macOS job had started but was incomplete at the observation time. The
-workflow attempt, native counters, and any later result must be read from the
-linked run; no result is inferred here. This follow-up is tied to the tested
-implementation commit above and does not claim to test its own documentation
-commit.
+linked run; no result is inferred at that timestamp. The exact run later
+completed successfully with all 11 jobs green. This confirms the implementation
+commit's repository checks; it does not change the external release holds or
+claim independent acceptance.
 
 ## Remaining F-row and profile dispositions
 
@@ -140,7 +140,7 @@ commit.
 | F06 | PARTIAL E1. Scorecard identity fix and current SDK typed synthetic witness pass locally; independent origin pins, native installed identity and accepted outputs remain absent. |
 | F07 | BLOCKED_UNVERIFIED E4; mixed-age deployed restore and physical erasure NOT_RUN. |
 | F08 | PASS_SCOPED E0 documentation; runtime remains partial and manual work remains available. |
-| F09 | Exact push run recorded above; release BLOCKED pending its final job result, independent review and owner decision. |
+| F09 | Exact push run recorded above completed successfully; release remains BLOCKED pending independent review and owner decisions. |
 
 All four release profiles remain `NO_GO`. Strict-free hosted APIs, SIWC,
 developer credits, paid fallback, deployed/cloud recovery, Health Assistant,

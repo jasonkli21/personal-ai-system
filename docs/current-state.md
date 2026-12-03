@@ -14,8 +14,8 @@ and identify the SDK, consumer contract, and validated receipt bytes. The
 current SDK also has a separate synthetic installed `ApplicationPlan` witness.
 These checks do not authenticate operator trust pins or establish native
 installed identity; the current and legacy preflights remain blocked, release
-is `NO_GO`, and independent acceptance is `PENDING`. See the [Phase 14
-remediation follow-up](context-inference-integration/evidence/2026-12-03-phase14-remediation-followup.md)
+is `NO_GO`, and independent acceptance is `PENDING`. See the [scorecard
+remediation follow-up](context-inference-integration/evidence/2026-12-03-release-scorecard-remediation-followup.md)
 for exact local evidence, CI state, and remaining holds.
 
 The shared dispatch review is complete for the isolated Travel and Health test compositions. Scoped E1 results, named native stores, final R7 checks and remaining release holds are in the [five-step reconciliation](context-inference-integration/evidence/2026-11-24-dispatch-reconciliation.md).
