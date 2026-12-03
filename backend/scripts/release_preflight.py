@@ -30,7 +30,7 @@ def main():
     revision = source()
     manifest = template(revision, args.profile, platform.python_version(), sdk=args.sdk)
     result = {
-        "schema": "release-preflight-v1",
+        "schema": "release-preflight-v2",
         "manifest": manifest,
         "checkout": checkout_state(),
         "scorecard": validate(manifest, expected=revision, trusted={}, receipts={}),

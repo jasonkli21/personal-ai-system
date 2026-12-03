@@ -1,10 +1,15 @@
 """Evidence cannot waive gates, forge observations or supply its own trust root."""
 
 import ast
+import contextlib
 import copy
+import io
+import json
+import tempfile
 import tomllib
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from release_profiles import (
     GATES,
@@ -16,6 +21,7 @@ from release_profiles import (
     template,
     validate,
 )
+from release_profiles import main as profiles_main
 
 SOURCE = {"commit": "a" * 40, "tree": "b" * 40}
 
@@ -90,6 +96,77 @@ class ProfileTest(unittest.TestCase):
         self.observe("validator", "FAIL")
         self.assertEqual(self.check()["candidate"], "FAIL")
 
+    def test_scorecard_binds_blocked_and_pass_results_to_sdk_and_manifest(self):
+        projections = {}
+        for sdk in ("0.1.0", "0.2.0"):
+            self.manifest = template(SOURCE.copy(), "offline_development", "3.11.13", sdk=sdk)
+            self.pins = {}
+            self.receipts = {}
+            blocked = self.check()
+            self.assertEqual(blocked["candidate"], "BLOCKED")
+            self.assertEqual(blocked["release"], "NO_GO")
+            self.assertEqual(blocked["independent_acceptance"], "PENDING")
+            self.assertEqual(blocked["sdk"], sdk)
+            self.assertEqual(blocked["contract"], "1.2.0")
+            self.assertEqual(blocked["manifest_sha256"], sha(canonical(self.manifest)))
+            self.assertTrue(all(case["receipt"] is None for case in blocked["cases"]))
+
+            for gate in OFFLINE:
+                self.observe(gate)
+            passed = self.check()
+            self.assertEqual(passed["schema"], "release-scorecard-v2")
+            self.assertEqual(passed["candidate"], "PASS")
+            self.assertEqual(passed["sdk"], sdk)
+            self.assertEqual(passed["manifest_sha256"], sha(canonical(self.manifest)))
+            self.assertEqual(passed["release"], "NO_GO")
+            self.assertEqual(passed["independent_acceptance"], "PENDING")
+            observed = {case["id"]: case for case in passed["cases"]}
+            for gate in OFFLINE:
+                self.assertEqual(observed[gate]["receipt"]["id"], gate)
+                self.assertEqual(observed[gate]["receipt"]["sha256"], self.pins[gate])
+            projections[sdk] = (blocked, passed)
+
+        self.assertNotEqual(
+            projections["0.1.0"][0]["manifest_sha256"],
+            projections["0.2.0"][0]["manifest_sha256"],
+        )
+        self.assertNotEqual(
+            projections["0.1.0"][1]["manifest_sha256"],
+            projections["0.2.0"][1]["manifest_sha256"],
+        )
+
+    def test_scorecard_cli_serializes_v2_identity(self):
+        manifest = template(SOURCE.copy(), "offline_development", "3.11.13")
+        with tempfile.TemporaryDirectory() as directory:
+            manifest_path = Path(directory) / "manifest.json"
+            manifest_path.write_bytes(canonical(manifest))
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with (
+                mock.patch(
+                    "sys.argv",
+                    [
+                        "release_profiles.py",
+                        str(manifest_path),
+                        "--expected-commit",
+                        SOURCE["commit"],
+                        "--expected-tree",
+                        SOURCE["tree"],
+                    ],
+                ),
+                contextlib.redirect_stdout(stdout),
+                contextlib.redirect_stderr(stderr),
+            ):
+                exit_code = profiles_main()
+
+        scorecard = json.loads(stdout.getvalue())
+        self.assertEqual(exit_code, 3)
+        self.assertEqual(scorecard["schema"], "release-scorecard-v2")
+        self.assertEqual(scorecard["sdk"], manifest["sdk"])
+        self.assertEqual(scorecard["contract"], manifest["contract"])
+        self.assertEqual(scorecard["manifest_sha256"], sha(canonical(manifest)))
+        self.assertEqual(scorecard["release"], "NO_GO")
+        self.assertEqual(scorecard["independent_acceptance"], "PENDING")
+
     def test_receipt_output_hashes_are_not_artifact_origin_verification(self):
         for gate in OFFLINE:
             self.observe(gate)
@@ -119,6 +196,13 @@ class ProfileTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "stale_receipt"):
             self.check()
 
+        self.manifest = template(SOURCE.copy(), "offline_development", "3.11.13", sdk="0.1.0")
+        self.observe("validator")
+        self.manifest["sdk"] = "0.2.0"
+        with self.assertRaisesRegex(ValueError, "stale_receipt"):
+            self.check()
+
+        self.manifest["sdk"] = "0.1.0"
         legacy_receipt = read_json(self.receipts["validator"])
         del legacy_receipt["sdk"]
         self.receipts["validator"] = canonical(legacy_receipt)

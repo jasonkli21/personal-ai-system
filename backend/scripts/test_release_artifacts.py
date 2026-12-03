@@ -28,6 +28,7 @@ from release_artifacts import (
 )
 from release_preflight import main as preflight
 from release_process import bounded_run
+from release_profiles import canonical, sha
 
 
 class ArtifactTest(unittest.TestCase):
@@ -256,7 +257,14 @@ class ArtifactTest(unittest.TestCase):
                 redirect_stdout(io.StringIO()) as output,
             ):
                 self.assertEqual(preflight(), expected_exit)
-            self.assertEqual(json.loads(output.getvalue())["scorecard"]["release"], "NO_GO")
+            result = json.loads(output.getvalue())
+            self.assertEqual(result["schema"], "release-preflight-v2")
+            scorecard = result["scorecard"]
+            self.assertEqual(scorecard["schema"], "release-scorecard-v2")
+            self.assertEqual(scorecard["sdk"], result["manifest"]["sdk"])
+            self.assertEqual(scorecard["contract"], result["manifest"]["contract"])
+            self.assertEqual(scorecard["manifest_sha256"], sha(canonical(result["manifest"])))
+            self.assertEqual(scorecard["release"], "NO_GO")
         with (
             patch("sys.argv", ["release-preflight", "--measure-synthetic"]),
             patch("release_preflight.bounded_run", side_effect=RuntimeError("control unavailable")),

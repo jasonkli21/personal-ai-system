@@ -14,6 +14,17 @@ install/local task, E3 live account, E4 deployment/recovery and E5 longitudinal
 utility. Higher tiers do not automatically substitute for a differently scoped
 operation or source. NOT_APPLICABLE is allowed only outside the selected profile.
 
+The validator emits `release-scorecard-v2`. Its SDK and consumer contract fields
+identify the package and protocol under review, and `manifest_sha256` is the
+SHA256 of the complete canonical manifest. Each observed gate includes its
+receipt ID and validated receipt-byte SHA256; unobserved gates have no receipt.
+These values make copied projections distinguishable and bind each projection
+to its input. They do not authenticate the manifest, the caller's trust pins,
+the operator, or the receipt's author-reported output artifact digests. Historical
+`release-scorecard-v1` records remain unchanged; current output uses v2.
+The containing preflight envelope is correspondingly versioned as
+`release-preflight-v2`; historical v1 snapshots are not rewritten.
+
 | Profile | Mandatory evidence | Current decision |
 | --- | --- | --- |
 | `offline_development` | Inventory, validator, immutable history, public protocol, canonical source and attempt safety | Local synthetic development only; candidate evidence available, independent acceptance pending, release NO_GO |

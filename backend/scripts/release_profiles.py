@@ -228,6 +228,11 @@ def validate(manifest, *, expected, trusted, receipts, review_pin=None):
                 "owner": owner,
                 "mandatory": applicable,
                 "observed": observed,
+                "receipt": (
+                    {"id": case["artifact"], "sha256": trusted[case["artifact"]]}
+                    if status in {"PASS", "FAIL"}
+                    else None
+                ),
                 "reason": "observed-result"
                 if status in {"PASS", "FAIL"}
                 else "outside-profile"
@@ -252,9 +257,14 @@ def validate(manifest, *, expected, trusted, receipts, review_pin=None):
     failures = any(c["status"] == "FAIL" for c in score if c["mandatory"])
     complete = all(c["status"] == "PASS" for c in score if c["mandatory"])
     return {
-        "schema": "release-scorecard-v1",
+        "schema": "release-scorecard-v2",
         "source": expected,
         "profile": profile,
+        "contract": manifest["contract"],
+        "sdk": manifest["sdk"],
+        # Bind the projection to canonical manifest content. This does not
+        # authenticate the manifest or the caller's externally supplied pins.
+        "manifest_sha256": sha(canonical(manifest)),
         "candidate": "FAIL" if failures else "PASS" if complete else "BLOCKED",
         "release": "NO_GO",
         "independent_acceptance": "PENDING",
