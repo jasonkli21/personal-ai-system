@@ -1,6 +1,6 @@
 # Application context provider contract
 
-**OFFLINE WITNESS / NOT DEPLOYED.** The in-memory test composition exercises this bounded protocol with synthetic applications. Live application integration, credential issuance, and network transport remain proposals. See the [verification record](evidence/2026-11-17-synthetic-application-context.md) for the exact scope.
+**OFFLINE WITNESS / NOT DEPLOYED.** The in-memory test composition exercises this bounded protocol with synthetic applications. Live application integration, credential issuance, and network transport remain proposals. See the [verification record](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/context-inference-integration/evidence/2026-11-17-synthetic-application-context.md) for the exact scope.
 
 ## Trust boundaries and principals
 

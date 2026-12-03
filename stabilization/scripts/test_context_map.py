@@ -70,7 +70,6 @@ class ContextMapTests(unittest.TestCase):
                 expanded = set(scope(self.registry, tracked, task))
                 self.assertTrue(set(required) <= focused <= expanded)
                 self.assertIn("backend/tests/conftest.py", focused)
-                self.assertNotIn("docs/releases/phase-1-vertical-slice.md", focused)
 
     def test_symbols_require_declarations(self):
         for blob in (

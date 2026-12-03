@@ -56,5 +56,5 @@ budget summaries are not reassigned.
 Offline tests verify chat schema preservation, audit separation, idempotent
 replay and refusal before writes for unsupported aggregates. No Firestore
 project, emulator, backup or real migration was accessed. See the
-[repository review](repository-review-2026-10-03.md) for the original defects
+[repository review](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/repository-review-2026-10-03.md) for the original defects
 and remaining migration acceptance work.

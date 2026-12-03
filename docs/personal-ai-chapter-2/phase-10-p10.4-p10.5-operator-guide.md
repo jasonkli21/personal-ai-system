@@ -7,7 +7,7 @@
 
 Status: implementation tooling exists; the commands below are not evidence that
 the source inventory, target engines, cloud permissions, or strict-$0 fit have
-been verified for a real account. See the [implementation evidence](phase-10-p10.4-p10.5-implementation-evidence.md).
+been verified for a real account. See the [implementation evidence](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/personal-ai-chapter-2/phase-10-p10.4-p10.5-implementation-evidence.md).
 
 ## Local emulator rehearsal
 

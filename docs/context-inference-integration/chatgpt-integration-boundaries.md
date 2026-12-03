@@ -4,7 +4,7 @@
 
 ## Read direction: ChatGPT to PAS protected MCP
 
-The [synthetic read-only adapter](../../adapters/mcp_context/README.md) targets stateless Streamable HTTP revision `2026-07-28`. Its default profile omits `url` from both schemas. Search returns at most ten `{id, title}` objects. Fetch returns `id`, `title`, `text`, `source`, `revision`, `observed_at`, and `fresh_until`. The resource validates the exact issuer, audience, client and `context:read` scope. Access also requires a separate `chatgpt-mcp` grant. Structured and text content encode the same projection under one serialized result limit. Independent E1 acceptance is pending. [Baseline synthetic verification](evidence/2026-11-18-synthetic-context-mcp.md)
+The [synthetic read-only adapter](../../adapters/mcp_context/README.md) targets stateless Streamable HTTP revision `2026-07-28`. Its default profile omits `url` from both schemas. Search returns at most ten `{id, title}` objects. Fetch returns `id`, `title`, `text`, `source`, `revision`, `observed_at`, and `fresh_until`. The resource validates the exact issuer, audience, client and `context:read` scope. Access also requires a separate `chatgpt-mcp` grant. Structured and text content encode the same projection under one serialized result limit. Independent E1 acceptance is pending. [Baseline synthetic verification](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/context-inference-integration/evidence/2026-11-18-synthetic-context-mcp.md)
 
 The same protected core can serve separate synthetic Claude and Gemini compositions with URL-free tools, distinct resources and clients, and exact `claude-mcp` and `gemini-mcp` grants. Their eligibility is synthetic only. Tests use the pinned SDK and existing PAS fixture authority without an installed client or provider account. [Host isolation verification](evidence/2026-11-29-outbound-context-host-isolation.md) The separately enabled Claude and Gemini candidates also exercise authenticated `2025-11-25` Streamable HTTP offline. [Native preview and release boundary](native-context-preview.md)
 
@@ -45,7 +45,7 @@ Any future provider send checks source, grant and recipient at preparation and j
 
 | Capability | Status | Minimum next evidence |
 | --- | --- | --- |
-| Synthetic source projection into PAS | Private fixture implemented with maintainer entry acceptance | Independent review of the [authorization and assembly evidence](evidence/2026-11-17-synthetic-application-context.md) |
+| Synthetic source projection into PAS | Private fixture implemented with maintainer entry acceptance | Independent review of the [authorization and assembly evidence](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/context-inference-integration/evidence/2026-11-17-synthetic-application-context.md) |
 | Protected ChatGPT-facing MCP | Synthetic E1 implemented, awaiting independent acceptance. Installed E2 `BLOCKED_UNVERIFIED`. | Independent review of the exact synthetic candidate. Installed client, real registration and issuer, audience/scope checks, and live isolation and citation evidence for external use. |
 | Manual ChatGPT snapshot | Proposed, recipient-grant gated | Preview/recheck, copy warning and independent disclosure review |
 | User-controlled local SIWC | `BLOCKED_UNVERIFIED` | Exact app/user/workspace/host approval; provider eligibility, credits, serializer and usage evidence |

@@ -84,7 +84,7 @@ Source generation 2 binds the same v2 cases, scorer, rubric, thresholds and
 optional consumers to the current core source. The earlier locks, manifest,
 measurement reports and non-promotion decision are preserved. The exact
 source/revision and runtime checks remain strict. See the
-[implementation receipt](../harness-excellence/2026-11-03-implementation.md)
+[implementation receipt](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/harness-excellence/2026-11-03-implementation.md)
 for verification and native-fence status.
 
 ## Source generation 3 · 2026-11-03

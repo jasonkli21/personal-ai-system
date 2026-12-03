@@ -59,4 +59,4 @@ The separate selected-pair SSE fixture exercises actual Gemini SSE parsing.
 - With separate authorization, validate the actual count/generate/stream wire on a compliant account using public synthetic inputs. Validate exact model revision, counting semantics, output/thought accounting, provider 429 behavior, durable original-key replay, cancellation, recovery and a zero-charge record.
 - Require independent source and installed acceptance before enabling external inference. Groq and Workers AI need authoritative same-serializer preflight counts before they can enter normal selection. Workers AI also needs a verified model/account neuron reservation contract.
 
-[Verification and provider references](evidence/2026-11-30-strict-free-inference.md)
+[Verification and provider references](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/context-inference-integration/evidence/2026-11-30-strict-free-inference.md)

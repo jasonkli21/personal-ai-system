@@ -13,7 +13,7 @@ See the [case ledger](pi-8-verification.json) for individual evidence thresholds
 | Disposable PostgreSQL/pgvector and DynamoDB | Blocked | Docker absent. Obtain approved local image IDs, disposable context and native fence. [PI-7 runbook](pi-7-operations-runbook.md) |
 | Static cloud plan | Approved for static inspection | Apply refused. Eight bindings remain unverified. |
 | Hosted, live model/search, paid, personal data, physical deletion and recovery | No-go | Require reviewed identity, network, account caps, vendor terms, native restore, erasure and independent acceptance. |
-| PI-0–4 and PI-7 release | Pending predecessor acceptance | PI-0–4 formal acceptance remains open. PI-7 stays changes_required. [PI-7 remediation](pi-7-review-remediation-2026-11-03.md) |
+| PI-0–4 and PI-7 release | Pending predecessor acceptance | PI-0–4 formal acceptance remains open. PI-7 stays changes_required. [PI-7 remediation](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/platform-independence/pi-7-review-remediation-2026-11-03.md) |
 | PI-8 release acceptance | Pending independent review | This assessment records same-session evidence. |
 
 ## Trust boundaries and attack cases

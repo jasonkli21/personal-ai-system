@@ -146,8 +146,8 @@ agent lift.
 No safe source-fence compaction was available without a durable issuer
 watermark or versioned namespace epoch. The 1,024-row fence limit and permanent
 replay tombstones are therefore an explicit production blocker documented in
-the [capacity follow-up](mem-1-tombstone-capacity-follow-up.md). Both knowledge
+the [capacity follow-up](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/memory/mem-1-tombstone-capacity-follow-up.md). Both knowledge
 flags remain false by default. No production issuer, recoverable distributed
 lease, public mutation path, application-grant adapter or cloud deletion path
-was added. See the [review remediation evidence](mem-1-review-remediation-evidence.md)
+was added. See the [review remediation evidence](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/memory/mem-1-review-remediation-evidence.md)
 for test results and the no-go acceptance status.

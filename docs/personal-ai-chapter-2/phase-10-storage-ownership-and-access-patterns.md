@@ -5,7 +5,7 @@ Status: P10.0 documentation decision, 2026-10-06. Reviewed code revision:
 locally; no source migration ran because the user reports there was no deployed
 Firestore dataset. Target-engine/cloud acceptance remains unverified.
 
-The [Phase 10 plan](personal-ai-next-scope-detailed-implementation-plans/plans/phase-10-implementation-plan.md)
+The [Phase 10 plan](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/personal-ai-chapter-2/personal-ai-next-scope-detailed-implementation-plans/plans/phase-10-implementation-plan.md)
 owns scope. [ADR 0021](../decisions/0021-polyglot-persistence-foundation.md) records
 the decision. This document fixes ownership, access patterns and correctness
 boundaries without implementing later profile/provider/grant/artifact features.

@@ -152,7 +152,7 @@ protocol, custody, promotion and exact path set, hash the reviewed paths,
 record the v4 predecessor and append only the newly approved seal. Preserve
 longitudinal v10. Re-run historical replay, tamper controls, independent
 review and the clean source, consumer and adaptive release gates before
-promotion. [Exact additive commands and lineage](2026-11-30-free-first-integration.md#gate-01-owner-decision).
+promotion. [Exact additive commands and lineage](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/context-inference-integration/evidence/2026-11-30-free-first-integration.md#gate-01-owner-decision).
 
 **GATE-02** now has the latest buffered joined native witness and corrected
 count/send and crossed-authority controls. Independent acceptance remains

@@ -45,7 +45,7 @@ does not introduce billing analytics or automatic provider fallback.
 
 ## Next-scope extension boundary — 2026-10-05
 
-This accepted decision still governs current Gemini preparation. The [reconciled inference design](../personal-ai-chapter-2/03-free-tier-inference-and-routing.md) assigns provider-aware counting/serialization and the direct memory-extraction preparation gap to future work. Counting is an external disclosure subject to provider eligibility. Non-Gemini counters must document their own guarantees and any conservative bounds before enablement; estimates must not claim Gemini/provider-authoritative equivalence. No runtime behavior or accepted counting guarantee changes with this amendment.
+This accepted decision still governs current Gemini preparation. The [reconciled inference design](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/personal-ai-chapter-2/03-free-tier-inference-and-routing.md) assigns provider-aware counting/serialization and the direct memory-extraction preparation gap to future work. Counting is an external disclosure subject to provider eligibility. Non-Gemini counters must document their own guarantees and any conservative bounds before enablement; estimates must not claim Gemini/provider-authoritative equivalence. No runtime behavior or accepted counting guarantee changes with this amendment.
 
 ## Chapter 2 numbering/storage amendment — 2026-10-06
 

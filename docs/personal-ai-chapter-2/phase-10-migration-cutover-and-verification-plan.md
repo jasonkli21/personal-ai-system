@@ -6,9 +6,9 @@ cutover and code retirement are implemented locally. The user reports that
 Firestore was never deployed and no records exist; no cloud inventory or data
 migration was performed. Docker Compose/target-engine execution, cloud
 connectivity, and strict-$0 eligibility remain unverified. See the
-[P10.6 implementation evidence](phase-10-p10.6-implementation-evidence.md).
+[P10.6 implementation evidence](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/personal-ai-chapter-2/phase-10-p10.6-implementation-evidence.md).
 
-Read the authoritative [Phase 10 plan](personal-ai-next-scope-detailed-implementation-plans/plans/phase-10-implementation-plan.md),
+Read the authoritative [Phase 10 plan](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/personal-ai-chapter-2/personal-ai-next-scope-detailed-implementation-plans/plans/phase-10-implementation-plan.md),
 [ADR 0021](../decisions/0021-polyglot-persistence-foundation.md) and
 [ownership/access-pattern contract](phase-10-storage-ownership-and-access-patterns.md).
 This document remains the normative acceptance contract. The P10.4–P10.5
@@ -183,7 +183,7 @@ existing migration evidence as historical documentation.
 
 Historical ADRs/evidence remain historical. Physical account deletion, full legacy
 owner migration, complete provider accounting and operational release readiness
-remain open under [Phase 9 evidence](../phase-9-implementation-evidence.md) until
+remain open under [Phase 9 evidence](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/phase-9-implementation-evidence.md) until
 independently closed. P10 validates cross-store inventory and does not fabricate
 their completion. Later Phase 36 consumes, rather than replaces, those obligations.
 

@@ -1,6 +1,6 @@
 # Shared application service integration
 
-The private test composition uses one PAS ASGI process, one application registry and the normal conversation handlers. Travel and Fitness each have a separate OAuth client and source installation. A Reading contribution exercises onboarding through the same catalogs. Domain records and application operations stay with the respective apps. They remain usable with the AI entry point disabled. [Verification and release gates](evidence/2026-11-18-shared-application-service.md)
+The private test composition uses one PAS ASGI process, one application registry and the normal conversation handlers. Travel and Fitness each have a separate OAuth client and source installation. A Reading contribution exercises onboarding through the same catalogs. Domain records and application operations stay with the respective apps. They remain usable with the AI entry point disabled. [Verification and release gates](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/context-inference-integration/evidence/2026-11-18-shared-application-service.md)
 
 ## Select and bind an application
 
@@ -32,4 +32,4 @@ Keep legacy direct Travel research, booking extraction, itinerary proposals and 
 
 ## Run the fixture
 
-Use the documented offline and disposable PostgreSQL commands in the [verification record](evidence/2026-11-18-shared-application-service.md). The application fixture uses synthetic Google claims, typed in-process sources and a synthetic model transport. PostgreSQL exercises the identity, routing, attempt and quota fences. The conversation and source fixture stores are in memory. The service binds no network listener in the hermetic check. The deployment, installed MCP client, live source, billing and personal-data gates remain open.
+Use the documented offline and disposable PostgreSQL commands in the [verification record](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/context-inference-integration/evidence/2026-11-18-shared-application-service.md). The application fixture uses synthetic Google claims, typed in-process sources and a synthetic model transport. PostgreSQL exercises the identity, routing, attempt and quota fences. The conversation and source fixture stores are in memory. The service binds no network listener in the hermetic check. The deployment, installed MCP client, live source, billing and personal-data gates remain open.

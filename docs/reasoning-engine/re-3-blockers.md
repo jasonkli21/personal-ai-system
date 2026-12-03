@@ -2,7 +2,7 @@
 
 E0/E1 is a development candidate with local synthetic measurement. Native
 PostgreSQL observations apply to the specific workflow tests listed in the
-[verification report](re-3-verification.md). Independent review of the exact
+[verification report](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/reasoning-engine/re-3-verification.md). Independent review of the exact
 commit is pending. The integrated native target retains inherited failures.
 
 | Tier or gate | Disposition | Evidence still required |

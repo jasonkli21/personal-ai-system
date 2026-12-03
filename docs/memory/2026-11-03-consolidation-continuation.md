@@ -18,7 +18,7 @@ The [continuation decision](2026-11-03-consolidation-continuation-decision.md)
 reassesses the original deferrals before implementation. Missing production
 authorization did not prevent an isolated SQL adapter, native testing, canonical
 review dry runs, backfill, adversarial fixtures or model-pilot infrastructure.
-Those are now implemented. The [initial report](2026-11-03-consolidation-implementation.md)
+Those are now implemented. The [initial report](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/memory/2026-11-03-consolidation-implementation.md)
 and its original hashes/failures remain historical evidence, rather than being
 rewritten as results of this continuation.
 

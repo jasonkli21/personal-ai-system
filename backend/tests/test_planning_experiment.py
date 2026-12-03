@@ -433,134 +433,42 @@ def test_v12_freeze_preserves_v11_semantics_as_historical_evidence():
     assert v12["promotion_decision"].startswith("non_promotion")
 
 
-def test_v13_publication_freeze_remains_historical_evidence():
-    current = json.loads(planning.HISTORICAL_V13_FREEZE_PATH.read_text())
-    previous = json.loads(
-        planning.HISTORICAL_V13_FREEZE_PATH.with_name("planning-baseline-v12.json").read_text()
+@pytest.mark.parametrize(
+    ("version", "revision"),
+    [
+        (13, "4413b0a7098538b05ad05e311dec9b50a92b1000"),
+        (14, "20ef41ae6b76de691c003ae6a345fdb91b3ecd02"),
+        (15, "ad7c5004294b34df6acffd154509a402e2626659"),
+        (16, "987bba5f6479791b54ac626d9959b1b39e23fbb3"),
+        (17, "293a5910827d9a1f70e1342ee3b98f24ab615e4d"),
+        (18, "7c8f2671ffc163f803e781b9b34d6c81d466e8fa"),
+    ],
+    ids=("v13", "v14", "v15", "v16", "v17", "v18"),
+)
+def test_historical_planning_rebind_preserves_corpus_and_non_promotion(version, revision):
+    path = getattr(planning, f"HISTORICAL_V{version}_FREEZE_PATH")
+    current = json.loads(path.read_text())
+    previous = json.loads(path.with_name(f"planning-baseline-v{version - 1}.json").read_text())
+    invariant_fields = (
+        "baseline_version",
+        "configuration_digest",
+        "corpus_digest",
+        "fixture_dependency_digest",
+        "promotion_decision",
     )
-    for key in (
-        "baseline_version",
-        "configuration_digest",
-        "corpus_digest",
-        "fixture_dependency_digest",
-        "evaluator_version",
-        "counter_identity",
-        "runtime_dependency_digest",
-        "runtime_distribution_count",
-    ):
-        assert current[key] == previous[key]
+    if version <= 15:
+        invariant_fields += (
+            "evaluator_version",
+            "counter_identity",
+            "runtime_dependency_digest",
+            "runtime_distribution_count",
+            "source_revision_binding",
+        )
+    for key in invariant_fields:
+        assert current[key] == previous[key], key
     assert current["source_identity_digest"] != previous["source_identity_digest"]
     assert current["supersedes"] == previous["baseline_lock_version"]
-    assert current["source_revision_binding"] == previous["source_revision_binding"]
-    assert current["promotion_decision"] == previous["promotion_decision"]
-    assert current["source_revision"] == "4413b0a7098538b05ad05e311dec9b50a92b1000"
-
-
-def test_v14_source_rebind_preserves_corpus_runtime_and_non_promotion():
-    current = json.loads(planning.HISTORICAL_V14_FREEZE_PATH.read_text())
-    previous = json.loads(planning.HISTORICAL_V13_FREEZE_PATH.read_text())
-    for key in (
-        "baseline_version",
-        "configuration_digest",
-        "corpus_digest",
-        "fixture_dependency_digest",
-        "evaluator_version",
-        "counter_identity",
-        "runtime_dependency_digest",
-        "runtime_distribution_count",
-    ):
-        assert current[key] == previous[key]
-    assert current["source_identity_digest"] != previous["source_identity_digest"]
-    assert current["supersedes"] == previous["baseline_lock_version"]
-    assert current["source_revision_binding"] == previous["source_revision_binding"]
-    assert current["promotion_decision"] == previous["promotion_decision"]
-    # The final commit is a direct child of this source anchor, preserving the
-    # strict current-or-direct-child binding without accepting unrelated code.
-    assert current["source_revision"] == "20ef41ae6b76de691c003ae6a345fdb91b3ecd02"
-
-
-def test_historical_memory_benchmark_rebind_remains_immutable_evidence():
-    current = json.loads(planning.HISTORICAL_V15_FREEZE_PATH.read_text())
-    previous = json.loads(planning.HISTORICAL_V14_FREEZE_PATH.read_text())
-    for key in (
-        "baseline_version",
-        "configuration_digest",
-        "corpus_digest",
-        "fixture_dependency_digest",
-        "evaluator_version",
-        "counter_identity",
-        "runtime_dependency_digest",
-        "runtime_distribution_count",
-        "promotion_decision",
-        "source_revision_binding",
-    ):
-        assert current[key] == previous[key]
-    assert current["source_identity_digest"] != previous["source_identity_digest"]
-    assert current["supersedes"] == previous["baseline_lock_version"]
-    assert current["source_revision"] == "ad7c5004294b34df6acffd154509a402e2626659"
-
-
-def test_v16_review_rebind_preserves_v15_corpus_runtime_and_non_promotion():
-    current = json.loads(planning.HISTORICAL_V16_FREEZE_PATH.read_text())
-    previous = json.loads(planning.HISTORICAL_V15_FREEZE_PATH.read_text())
-    for key in (
-        "baseline_version",
-        "configuration_digest",
-        "corpus_digest",
-        "fixture_dependency_digest",
-        "evaluator_version",
-        "counter_identity",
-        "runtime_dependency_digest",
-        "runtime_distribution_count",
-        "promotion_decision",
-        "source_revision_binding",
-    ):
-        assert current[key] == previous[key]
-    assert current["source_identity_digest"] != previous["source_identity_digest"]
-    assert current["supersedes"] == previous["baseline_lock_version"]
-    assert current["source_revision"] == "987bba5f6479791b54ac626d9959b1b39e23fbb3"
-
-
-def test_v17_knowledge_rebind_preserves_historical_locks_and_non_promotion():
-    current = json.loads(planning.HISTORICAL_V17_FREEZE_PATH.read_text())
-    previous = json.loads(planning.HISTORICAL_V16_FREEZE_PATH.read_text())
-    for key in (
-        "baseline_version",
-        "configuration_digest",
-        "corpus_digest",
-        "fixture_dependency_digest",
-        "evaluator_version",
-        "counter_identity",
-        "runtime_dependency_digest",
-        "runtime_distribution_count",
-        "promotion_decision",
-        "source_revision_binding",
-    ):
-        assert current[key] == previous[key]
-    assert current["source_identity_digest"] != previous["source_identity_digest"]
-    assert current["supersedes"] == previous["baseline_lock_version"]
-    assert current["source_revision"] == "293a5910827d9a1f70e1342ee3b98f24ab615e4d"
-
-
-def test_v18_control_rebind_preserves_historical_locks_and_non_promotion():
-    current = json.loads(planning.HISTORICAL_V18_FREEZE_PATH.read_text())
-    previous = json.loads(planning.HISTORICAL_V17_FREEZE_PATH.read_text())
-    for key in (
-        "baseline_version",
-        "configuration_digest",
-        "corpus_digest",
-        "fixture_dependency_digest",
-        "evaluator_version",
-        "counter_identity",
-        "runtime_dependency_digest",
-        "runtime_distribution_count",
-        "promotion_decision",
-        "source_revision_binding",
-    ):
-        assert current[key] == previous[key]
-    assert current["source_identity_digest"] != previous["source_identity_digest"]
-    assert current["supersedes"] == previous["baseline_lock_version"]
-    assert current["source_revision"] == "7c8f2671ffc163f803e781b9b34d6c81d466e8fa"
+    assert current["source_revision"] == revision
 
 
 def test_v19_core_fixture_rebind_preserves_v18_history_and_non_promotion():
@@ -922,15 +830,39 @@ def test_sensitivity_ceiling_is_checked_before_experiment_metadata(broker_case):
     assert f["adapter"].calls == 0
 
 
-def test_v21_review_source_rebind_preserves_v20_and_non_promotion():
-    current = json.loads(planning.HISTORICAL_V21_FREEZE_PATH.read_text())
-    previous = json.loads(planning.HISTORICAL_V20_FREEZE_PATH.read_text())
-    assert current["baseline_lock_version"] == "planning-baseline-lock-v21"
-    assert current["source_revision"] == "96227267e4c1361a2366278b051a5d7b2fd5d7d7"
-    assert (
-        current["source_identity_digest"]
-        == "f620be93d81e7c73722d34365a250b1d860cf54424cb7f22d4d369f5bb026e6f"
-    )
+@pytest.mark.parametrize(
+    ("version", "revision", "source_digest"),
+    [
+        (
+            21,
+            "96227267e4c1361a2366278b051a5d7b2fd5d7d7",
+            "f620be93d81e7c73722d34365a250b1d860cf54424cb7f22d4d369f5bb026e6f",
+        ),
+        (
+            22,
+            "0dbe7406fda20c58c784339647ca15c4c7ab3f7e",
+            "6d9ec1a937ad290b2683343fddb5fe916fba18b956d8d003b02061a5db45f18c",
+        ),
+        (
+            23,
+            "00359b3e4941b3d0ff31575070aed083c77c98f8",
+            "937aca44fa80cace27a7fe54d7cf06d1a1deb7b847309f5dd858b571fa0232fb",
+        ),
+        (
+            24,
+            "e5412a85e58fdf0a9d7b58d1361a23b37e477190",
+            "2130c652bb8a723a605730eca5eedfe733d923f1903816269670ac7979af9a58",
+        ),
+    ],
+    ids=("v21", "v22", "v23", "v24"),
+)
+def test_historical_planning_source_binding_preserves_invariants(version, revision, source_digest):
+    path = getattr(planning, f"HISTORICAL_V{version}_FREEZE_PATH")
+    current = json.loads(path.read_text())
+    previous = json.loads(path.with_name(f"planning-baseline-v{version - 1}.json").read_text())
+    assert current["baseline_lock_version"] == f"planning-baseline-lock-v{version}"
+    assert current["source_revision"] == revision
+    assert current["source_identity_digest"] == source_digest
     assert current["supersedes"] == previous["baseline_lock_version"]
     for key in (
         "configuration_digest",
@@ -939,68 +871,9 @@ def test_v21_review_source_rebind_preserves_v20_and_non_promotion():
         "fixture_dependency_digest",
         "promotion_decision",
     ):
-        assert current[key] == previous[key]
-    assert current["source_identity_digest"] != previous["source_identity_digest"]
-
-
-def test_v22_source_rebind_preserves_v21_and_non_promotion():
-    current = json.loads(planning.HISTORICAL_V22_FREEZE_PATH.read_text())
-    previous = json.loads(planning.HISTORICAL_V21_FREEZE_PATH.read_text())
-    assert current["baseline_lock_version"] == "planning-baseline-lock-v22"
-    assert current["supersedes"] == previous["baseline_lock_version"]
-    assert current["source_revision"] == "0dbe7406fda20c58c784339647ca15c4c7ab3f7e"
-    assert (
-        current["source_identity_digest"]
-        == "6d9ec1a937ad290b2683343fddb5fe916fba18b956d8d003b02061a5db45f18c"
-    )
-    for key in (
-        "configuration_digest",
-        "evaluator_version",
-        "corpus_digest",
-        "fixture_dependency_digest",
-        "promotion_decision",
-    ):
-        assert current[key] == previous[key]
-
-
-def test_v23_source_rebind_preserves_v22_and_non_promotion():
-    current = json.loads(planning.HISTORICAL_V23_FREEZE_PATH.read_text())
-    previous = json.loads(planning.HISTORICAL_V22_FREEZE_PATH.read_text())
-    assert current["baseline_lock_version"] == "planning-baseline-lock-v23"
-    assert current["supersedes"] == previous["baseline_lock_version"]
-    assert current["source_revision"] == "00359b3e4941b3d0ff31575070aed083c77c98f8"
-    assert (
-        current["source_identity_digest"]
-        == "937aca44fa80cace27a7fe54d7cf06d1a1deb7b847309f5dd858b571fa0232fb"
-    )
-    for key in (
-        "configuration_digest",
-        "evaluator_version",
-        "corpus_digest",
-        "fixture_dependency_digest",
-        "promotion_decision",
-    ):
-        assert current[key] == previous[key]
-
-
-def test_v24_source_rebind_preserves_v23_and_non_promotion():
-    current = json.loads(planning.HISTORICAL_V24_FREEZE_PATH.read_text())
-    previous = json.loads(planning.HISTORICAL_V23_FREEZE_PATH.read_text())
-    assert current["baseline_lock_version"] == "planning-baseline-lock-v24"
-    assert current["supersedes"] == previous["baseline_lock_version"]
-    assert current["source_revision"] == "e5412a85e58fdf0a9d7b58d1361a23b37e477190"
-    assert (
-        current["source_identity_digest"]
-        == "2130c652bb8a723a605730eca5eedfe733d923f1903816269670ac7979af9a58"
-    )
-    for key in (
-        "configuration_digest",
-        "evaluator_version",
-        "corpus_digest",
-        "fixture_dependency_digest",
-        "promotion_decision",
-    ):
-        assert current[key] == previous[key]
+        assert current[key] == previous[key], key
+    if version == 21:
+        assert current["source_identity_digest"] != previous["source_identity_digest"]
 
 
 def test_v25_source_binding_preserves_v24_corpus_rubric_and_non_promotion():

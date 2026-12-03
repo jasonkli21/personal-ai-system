@@ -2,8 +2,8 @@
 
 2026-10-30; source baseline `8571a8af33969f249614c2652a7d29c0c686f2d8`.
 This defines **future tests**, not delivered runtime features or passing results.
-PI-0 baseline evidence is in the [report](pi-0-implementation-report.md).
-The [roadmap](platform-independence-roadmap.md#7-acceptance-matrix-minimum)
+PI-0 baseline evidence is in the [report](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/platform-independence/pi-0-implementation-report.md).
+The [roadmap](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/platform-independence/platform-independence-roadmap.md#7-acceptance-matrix-minimum)
 retains the 22 cross-phase scenarios. Each later phase needs pinned source,
 artifact/dependency identities, exact commands, observed failures/skips and a
 separate reviewer. No gate may be closed using only another gate's evidence.

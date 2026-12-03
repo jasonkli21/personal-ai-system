@@ -4,7 +4,7 @@
 
 The owner's request authorized implementation and one commit, with no subagents.
 All work was performed in this session. The bounded offline scope follows the
-[hardening decision](2026-11-04-longitudinal-hardening.md) and
+[hardening decision](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/memory/2026-11-04-longitudinal-hardening.md) and
 [ADR 0026](../decisions/0026-offline-memory-research-custody.md).
 No production factory, route, flag, migration, source issuer, episode reader,
 provider transport, scheduler or memory writer was added. Nothing was pushed,

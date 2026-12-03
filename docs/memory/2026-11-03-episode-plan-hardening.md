@@ -1,7 +1,7 @@
 # MEM-3 plan hardening and development decision
 
 The structural-only implementation boundary below is superseded by the
-[authorized local extension](2026-11-03-episode-extension.md). Historical checks
+[authorized local extension](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/memory/2026-11-03-episode-extension.md). Historical checks
 and findings remain as originally recorded.
 
 Date: 2026-11-03 (America/Los_Angeles). Status: accepted for the bounded

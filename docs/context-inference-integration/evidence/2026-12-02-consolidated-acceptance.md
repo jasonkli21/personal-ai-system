@@ -113,7 +113,7 @@ check the full binding again just before publishing. Acceptance needs granted
 and ungranted trips, two identities, crossed hosts, stale selector, and
 mid-read ACL/revision/revocation controls with independent read and publication
 counters. Keep the app-plan grant and legacy ChatGPT registration separately
-scoped. [Adapter contract](../../../adapters/mcp_context/README.md) · [Integration history](2026-11-30-free-first-integration.md#acceptance-crosswalk)
+scoped. [Adapter contract](../../../adapters/mcp_context/README.md) · [Integration history](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/context-inference-integration/evidence/2026-11-30-free-first-integration.md#acceptance-crosswalk)
 
 ## Reproduction and counters
 

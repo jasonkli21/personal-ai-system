@@ -76,7 +76,7 @@ with `TravelPlanSource.selection()`, and supply separate current grant readers
 for the scoped read, runtime recipient and model recipient. Each grant binds
 the registered private conversation and the two exact trip fields. The PAS
 application-plan memory authority grants its own canonical memory separately.
-The resulting target is preview-only. [Paired preview evidence](../docs/context-inference-integration/evidence/2026-11-22-travel-private-preview-candidate.md)
+The resulting target is preview-only. [Paired preview evidence](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/context-inference-integration/evidence/2026-11-22-travel-private-preview-candidate.md)
 
 Frontend Travel/Shopping links/pages/proxies retain literal-true server gates
 `DECISION_ENABLED`, `TRAVEL_ENABLED`, `SHOPPING_ENABLED` (plus inspection gates).

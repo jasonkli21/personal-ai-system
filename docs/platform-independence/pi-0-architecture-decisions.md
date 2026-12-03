@@ -3,8 +3,8 @@
 Date: 2026-10-30 (America/Los_Angeles). Source inspected:
 `8571a8af33969f249614c2652a7d29c0c686f2d8`, `main`.
 Status: implementation baseline; independent PI-0 acceptance pending.
-[Inventory](pi-0-dependency-inventory.md) supplies exact source anchors;
-[report](pi-0-implementation-report.md) owns executed evidence.
+[Inventory](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/platform-independence/pi-0-dependency-inventory.md) supplies exact source anchors;
+[report](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/platform-independence/pi-0-implementation-report.md) owns executed evidence.
 
 ## Committed direction and limits
 

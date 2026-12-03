@@ -183,45 +183,27 @@ class ShoppingModule:
             subject = record.name
             clauses = [f"{subject} product variant is {record.barcode}."]
             claims = [
-                ClaimProposal(
-                    attribute="product_variant",
-                    typed_value=TextValue(value=record.barcode),
-                    original_value=record.barcode,
-                    evidence_ids=(evidence_id,),
-                )
+                _claim("product_variant", TextValue(value=record.barcode), record.barcode, evidence_id)
             ]
-            if record.brand:
-                clauses.append(f"{subject} brand is {record.brand}.")
-                claims.append(ClaimProposal(
-                    attribute="brand", typed_value=TextValue(value=record.brand),
-                    original_value=record.brand, evidence_ids=(evidence_id,),
-                ))
-            if record.quantity:
-                clauses.append(f"{subject} package quantity is {record.quantity}.")
-                claims.append(ClaimProposal(
-                    attribute="package_quantity", typed_value=TextValue(value=record.quantity),
-                    original_value=record.quantity, evidence_ids=(evidence_id,),
-                ))
-            if record.categories:
-                category = ", ".join(record.categories)
-                clauses.append(f"{subject} category is {category}.")
-                claims.append(ClaimProposal(
-                    attribute="category", typed_value=TextValue(value=category),
-                    original_value=category, evidence_ids=(evidence_id,),
-                ))
-            passage = " ".join(clauses)
-            normalized = " ".join(passage.split())
+            details = (
+                ("brand", "brand", record.brand or None),
+                ("package_quantity", "package quantity", record.quantity or None),
+                ("category", "category", ", ".join(record.categories) if record.categories else None),
+            )
+            for attribute, label, value in details:
+                if value is not None:
+                    clauses.append(f"{subject} {label} is {value}.")
+                    claims.append(_claim(attribute, TextValue(value=value), value, evidence_id))
             expires = now + timedelta(seconds=ttl_seconds)
-            source = SuppliedEvidence(
+            source = _evidence(
                 evidence_id=evidence_id,
-                source_observation_id=observation_id,
+                observation_id=observation_id,
                 owner_id=owner_id,
                 url=record.url,
                 title=record.name,
                 observed_at=now,
                 expires_at=expires,
-                content_fingerprint=sha256(normalized.encode()).hexdigest(),
-                passage=passage,
+                passage=" ".join(clauses),
             )
             candidates.append(Candidate(
                 entity_type="object",

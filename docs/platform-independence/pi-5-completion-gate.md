@@ -3,7 +3,7 @@
 **Status: `blocked_unverified`. PI-5 is not accepted.** The 2026-10-31
 independent review found mandatory production authority and evidence gaps. Its
 safe local R05 route defect was fixed and recorded in the
-[2026-11-01 remediation](pi-5-completion-independent-review-remediation-2026-11-01.md).
+[2026-11-01 remediation](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/platform-independence/pi-5-completion-independent-review-remediation-2026-11-01.md).
 That local fix does not close any P1 gate.
 
 | Gate | Current evidence | Required to close |
@@ -26,7 +26,7 @@ permits synthetic offline development only (`conditional_go`). It does not
 satisfy Stage G/G5, P6-02/29 or PI-5 acceptance. PI-6 production promotion remains
 `no_go`; all production obligations in this gate are preserved.
 
-See the [completion implementation report](pi-5-completion-implementation-report.md),
+See the [completion implementation report](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/platform-independence/pi-5-completion-implementation-report.md),
 [verification ledger](https://github.com/jasonkli21/personal-ai-system/blob/9ac58d9033ca2e172258e4802b9fef98ea278b20/docs/platform-independence/pi-5-completion-verification.json), and
-[review remediation](pi-5-completion-independent-review-remediation-2026-11-01.md)
+[review remediation](https://github.com/jasonkli21/personal-ai-system/blob/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs/platform-independence/pi-5-completion-independent-review-remediation-2026-11-01.md)
 for detailed evidence and limits.
