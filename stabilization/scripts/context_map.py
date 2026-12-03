@@ -63,7 +63,7 @@ def named_paths(capability):
     return {
         target.partition("::")[0]
         for target in (*capability["entrypoints"], *capability["contracts"])
-    } | set(capability.get("anchors", []))
+    } | set(capability.get("anchors", [])) | set(capability["tests"])
 
 
 def scope(registry, tracked, task=None, layers=(), *, all_layers=False, focused=False):
@@ -90,11 +90,19 @@ def scope(registry, tracked, task=None, layers=(), *, all_layers=False, focused=
 
 def entrypoint_exists(blob, path, symbol):
     if path.endswith(".py"):
-        return any(
-            isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
-            and node.name == symbol
-            for node in ast.parse(blob).body
-        )
+        declarations = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+        body = ast.parse(blob).body
+        owners, _, member = symbol.rpartition(".")
+        if owners:
+            for owner in owners.split("."):
+                match = next(
+                    (node for node in body if isinstance(node, ast.ClassDef) and node.name == owner),
+                    None,
+                )
+                if match is None:
+                    return False
+                body = match.body
+        return any(isinstance(node, declarations) and node.name == member for node in body)
     if path.endswith((".ts", ".tsx")):
         # This recognizes standalone exported declarations, not arbitrary TS syntax.
         source = re.sub(r"/\*.*?\*/", "", blob.decode("utf-8"), flags=re.DOTALL)
@@ -151,6 +159,11 @@ def validate(root, registry):
         for target in capability["checks"]:
             if target not in targets:
                 errors.append(f"{name}: unknown Make target {target}")
+        if (
+            "backend-test-focused" in capability["checks"]
+            and not backend_test_args(capability, tracked)
+        ):
+            errors.append(f"{name}: backend-test-focused needs a collected test file route")
     return errors
 
 
@@ -192,20 +205,24 @@ def changes_between(root, base, head):
     return sorted(rows, key=lambda row: (row[1], row[0]))
 
 
+def backend_test_args(capability, tracked):
+    tests = capability["tests"]
+    return [
+        path.removeprefix("backend/")
+        for path in sorted(tracked, key=lambda path: (path not in tests, path))
+        if path.startswith("backend/tests/")
+        and Path(path).match("test_*.py")
+        and any(matches(path, pattern) for pattern in tests)
+    ]
+
+
 def verification_candidates(registry, names, tracked):
     return {
         name: {
             "contracts": registry[name]["contracts"],
             "checks": registry[name]["checks"],
-            "backend_test_args": [
-                path.removeprefix("backend/")
-                for path in sorted(
-                    tracked, key=lambda path: (path not in registry[name]["tests"], path)
-                )
-                if path.startswith("backend/tests/") and path.endswith(".py")
-                and Path(path).name.startswith("test_")
-                and any(matches(path, pattern) for pattern in registry[name]["tests"])
-            ] if "backend-test-focused" in registry[name]["checks"] else [],
+            "backend_test_args": backend_test_args(registry[name], tracked)
+            if "backend-test-focused" in registry[name]["checks"] else [],
         }
         for name in sorted(names)
     }

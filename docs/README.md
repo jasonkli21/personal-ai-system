@@ -1,33 +1,29 @@
 # Documentation router
 
-Use the [code map](codemap.md) to find source, contracts and focused tests for
-one task. Run `make context-map` for capability IDs, or browse the
-[capability map](../stabilization/context-map.toml). Read
-[current state](current-state.md) for implementation status and release gates.
-The [root README](../README.md) and [Makefile](../Makefile) own setup and commands.
+Run `python3 stabilization/scripts/context_map.py show ID` from the repository
+root for source symbols, contracts and tests. Run `make context-map` to browse
+IDs, or use the [code map](codemap.md) for search and impact commands.
 
-## Authority
-
-Code, executable contracts, migrations and tests → dated verification and
-review evidence → accepted ADRs → architecture and product intent → authorized
-plans → history. Security and privacy constraints apply throughout. Evidence
-applies to the revision and topology it actually covers.
+[Current state](current-state.md) owns status and gates. The [root README](../README.md)
+and [Makefile](../Makefile) own setup and commands. See [development instructions](../AGENTS.md)
+for source precedence.
 
 ## Contracts and guides
 
-| Task | Start here |
+| Task | Capability or guide |
 | --- | --- |
-| Architecture or core API | [Architecture](architecture.md), [API contract](api-contract.md), [glossary](glossary.md) |
-| Synthetic Travel integration | [Travel demo and contracts](context-inference-integration/application-integration-demo.md) |
-| Inference and routing | [LLM](../backend/src/personal_ai/llm/README.md), [routing](../backend/src/personal_ai/routing/README.md), [strict-free](context-inference-integration/strict-free-inference.md), [operator runbook](context-inference-integration/free-first-operator-runbook.md) |
-| Subscriptions and local ChatGPT | [Subscription integration](context-inference-integration/subscription-integration.md), [local bridge](../backend/src/personal_ai/local_bridge/README.md) |
-| Applications and consumer SDK | [Integration contracts](context-inference-integration/README.md), [consumer compatibility](platform-independence/README.md), [reference apps](../reference-apps/README.md) |
-| MCP and ChatGPT Sites | [Inbound source](../adapters/mcp_source/README.md), [outbound protected context](../adapters/mcp_context/README.md), [Sites Worker](../integrations/chatgpt_sites/README.md) |
-| Memory, retrieval and reasoning | [Memory](../backend/src/personal_ai/memory/README.md), [retrieval](../backend/src/personal_ai/retrieval/README.md), [research](research-agent.md), [reasoning](reasoning-engine/README.md) |
-| Authorization and durable operations | [Security](../SECURITY.md), [persistence](../backend/src/personal_ai/persistence/README.md), [workflow](../backend/src/personal_ai/workflow/README.md) |
-| Browser chat and sidecar | [Chat feature](../frontend/src/features/chat/README.md) |
-| Evaluation and frozen inputs | [Evaluation guide](verification/evaluation.md) |
-| Release and maintenance | [Release operator guide](harness-excellence/release-operator-guide.md), [operations](../stabilization/OPERATIONS.md), [naming exceptions](naming-exceptions.md) |
+| Architecture and API | [Architecture](architecture.md), [API](api-contract.md), [glossary](glossary.md) |
+| Chat edit/retry, browser and context selection | `chat`, `frontend`, `context` |
+| Routing, exact counts, quota recovery and local subscriptions | `inference`, `strict-free`, `local-bridge` |
+| App plans, private dispatch and original-key recovery | `applications`, [Travel demo](context-inference-integration/application-integration-demo.md) |
+| MCP reads, grant revocation and ChatGPT Sites | `inbound-mcp`, `outbound-mcp`, [Sites Worker](../integrations/chatgpt_sites/README.md) |
+| Memory correction, research and reasoning defaults | `memory`, `retrieval`, `reasoning` |
+| Authorization and durable operations | `auth`, `persistence`, `operations` |
+| Consumer schema, SDK and installed dependencies | `sdk`, `packaging` |
+| Matched memory replay and installed artifact verification | `memory-context-utility` |
+| Matched reasoning comparison, v2 rescore and full-run status | `strategy-comparison` |
+| Frozen evaluation inputs and source verification | `evaluation`, [evaluation guide](verification/evaluation.md) |
+| Release trust, preflight and typed/legacy SDK probes | `release-trust`, [naming exceptions](naming-exceptions.md) |
 
 ## Evidence and history
 

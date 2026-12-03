@@ -25,13 +25,16 @@ verification prerequisites.
 
 `scope` lists tracked paths for the capability and its immediate neighbors.
 Use `--focused` for the owner and its named shared authority anchors. Named
-entry points and contracts remain visible across layers. Omit the capability
+entry points, contracts and exact test files remain visible across layers. Omit the capability
 for a repository-wide view. Add `--include-eval`,
 `--include-history`, or `--include-generated` for those layers, or `--all` to
 open every layer within the selected scope. Use `scope --all` or ordinary
 `git grep` to search the full tracked checkout. The explicit `evaluation`
 route includes evaluation files and the [frozen inputs guide](verification/evaluation.md)
-explains when they are required. Use `scope --null` for scripts processing paths.
+explains when they are required. Use `memory-context-utility`,
+`strategy-comparison` and `release-trust` for focused verification. Add
+`--include-history` to the experiment scope when looking up raw receipts. Use
+`scope --null` for scripts processing paths.
 
 ## Reviewing changes
 

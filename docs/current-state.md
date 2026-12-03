@@ -2,21 +2,14 @@
 
 Updated 2026-12-03. This page is the living implementation and release boundary. Code, executable contracts, migrations, and tests control behavior; dated reports preserve the evidence collected at their revisions. Local synthetic checks do not establish provider, cloud, deployment, or production behavior.
 
-Release preflight now selects SDK 0.2.0 for Consumer v1.2.0 and can
-verify legacy 0.1.0 evidence separately. Offline development remains the
-synthetic candidate. Native installer trust and real local utility, exact
-host/account admission, and deployed recovery are open at their respective
-profiles. Manual editing stays available when assistant features are
-unavailable. See the [subscription and release readiness packet](context-inference-integration/evidence/2026-12-03-release-readiness.md).
-
-Release scorecards now use v2 projections bound to the canonical input manifest
-and identify the SDK, consumer contract, and validated receipt bytes. The
-current SDK also has a separate synthetic installed `ApplicationPlan` witness.
-These checks do not authenticate operator trust pins or establish native
-installed identity; the current and legacy preflights remain blocked, release
-is `NO_GO`, and independent acceptance is `PENDING`. See the [scorecard
-remediation follow-up](context-inference-integration/evidence/2026-12-03-release-scorecard-remediation-followup.md)
-for exact local evidence, CI state, and remaining holds.
+Release preflight selects SDK 0.2.0 for Consumer v1.2.0, with separate legacy
+0.1.0 evidence. V2 scorecards bind the canonical manifest, SDK, consumer contract
+and validated receipt bytes. The offline development candidate includes a
+synthetic installed `ApplicationPlan` witness. Operator trust, native installed
+identity and local utility, exact host/account admission, and deployed recovery
+remain open. Both preflights remain blocked, release is `NO_GO`, and independent
+acceptance is `PENDING`. Manual editing stays available. [Readiness packet](context-inference-integration/evidence/2026-12-03-release-readiness.md)
+· [Scorecard remediation](context-inference-integration/evidence/2026-12-03-release-scorecard-remediation-followup.md)
 
 The shared dispatch review is complete for the isolated Travel and Health test compositions. Scoped E1 results, named native stores, final R7 checks and remaining release holds are in the [five-step reconciliation](context-inference-integration/evidence/2026-11-24-dispatch-reconciliation.md).
 
@@ -97,18 +90,17 @@ Planning lock v45, offline information-handling generation 19, longitudinal lock
 
 ## Recent verification and open gates
 
-- **Memory/context evaluator review.** The v1 receipt remains byte-identical and
-  its verifier now checks published bytes, Git revision/tree, and evaluator and
-  baseline source digests. The additive v2 ledger records bounded work,
-  per-stage authority/store operations, and identity-level candidate, packed,
-  and consumed references. Synthetic retrieval and edit/retry coverage is
-  scoped; a joined persisted-memory terminal/original-key replay witness,
-  native reproduction, the original longitudinal package, real-model approval,
-  and an independent holdout remain open. D remains an evaluator-only
-  experiment with no promotion. See the
-  [Context utility remediation](memory/2026-12-03-context-utility-remediation.md).
-
-- **Matched memory/context comparison.** The frozen verified-knowledge path and one whole-title ranking candidate were compared over 48 author-visible scenarios and 192 scripted observations. The candidate packed eight more relevant records and made eight fewer fixture current reads than canonical ordering. The candidate exists only in the evaluator. Real-model utility, independent holdout and promotion remain gated. [Evidence and rerun](memory/2026-12-03-context-utility.md)
+- **Matched memory/context comparison.** Over 48 author-visible scenarios and
+  192 scripted observations, the evaluator-only whole-title candidate packed
+  eight more relevant records and made eight fewer fixture current reads than
+  the frozen verified-knowledge order. The v1 receipt retains exact bytes and
+  verifies Git revision/tree and evaluator/baseline digests. V2 records bounded
+  work, per-stage authority and store operations, and candidate, packed and
+  consumed identities. Retrieval and edit/retry evidence is synthetic.
+  Joined persisted-memory terminal/original-key replay, native reproduction,
+  the original longitudinal package, real-model approval and independent
+  holdout remain open. Promotion remains closed.
+  [Evidence and rerun](memory/2026-12-03-context-utility.md) · [Remediation](memory/2026-12-03-context-utility-remediation.md)
 
 - **Consolidated verification.** The current evidence distinguishes native accounting, opt-in process delivery, package installation, and downstream synthetic results from acceptance of real accounts and hosted operation. The installed Reading Logbook benchmark failed one arm at the integrity repair baseline and passed on one same-SHA rerun. The original timeout remains unexplained. [Consolidated evidence](context-inference-integration/evidence/2026-12-02-consolidated-acceptance.md) · [Hosted Quality workflow](https://github.com/jasonkli21/personal-ai-system/actions/workflows/quality.yml)
 - **Private application plans.** The installed SDK and local receipt/lifecycle checks have scoped synthetic evidence. The paired suites and published synthetic dispatch harnesses passed against the reviewed PAS source with disposable stores. Full native E2 and independent acceptance remain pending. Travel verifies PAS-signed original create and preview receipts, with older bindings quarantined by migration 0022. Integrated Travel dispatch remains `BLOCKED_CONTRACT`. [Travel receipt and recovery verification](context-inference-integration/evidence/2026-11-22-travel-plan-receipt-remediation.md) · [Paired verification](verification/2026-11-26-pas-review-follow-up.md#paired-consumer-verification)

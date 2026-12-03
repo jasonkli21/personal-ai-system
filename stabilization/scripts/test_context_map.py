@@ -58,6 +58,10 @@ class ContextMapTests(unittest.TestCase):
                 "backend/tests/app_context_support/process_delivery.py",
                 "docs/platform-independence/private-source-dispatch-v1.md",
             ),
+            "chat": (
+                "backend/src/personal_ai/api/chat_stream.py",
+                "backend/tests/test_conversation_routes.py",
+            ),
         }
         tracked = tracked_paths(ROOT)
         for task, required in cases.items():
@@ -78,6 +82,53 @@ class ContextMapTests(unittest.TestCase):
         self.assertTrue(entrypoint_exists(b"export async function selected() {}", "client.ts", "selected"))
         self.assertTrue(entrypoint_exists(b"async def selected(): pass", "worker.py", "selected"))
         self.assertFalse(entrypoint_exists(b"import selected", "worker.py", "selected"))
+        service = b"class Service:\n    async def select(self): pass\n    fake = select\n"
+        self.assertTrue(entrypoint_exists(service, "worker.py", "Service.select"))
+        self.assertFalse(entrypoint_exists(service, "worker.py", "Other.select"))
+        self.assertFalse(entrypoint_exists(service, "worker.py", "Service.fake"))
+
+    def test_focused_backend_check_requires_a_runnable_test_path(self):
+        capability = {**self.registry["auth"], "tests": ["backend/tests/conftest.py"]}
+        self.assertEqual(validate(ROOT, {"auth": {**capability, "depends_on": []}}), [
+            "auth: backend-test-focused needs a collected test file route",
+        ])
+
+    def test_experiment_routes_keep_named_witnesses_and_opt_in_raw_receipts(self):
+        tracked = tracked_paths(ROOT)
+        cases = {
+            "memory-context-utility": (
+                "experiments/memory/context_utility/artifact_profile.py",
+                "experiments/memory/context_utility/test_controls.py",
+                "docs/memory/evidence/context-utility/observations-v2.json",
+            ),
+            "strategy-comparison": (
+                "experiments/reasoning/strategy_comparison/protocol-v1.json",
+                "experiments/reasoning/strategy_comparison/test_comparison.py",
+                "docs/reasoning-engine/evidence/strategy-comparison/source.json.gz",
+            ),
+        }
+        for task, (owner, test, receipt) in cases.items():
+            with self.subTest(task=task):
+                focused = scope(self.registry, tracked, task, focused=True)
+                self.assertIn(owner, focused)
+                self.assertIn(test, focused)
+                self.assertNotIn(receipt, focused)
+                self.assertNotIn(receipt, scope(self.registry, tracked))
+                self.assertNotIn(owner, scope(self.registry, tracked, "chat"))
+                self.assertIn(receipt, scope(self.registry, tracked, task, layers=["history"]))
+
+    def test_release_route_covers_trust_and_typed_sdk_checks(self):
+        focused = scope(self.registry, tracked_paths(ROOT), "release-trust", focused=True)
+        for owner in (
+            "backend/scripts/release_profiles.py",
+            "backend/scripts/release_preflight.py",
+            "backend/scripts/source_free_sdk_probe.py",
+            "backend/scripts/test_release_profiles.py",
+            "backend/scripts/test_release_artifacts.py",
+            "sdk/python/src/personal_ai_sdk/application_plan.py",
+        ):
+            self.assertIn(owner, focused)
+        self.assertNotIn("backend/src/personal_ai/evaluation/context_planner.py", focused)
 
     def test_invalid_registry_reports_unknown_dependency_and_untracked_anchor(self):
         registry = {

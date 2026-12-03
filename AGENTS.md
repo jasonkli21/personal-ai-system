@@ -1,10 +1,17 @@
 # Development instructions
 
-Start at the [documentation router](docs/README.md). Use the [code map](docs/codemap.md) or `make context-map` to find the relevant implementation, contract and tests. Read only the task route and follow dependencies as needed.
+Start at the [task router](docs/README.md). Follow the named capability to its source, contract and tests, then inspect any affected dependencies.
 
 ## Authority and scope
 
-Use this order when sources disagree: code, executable contracts, migrations, and tests; dated release/review/verification evidence; accepted ADRs; architecture and product intent; active plans; historical documents. Plans authorize sequencing but do not prove implementation. Security and privacy constraints take precedence. Chapter 2 describes future work unless current code and evidence show otherwise.
+Resolve disagreements in this order, subject to security and privacy constraints.
+
+1. Code, executable contracts, migrations and tests
+2. Dated evidence for the tested revision and topology
+3. Accepted ADRs, then architecture and product intent
+4. Authorized plans, then historical documents
+
+Use current code and evidence to establish which Chapter 2 work shipped.
 
 Inspect `git status` before editing and preserve user changes. Keep patches focused. Do not add features beyond the authorized scope or loosen tests and release gates to obtain a pass. Readability improvements must preserve behavior and persisted or wire identities.
 
@@ -25,7 +32,7 @@ The fixed `local` owner is only a local/test development identity. Deployed requ
 
 ## Documentation and checks
 
-Keep [docs/current-state.md](docs/current-state.md) as the single living implementation status and [docs/README.md](docs/README.md) as the task router. New user behavior changes user docs/contracts. Implementation status and verification changes update current-state/evidence. Durable design rationale belongs in accepted ADRs; module usage belongs in the owning README; plans and dated reports remain historical. Do not put implementation notes, review history, or phase commentary in the root README.
+Update [current state](docs/current-state.md) for status, dated evidence for verification, accepted ADRs for design rationale, and the owning README for usage. Update user docs and contracts when user behavior changes. Keep setup in the root README. Maintain one route per task in the [code map](docs/codemap.md), use impact checks to find affected owners, and follow the [history policy](docs/history/README.md) for superseded material.
 
 Run relevant checks through the Makefile with locked dependencies. Use a clean checkout for provider-free and hermetic checks. The root README documents local persistence prerequisites. Create additive identities for source-bound changes and use the owning generator for generated contracts. For documentation-only changes, check links and content and run `git diff --check`. Keep provider/emulator checks opt-in; never report cloud, emulator, or provider checks as passed based on fakes.
 

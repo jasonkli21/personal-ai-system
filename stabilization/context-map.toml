@@ -20,10 +20,12 @@ tests = [
   "backend/tests/test_application_plan_*.py", "backend/tests/test_private_application_plan_http.py",
   "backend/tests/test_external*.py", "backend/tests/test_shared_application_service.py",
   "backend/tests/test_private_dispatch.py", "backend/tests/persistence/test_application_plan_postgres.py",
+  "backend/tests/test_travel_plan_paired.py", "backend/tests/test_health_preview_paired.py",
   "backend/tests/persistence/test_external_turns.py", "backend/tests/app_context_support/",
   "backend/tests/test_booking_extractions.py", "backend/tests/test_itinerary_proposals.py",
 ]
 contracts = [
+  "docs/context-inference-integration/README.md",
   "docs/context-inference-integration/shared-application-service.md",
   "docs/platform-independence/private-source-dispatch-v1.md",
   "docs/platform-independence/private-application-inference-v1.md",
@@ -62,12 +64,18 @@ invariant = "Derive owner and scope from verified authority. Recheck current rig
 
 [capabilities.chat]
 summary = "Conversation history, continuations, streaming and branch edits."
-entrypoints = ["backend/src/personal_ai/services/chat/service.py::ChatTurnService"]
+entrypoints = [
+  "backend/src/personal_ai/services/chat/service.py::ChatTurnService.edit_and_retry",
+  "backend/src/personal_ai/api/chat_stream.py::sse_frames",
+]
 paths = [
   "backend/src/personal_ai/services/chat/", "backend/src/personal_ai/api/chat_stream.py",
   "backend/src/personal_ai/storage/", "backend/src/personal_ai/entities/conversation.py",
 ]
-tests = ["backend/tests/test_chat*.py", "backend/tests/test_conversation*.py"]
+tests = [
+  "backend/tests/test_conversation_routes.py",
+  "backend/tests/test_chat*.py", "backend/tests/test_conversation*.py",
+]
 contracts = ["docs/api-contract.md", "docs/decisions/0004-append-only-branchable-message-history.md"]
 depends_on = ["context", "auth", "inference", "persistence"]
 checks = ["backend-test-focused", "source-contract-check"]
@@ -87,7 +95,7 @@ paths = [
   "backend/src/personal_ai/evaluation/planning.py", "backend/src/personal_ai/evaluation/fixtures/context/",
 ]
 tests = [
-  "backend/tests/test_context*.py", "backend/tests/test_federation.py",
+  "backend/tests/test_context_authorization.py", "backend/tests/test_context*.py", "backend/tests/test_federation.py",
   "backend/tests/test_planning_experiment.py",
 ]
 contracts = ["docs/decisions/0006-context-token-budget.md", "docs/verification/evaluation.md"]
@@ -212,6 +220,8 @@ invariant = "Preserve root/key binding, owner confirmation, registration-specifi
 [capabilities.memory]
 summary = "Durable memory, consent, source-dependent revalidation, lifecycle and maintenance."
 entrypoints = [
+  "backend/src/personal_ai/memory/control_service.py::MemoryControlService",
+  "backend/src/personal_ai/api/memory_control.py::revise",
   "backend/src/personal_ai/memory/services.py::MemoryRetriever",
   "backend/src/personal_ai/memory/episode_service.py::EpisodeService",
   "backend/src/personal_ai/worker.py::receive_memory_task",
@@ -223,7 +233,10 @@ paths = [
   "backend/src/personal_ai/evaluation/memory_longitudinal/", "backend/src/personal_ai/evaluation/fixtures/memory/",
   "docs/memory/*.json",
 ]
-tests = ["backend/tests/test_memory*.py", "backend/tests/persistence/test_memory*.py"]
+tests = [
+  "backend/tests/test_memory_control.py", "backend/tests/test_memory_control_context.py",
+  "backend/tests/test_memory*.py", "backend/tests/persistence/test_memory*.py",
+]
 contracts = ["backend/src/personal_ai/memory/README.md", "docs/memory/owner-portability.md"]
 anchors = [
   "backend/tests/test_profile_consent.py",
@@ -232,6 +245,26 @@ anchors = [
 depends_on = ["auth", "context", "persistence"]
 checks = ["backend-test-focused", "memory-governance-check", "memory-research-check", "source-contract-check"]
 invariant = "Tie retained memory and derived context to consent, provenance and current lifecycle state."
+
+[capabilities.memory-context-utility]
+summary = "Matched memory/context experiment, historical replay and installed artifact custody."
+entrypoints = [
+  "experiments/memory/context_utility/__main__.py::validate_git_custody",
+  "experiments/memory/context_utility/__main__.py::replay_legacy_v1",
+  "experiments/memory/context_utility/artifact_profile.py::installed_wheel_sha256",
+]
+paths = ["experiments/memory/context_utility/", "docs/memory/evidence/context-utility/"]
+tests = [
+  "experiments/memory/context_utility/test_comparison.py",
+  "experiments/memory/context_utility/test_controls.py",
+]
+contracts = [
+  "experiments/memory/README.md",
+  "docs/memory/2026-12-03-context-utility-remediation.md",
+]
+depends_on = ["memory", "context"]
+checks = ["memory-context-utility-check"]
+invariant = "Replay pinned v1 bytes and v2 custody without promoting the experiment. Open raw receipts for replay or byte verification."
 
 [capabilities.operations]
 summary = "Local setup, workers, deployment prerequisites and release gates."
@@ -249,16 +282,21 @@ invariant = "Keep synthetic, native and deployed acceptance separate and preserv
 [capabilities.outbound-mcp]
 summary = "Protected read-only MCP resource, native previews and host-specific OAuth authority."
 entrypoints = [
-  "adapters/mcp_context/src/personal_ai_mcp_context/server.py",
+  "adapters/mcp_context/src/personal_ai_mcp_context/server.py::context_mcp_app",
+  "adapters/mcp_context/src/personal_ai_mcp_context/travel.py::TravelAnswerContextReader",
   "adapters/mcp_context/src/personal_ai_mcp_context/native_wire.py",
   "adapters/mcp_context/src/personal_ai_mcp_context/contracts.py",
   "backend/src/personal_ai/federation/broker.py",
 ]
 paths = ["adapters/mcp_context/", "backend/src/personal_ai/federation/", "integrations/chatgpt_sites/"]
-tests = ["adapters/mcp_context/tests/", "integrations/chatgpt_sites/tests/", "backend/tests/test_federation.py"]
+tests = [
+  "adapters/mcp_context/tests/test_native_host_isolation.py",
+  "adapters/mcp_context/tests/", "integrations/chatgpt_sites/tests/", "backend/tests/test_federation.py",
+]
 contracts = [
   "adapters/mcp_context/README.md", "docs/context-inference-integration/native-context-preview.md",
   "docs/decisions/0031-recipient-bound-outbound-context-mcp.md",
+  "docs/context-inference-integration/evidence/2026-12-02-mcp-grant-restore.md",
 ]
 anchors = [
   "backend/tests/test_context_authorization.py",
@@ -273,6 +311,7 @@ invariant = "Bind issuer, audience, client and recipient to the exact host and r
 summary = "Core, optional wheels, installed consumers and dependency isolation."
 entrypoints = [
   "backend/pyproject.toml", "reference-apps/pyproject.toml", "backend/scripts/package_isolation_checks.py",
+  "backend/scripts/source_contract_check.py::check", "backend/scripts/consumer_artifact_checks.py",
   "backend/scripts/installed_offline_benchmark_checks.py",
 ]
 paths = [
@@ -311,6 +350,21 @@ depends_on = ["context", "inference", "persistence"]
 checks = ["reasoning-check", "workflow-check", "reasoning-adaptive-conformance"]
 invariant = "Separate strategy proposals from dispatch authority and keep adaptive promotion gated."
 
+[capabilities.strategy-comparison]
+summary = "Matched reasoning protocol, witness rescore and full-campaign custody."
+entrypoints = [
+  "experiments/reasoning/strategy_comparison/__main__.py::validate_receipt",
+]
+paths = ["experiments/reasoning/strategy_comparison/", "docs/reasoning-engine/evidence/strategy-comparison/"]
+tests = ["experiments/reasoning/strategy_comparison/test_comparison.py"]
+contracts = [
+  "experiments/reasoning/strategy_comparison/protocol-v1.json",
+  "docs/reasoning-engine/evidence/2026-12-03-strategy-comparison-remediation.md",
+]
+depends_on = ["reasoning"]
+checks = ["reasoning-strategy-comparison-check", "reasoning-strategy-comparison-validate"]
+invariant = "Retain v1 receipts and fixed cohort. A v2 validator pass does not establish a fresh full campaign or promotion."
+
 [capabilities.retrieval]
 summary = "Permission-scoped reads, evidence, source lifetimes and bounded research."
 entrypoints = [
@@ -335,10 +389,30 @@ entrypoints = [
 ]
 paths = ["sdk/", "examples/", "reference-apps/", "backend/src/personal_ai/api/consumer_contract.py"]
 tests = ["sdk/python/tests/", "backend/tests/test_external_consumer_http.py", "backend/tests/test_openapi.py"]
-contracts = ["sdk/python/README.md", "docs/platform-independence/consumer-v1.md", "docs/platform-independence/consumer-v1.openapi.json"]
+contracts = [
+  "sdk/python/README.md", "reference-apps/README.md", "docs/platform-independence/consumer-v1.md",
+  "docs/platform-independence/consumer-v1.openapi.json",
+]
 depends_on = ["applications", "auth"]
 checks = ["sdk-check", "sdk-install-check", "consumer-contract-check"]
 invariant = "Preserve versioned HTTP, retry and operation identities for independent consumers."
+
+[capabilities.release-trust]
+summary = "Receipt-bound scorecards, offline preflight and installed SDK capability probes."
+entrypoints = [
+  "backend/scripts/release_profiles.py::validate", "backend/scripts/release_preflight.py::main",
+  "backend/scripts/source_free_sdk_probe.py",
+  "sdk/python/src/personal_ai_sdk/application_plan.py::ApplicationPlan",
+]
+paths = ["backend/scripts/release_artifacts.py", "backend/scripts/release_evidence_check.py"]
+tests = ["backend/scripts/test_release_profiles.py", "backend/scripts/test_release_artifacts.py"]
+contracts = [
+  "docs/harness-excellence/release-operator-guide.md",
+  "docs/context-inference-integration/evidence/2026-12-03-release-scorecard-remediation-followup.md",
+]
+depends_on = ["packaging", "sdk"]
+checks = ["release-profile-check", "sdk-install-check", "release-check"]
+invariant = "Bind manifest, SDK and externally pinned receipts. Candidate evidence cannot authorize release or establish independently trusted artifacts."
 
 [capabilities.strict-free]
 summary = "Exact count/preparation binding, disclosure checks and no paid fallback."

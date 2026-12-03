@@ -45,6 +45,16 @@ frozen data and offline or installed resources remain at their owning paths.
 Human retrieval can use the published links or `git show REV:path` in a clone
 that contains the commit. Builds and ordinary checks remain self-contained.
 
+## Superseded architecture reports
+
+Both reports are available at published revision
+`fbaaed32f071af91cfb1ac54ae8483613b6ab659`, with original mode `100644`.
+
+| Original path | Git blob | Current owner |
+| --- | --- | --- |
+| [docs/architecture-reconciliation-2026-10-02.md](https://github.com/jasonkli21/personal-ai-system/blob/fbaaed32f071af91cfb1ac54ae8483613b6ab659/docs/architecture-reconciliation-2026-10-02.md) | `6864b5fb17b9caa2bfa4042c45019e8307970bfd` | [Architecture](../architecture.md) |
+| [docs/repository-modularity-refactor-2026-10-11.md](https://github.com/jasonkli21/personal-ai-system/blob/fbaaed32f071af91cfb1ac54ae8483613b6ab659/docs/repository-modularity-refactor-2026-10-11.md) | `c13f2d8e928579f33323f14023f8c183e357ca08` | [Code map](../codemap.md) |
+
 ## Retention
 
 Keep one maintained owner for each living subject. Close a plan or report in

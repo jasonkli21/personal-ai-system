@@ -168,6 +168,8 @@ def context_layer(name: str) -> str:
             "docs/phase-",
             "docs/hxe-",
             "docs/platform-independence/pi-",
+            "docs/memory/evidence/context-utility/",
+            "docs/reasoning-engine/evidence/strategy-comparison/",
             "stabilization/archive/",
         )
     ):
