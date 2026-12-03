@@ -90,6 +90,9 @@ Planning lock v45, offline information-handling generation 19, longitudinal lock
 
 ## Recent verification and open gates
 
+- **Repository simplification.** The dated comparison records navigation,
+  package and integration checks. [Verification](verification/2026-12-03-repository-simplification.md)
+
 - **Matched memory/context comparison.** Over 48 author-visible scenarios and
   192 scripted observations, the evaluator-only whole-title candidate packed
   eight more relevant records and made eight fewer fixture current reads than
