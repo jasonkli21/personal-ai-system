@@ -1,6 +1,6 @@
 # Current implementation state
 
-Updated 2026-12-02. This page is the living implementation and release boundary. Code, executable contracts, migrations, and tests control behavior; dated reports preserve the evidence collected at their revisions. Local synthetic checks do not establish provider, cloud, deployment, or production behavior.
+Updated 2026-12-03. This page is the living implementation and release boundary. Code, executable contracts, migrations, and tests control behavior; dated reports preserve the evidence collected at their revisions. Local synthetic checks do not establish provider, cloud, deployment, or production behavior.
 
 The shared dispatch review is complete for the isolated Travel and Health test compositions. Scoped E1 results, named native stores, final R7 checks and remaining release holds are in the [five-step reconciliation](context-inference-integration/evidence/2026-11-24-dispatch-reconciliation.md).
 
@@ -68,6 +68,8 @@ Planning lock v45, offline information-handling generation 19, longitudinal lock
 `make source-contract-check` is read-only and fails on dirty bound files or digest drift. Proposals create a new versioned candidate and refuse to overwrite an existing one.
 
 ## Recent verification and open gates
+
+- **Matched memory/context comparison.** The frozen verified-knowledge path and one whole-title ranking candidate were compared over 48 author-visible scenarios and 192 scripted observations. The candidate packed eight more relevant records and made eight fewer fixture current reads than canonical ordering. The candidate exists only in the evaluator. Real-model utility, independent holdout and promotion remain gated. [Evidence and rerun](memory/2026-12-03-context-utility.md)
 
 - **Consolidated verification.** The current evidence distinguishes native accounting, opt-in process delivery, package installation, and downstream synthetic results from acceptance of real accounts and hosted operation. The installed Reading Logbook benchmark failed one arm at the integrity repair baseline and passed on one same-SHA rerun. The original timeout remains unexplained. [Consolidated evidence](context-inference-integration/evidence/2026-12-02-consolidated-acceptance.md) · [Hosted Quality workflow](https://github.com/jasonkli21/personal-ai-system/actions/workflows/quality.yml)
 - **Private application plans.** The installed SDK and local receipt/lifecycle checks have scoped synthetic evidence. The paired suites and published synthetic dispatch harnesses passed against the reviewed PAS source with disposable stores. Full native E2 and independent acceptance remain pending. Travel verifies PAS-signed original create and preview receipts, with older bindings quarantined by migration 0022. Integrated Travel dispatch remains `BLOCKED_CONTRACT`. [Travel receipt and recovery verification](context-inference-integration/evidence/2026-11-22-travel-plan-receipt-remediation.md) · [Paired verification](verification/2026-11-26-pas-review-follow-up.md#paired-consumer-verification)

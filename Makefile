@@ -41,7 +41,7 @@ source-contract-check:
 .PHONY: memory-context-utility-check
 memory-context-utility-check:
 	$(PLATFORM_PYTHON) -m ruff check experiments/memory/context_utility
-	LITELLM_LOCAL_MODEL_COST_MAP=True $(PLATFORM_PYTHON) -m pytest -q experiments/memory/context_utility/test_comparison.py
+	$(PLATFORM_PYTHON) -B backend/scripts/offline_test_runner.py -q experiments/memory/context_utility/test_comparison.py
 
 .PHONY: real-task-eval
 real-task-eval:
@@ -430,7 +430,7 @@ hermetic-fence-check:
 hermetic-capability-check: hermetic-fence-check reasoning-check reasoning-orchestrator-check reasoning-grounded-check \
 	reasoning-adaptive-check reasoning-adaptive-conformance synthetic-reasoning-check \
 	memory-episode-check memory-consolidation-check memory-navigation-check memory-research-check \
-	memory-governance-check workflow-check
+	memory-governance-check workflow-check memory-context-utility-check
 
 .PHONY: context-map context-check inventory
 context-map:
