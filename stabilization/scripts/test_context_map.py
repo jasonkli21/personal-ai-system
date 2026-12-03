@@ -93,6 +93,13 @@ class ContextMapTests(unittest.TestCase):
             "auth: backend-test-focused needs a collected test file route",
         ])
 
+    def test_path_with_symbol_separator_requires_a_symbol(self):
+        target = "backend/src/personal_ai/auth/scope.py::"
+        capability = {**self.registry["auth"], "entrypoints": [target], "depends_on": []}
+        self.assertEqual(validate(ROOT, {"auth": capability}), [
+            f"auth: missing entrypoint symbol {target}",
+        ])
+
     def test_experiment_routes_keep_named_witnesses_and_opt_in_raw_receipts(self):
         tracked = tracked_paths(ROOT)
         cases = {

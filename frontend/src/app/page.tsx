@@ -237,8 +237,8 @@ export default function Home() {
     }
   }
 
-  async function refreshCanonicalConversation(scope: ApplicationScopeRequest) {
-    if (selectedId) await refreshConversation(selectedId, undefined, scope);
+  function refreshCanonicalConversation(scope: ApplicationScopeRequest) {
+    return selectedId ? refreshConversation(selectedId, undefined, scope) : Promise.resolve();
   }
 
   async function refreshAfterExternalSave(scope: ApplicationScopeRequest) {

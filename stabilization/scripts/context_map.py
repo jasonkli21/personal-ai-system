@@ -146,11 +146,12 @@ def validate(root, registry):
                     errors.append(f"{name}: missing {field} pattern {pattern}")
         for field in ("entrypoints", "contracts"):
             for target in capability[field]:
-                path, _, symbol = target.partition("::")
+                path, separator, symbol = target.partition("::")
                 if path not in tracked:
                     errors.append(f"{name}: untracked {field} path {path}")
-                elif symbol and not entrypoint_exists(
-                    local_git(root, "show", f":{path}"), path, symbol
+                elif separator and (
+                    not symbol
+                    or not entrypoint_exists(local_git(root, "show", f":{path}"), path, symbol)
                 ):
                     errors.append(f"{name}: missing entrypoint symbol {target}")
         for path in capability.get("anchors", []):
