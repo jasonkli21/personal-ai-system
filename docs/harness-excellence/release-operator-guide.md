@@ -141,6 +141,10 @@ The source-free consumer is unrelated to the examples and imports only the
 installed public SDK. It tests scope headers, typed workspace denial, unsupported
 versions, interrupted SSE, original-key status and explicit replay through
 synthetic public HTTP frames. It never issues a token or claims real identity.
+For SDK 0.2.0, the probe separately reports `application_plan_v1` after typed
+preview and confirmed continuation checks. This remains E1 synthetic wire
+evidence; it does not establish a native fence, signed installed identity, or
+server-side application-plan acceptance.
 Actual signed HTTP authority is tested separately by the canonical server suite;
 installed signed server acceptance remains an independent prerequisite.
 

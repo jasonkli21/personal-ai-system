@@ -235,8 +235,11 @@ class ArtifactTest(unittest.TestCase):
             timeout=15,
             check=False,
         )
-        self.assertEqual(result.returncode, 0, result.stderr.decode())
-        self.assertEqual(json.loads(result.stdout)["network_attempts"], 0)
+        self.assertEqual(result.returncode, 0, result.stderr.decode() + result.stdout.decode())
+        witness = json.loads(result.stdout)
+        self.assertEqual(witness["protocol"], "PASS")
+        self.assertEqual(witness["application_plan_v1"], "PASS")
+        self.assertEqual(witness["network_attempts"], 0)
         (site / "personal_ai.py").write_text("raise RuntimeError('must not import')")
         result = subprocess.run(
             command,
