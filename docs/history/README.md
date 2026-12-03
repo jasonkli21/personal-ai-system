@@ -45,15 +45,17 @@ frozen data and offline or installed resources remain at their owning paths.
 Human retrieval can use the published links or `git show REV:path` in a clone
 that contains the commit. Builds and ordinary checks remain self-contained.
 
-## Superseded architecture reports
+## Superseded architecture and implementation reports
 
-Both reports are available at published revision
+The reports are available at published revision
 `fbaaed32f071af91cfb1ac54ae8483613b6ab659`, with original mode `100644`.
 
 | Original path | Git blob | Current owner |
 | --- | --- | --- |
 | [docs/architecture-reconciliation-2026-10-02.md](https://github.com/jasonkli21/personal-ai-system/blob/fbaaed32f071af91cfb1ac54ae8483613b6ab659/docs/architecture-reconciliation-2026-10-02.md) | `6864b5fb17b9caa2bfa4042c45019e8307970bfd` | [Architecture](../architecture.md) |
 | [docs/repository-modularity-refactor-2026-10-11.md](https://github.com/jasonkli21/personal-ai-system/blob/fbaaed32f071af91cfb1ac54ae8483613b6ab659/docs/repository-modularity-refactor-2026-10-11.md) | `c13f2d8e928579f33323f14023f8c183e357ca08` | [Code map](../codemap.md) |
+| [docs/personal-ai-chapter-2/phase-32-implementation-report.md](https://github.com/jasonkli21/personal-ai-system/blob/fbaaed32f071af91cfb1ac54ae8483613b6ab659/docs/personal-ai-chapter-2/phase-32-implementation-report.md) | `6fbcca1462a0da4ad9fdea0888747440defb1f1f` | [Planning review and remaining limits](../personal-ai-chapter-2/phase-32-review-remediation-evidence-2026-10-12.md) |
+| [docs/personal-ai-chapter-2/phase-33-implementation-report.md](https://github.com/jasonkli21/personal-ai-system/blob/fbaaed32f071af91cfb1ac54ae8483613b6ab659/docs/personal-ai-chapter-2/phase-33-implementation-report.md) | `e78482edf3a07ff202ad04df80760e132b216ce2` | [Retrieval review and remaining integration gap](../personal-ai-chapter-2/phase-33-independent-review-remediation-evidence-2026-10-12.md) |
 
 ## Retention
 
