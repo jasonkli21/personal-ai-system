@@ -1,0 +1,36 @@
+{
+  "id": "reasoning-strategy-comparison-v1",
+  "custody": "author_visible_synthetic_development",
+  "baseline_revision": "30453c4fdad7c6ba044fa1281ae8f5ebfdfa61b7",
+  "adaptive_conformance_sha256": "fb25b1d8fd968ee852b404643bbbd27e99a0c482a3a234f0f365bf594a59c217",
+  "inputs": {
+    "cases.json": "b80f091088779796e4a37cafd836500da81255ca8f9d83ba55e2cc4572c3b18d",
+    "split.json": "6d14b4f1da32ad6de04c247671ac894ef38f7929e76bbd1114ce40013c17c016",
+    "oracle.json": "fe32e65e17807164d285aee23ed0ad482021bd538f3cf721a77d06659d6250fc",
+    "manifest.json": "46885560d54049b19d7400194b7e0fe54032e1864899948be85bc453f75cc1a0"
+  },
+  "cases": {"finite": 126, "grounded": 56},
+  "arms": {
+    "finite": {
+      "A": "direct_verified",
+      "B": "native_effort_unsupported",
+      "C": "fixed_pas",
+      "D": "shadow_direct_verified",
+      "E": "offline_objective_early_exit"
+    },
+    "grounded": {
+      "A": "grounded_direct_unsupported",
+      "B": "native_effort_unsupported",
+      "C": "fixed_grounded",
+      "D": "shadow_fixed_grounded",
+      "E": "grounded_candidate_unsupported"
+    }
+  },
+  "arm_order_seed": 55273,
+  "bootstrap_seed": 55279,
+  "bootstrap_draws": 4000,
+  "confidence": 0.95,
+  "weights": {"model": 0.05, "retrieval": 0.02, "verifier": 0.01, "count": 0.0025, "per_fake_byte": 0.000005},
+  "missing_coverage": ["real_model", "independent_holdout", "long_context_conflict", "ordinary_ungrounded_chat", "grounded_direct_with_matched_context"],
+  "promotion": "NO_PROMOTION"
+}
