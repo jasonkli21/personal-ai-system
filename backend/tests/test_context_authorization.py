@@ -68,6 +68,9 @@ class Source:
     def validate_selection(self, selection, inputs):
         return None
 
+    def payload(self):
+        return Payload(value="synthetic")
+
     def fetch(self, selection, scope, *, deadline):
         del selection, deadline
         self.calls += 1
@@ -85,32 +88,14 @@ class Source:
                 observed_at=datetime(2026, 10, 7, tzinfo=UTC),
                 sensitivity=self.sensitivity,
                 source_refs=(ContextSourceReference(kind="record", reference_id="item-1"),),
-                payload=Payload(value="synthetic"),
+                payload=self.payload(),
             ),
         )
 
 
 class OverbroadSource(Source):
-    def fetch(self, selection, scope, *, deadline):
-        del selection, deadline
-        self.calls += 1
-        return (
-            ContextItem(
-                source_class="domain_current",
-                provider_id=self.spec.provider_id,
-                source_id="fixture-record",
-                source_version="fixture-v1",
-                item_id="item-1",
-                owner_id=scope.owner_id,
-                application_id=scope.application_id,
-                workspace_id=scope.workspace_id,
-                authority="authoritative",
-                observed_at=datetime(2026, 10, 7, tzinfo=UTC),
-                sensitivity="personal",
-                source_refs=(ContextSourceReference(kind="record", reference_id="item-1"),),
-                payload=OverbroadPayload(value="allowed", diagnosis="private diagnosis"),
-            ),
-        )
+    def payload(self):
+        return OverbroadPayload(value="allowed", diagnosis="private diagnosis")
 
 
 def _context(policy, application_id="health"):

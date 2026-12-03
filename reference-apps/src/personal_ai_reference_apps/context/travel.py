@@ -12,7 +12,6 @@ from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from time import monotonic
 from typing import Literal
-from urllib.parse import urlsplit
 
 import httpx
 from personal_ai.auth.scope import (
@@ -36,6 +35,11 @@ from personal_ai.context.providers import (
 from personal_ai.context.runtime import ContextRuntimeContribution
 from personal_ai.federation.broker import FederationExportResult
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from personal_ai_reference_apps.context.http_transport import (
+    bounded_context_response,
+    context_base_url,
+)
 
 TRAVEL_CONTEXT_PATH = "/v1/integrations/personal-ai/context"
 TRAVEL_CONTEXT_SCHEMA = "travel-context-read-v2"
@@ -354,17 +358,9 @@ class TravelContextHTTPClient:
         transport: httpx.BaseTransport | None = None,
         delegated_client=None,
     ) -> None:
-        parsed = urlsplit(base_url)
-        if (
-            parsed.scheme not in {"http", "https"}
-            or not parsed.hostname
-            or parsed.username is not None
-            or parsed.password is not None
-            or parsed.query
-            or parsed.fragment
-        ):
-            raise ValueError("travel_context_base_url_invalid")
-        self.base_url = base_url.rstrip("/")
+        self.base_url = context_base_url(
+            base_url, invalid="travel_context_base_url_invalid", allow_http=True
+        )
         self.auth_mode = auth_mode
         self.service_audience = service_audience
         self.service_account = service_account
@@ -420,26 +416,15 @@ class TravelContextHTTPClient:
             )
         timeout = min(remaining, self.timeout_seconds)
         try:
-            with (
-                httpx.Client(
-                    timeout=httpx.Timeout(timeout),
-                    follow_redirects=False,
-                    trust_env=False,
-                    transport=self.transport,
-                ) as client,
-                client.stream(
-                    "POST",
-                    f"{self.base_url}{TRAVEL_CONTEXT_PATH}",
-                    json=request.model_dump(mode="json"),
-                    headers=headers,
-                ) as response,
-            ):
-                response.raise_for_status()
-                encoded = bytearray()
-                for chunk in response.iter_bytes(4096):
-                    encoded.extend(chunk)
-                    if len(encoded) > request.max_bytes + 4096:
-                        raise ContextProviderError("travel_context_response_too_large")
+            with bounded_context_response(
+                f"{self.base_url}{TRAVEL_CONTEXT_PATH}",
+                request,
+                headers=headers,
+                timeout=timeout,
+                transport=self.transport,
+                maximum_bytes=request.max_bytes + 4096,
+                too_large="travel_context_response_too_large",
+            ) as encoded:
                 try:
                     payload = json.loads(encoded)
                     result = TravelContextReadResponse.model_validate(payload)

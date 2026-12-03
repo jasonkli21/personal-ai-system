@@ -7,7 +7,6 @@ from datetime import UTC, date, datetime, timedelta
 from hashlib import sha256
 from time import monotonic
 from typing import Literal
-from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
@@ -38,6 +37,11 @@ from pydantic import (
     JsonValue,
     ValidationError,
     model_validator,
+)
+
+from personal_ai_reference_apps.context.http_transport import (
+    bounded_context_response,
+    context_base_url,
 )
 
 FINANCE_CONTEXT_PATH = "/v1/integrations/personal-ai/context"
@@ -257,17 +261,9 @@ class FinanceContextHTTPClient:
         transport: httpx.BaseTransport | None = None,
         delegated_client=None,
     ) -> None:
-        parsed = urlsplit(base_url)
-        if (
-            parsed.scheme != "https"
-            or not parsed.hostname
-            or parsed.username is not None
-            or parsed.password is not None
-            or parsed.query
-            or parsed.fragment
-        ):
-            raise ValueError("finance_context_base_url_invalid")
-        self.base_url = base_url.rstrip("/")
+        self.base_url = context_base_url(
+            base_url, invalid="finance_context_base_url_invalid"
+        )
         self.auth_mode = auth_mode
         self.service_audience = service_audience
         self.service_account = service_account
@@ -323,29 +319,18 @@ class FinanceContextHTTPClient:
             raise ContextProviderError("finance_context_unavailable")
         timeout = min(remaining, self.timeout_seconds)
         try:
-            with (
-                httpx.Client(
-                    timeout=httpx.Timeout(timeout),
-                    follow_redirects=False,
-                    trust_env=False,
-                    transport=self.transport,
-                ) as client,
-                client.stream(
-                    "POST",
-                    f"{self.base_url}{FINANCE_CONTEXT_PATH}",
-                    json=request.model_dump(mode="json"),
-                    headers={
-                        "Authorization": f"Bearer {service_token}",
-                        "X-User-ID-Token": user_token,
-                    },
-                ) as response,
-            ):
-                response.raise_for_status()
-                encoded = bytearray()
-                for chunk in response.iter_bytes(4096):
-                    encoded.extend(chunk)
-                    if len(encoded) > request.max_bytes:
-                        raise ContextProviderError("finance_context_response_too_large")
+            with bounded_context_response(
+                f"{self.base_url}{FINANCE_CONTEXT_PATH}",
+                request,
+                headers={
+                    "Authorization": f"Bearer {service_token}",
+                    "X-User-ID-Token": user_token,
+                },
+                timeout=timeout,
+                transport=self.transport,
+                maximum_bytes=request.max_bytes,
+                too_large="finance_context_response_too_large",
+            ) as encoded:
                 try:
                     result = FinanceContextReadResponse.model_validate_json(encoded)
                 except (ValueError, TypeError, ValidationError, RecursionError):

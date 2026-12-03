@@ -12,7 +12,6 @@ from datetime import datetime
 from hashlib import sha256
 from time import monotonic
 from typing import Literal
-from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
@@ -36,6 +35,11 @@ from personal_ai.context.providers import (
 )
 from personal_ai.context.runtime import ContextRuntimeContribution
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from personal_ai_reference_apps.context.http_transport import (
+    bounded_context_response,
+    context_base_url,
+)
 
 SHOPPING_CONTEXT_PATH = "/v1/integrations/personal-ai/context"
 SHOPPING_CONTEXT_SCHEMA = "shopping-context-read-v1"
@@ -165,17 +169,9 @@ class ShoppingContextHTTPClient:
         service_token_fetcher=None,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
-        parsed = urlsplit(base_url)
-        if (
-            parsed.scheme not in {"http", "https"}
-            or not parsed.hostname
-            or parsed.username is not None
-            or parsed.password is not None
-            or parsed.query
-            or parsed.fragment
-        ):
-            raise ValueError("shopping_context_base_url_invalid")
-        self.base_url = base_url.rstrip("/")
+        self.base_url = context_base_url(
+            base_url, invalid="shopping_context_base_url_invalid", allow_http=True
+        )
         self.auth_mode = auth_mode
         self.service_audience = service_audience
         self.service_account = service_account
@@ -211,30 +207,19 @@ class ShoppingContextHTTPClient:
             raise ContextProviderError("shopping_context_unavailable")
         timeout = min(remaining, self.timeout_seconds)
         try:
-            with (
-                httpx.Client(
-                    timeout=httpx.Timeout(timeout),
-                    follow_redirects=False,
-                    trust_env=False,
-                    transport=self.transport,
-                ) as client,
-                client.stream(
-                    "POST",
-                    f"{self.base_url}{SHOPPING_CONTEXT_PATH}",
-                    json=request.model_dump(mode="json"),
-                    headers={
-                        "Authorization": f"Bearer {service_token}",
-                        "X-User-ID-Token": user_token,
-                        "X-Application-ID": "shopping",
-                    },
-                ) as response,
-            ):
-                response.raise_for_status()
-                encoded = bytearray()
-                for chunk in response.iter_bytes(4096):
-                    encoded.extend(chunk)
-                    if len(encoded) > request.max_bytes:
-                        raise ContextProviderError("shopping_context_response_too_large")
+            with bounded_context_response(
+                f"{self.base_url}{SHOPPING_CONTEXT_PATH}",
+                request,
+                headers={
+                    "Authorization": f"Bearer {service_token}",
+                    "X-User-ID-Token": user_token,
+                    "X-Application-ID": "shopping",
+                },
+                timeout=timeout,
+                transport=self.transport,
+                maximum_bytes=request.max_bytes,
+                too_large="shopping_context_response_too_large",
+            ) as encoded:
                 try:
                     result = ShoppingContextReadResponse.model_validate(json.loads(encoded))
                 except (ValueError, TypeError, ValidationError, RecursionError):
