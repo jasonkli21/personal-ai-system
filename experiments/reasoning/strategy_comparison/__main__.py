@@ -847,6 +847,10 @@ def validate_receipt(receipt):
             raise ValueError(f"receipt provenance bytes changed: {relative}")
     if provenance.get("evaluator_sha256") != files["experiments/reasoning/strategy_comparison/__main__.py"]:
         raise ValueError("evaluator bytes are not bound to the receipt")
+    from backend.scripts.replay_adaptive_history import validate_conformance
+
+    if provenance.get("conformance_sources") != validate_conformance()["sources"]:
+        raise ValueError("receipt runtime conformance source inventory changed")
     origins = provenance.get("origins")
     if not isinstance(origins, Mapping) or set(origins) != {"evaluator", "adaptive", "fixture", "scoring"}:
         raise ValueError("receipt import origins are incomplete")

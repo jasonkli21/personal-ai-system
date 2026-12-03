@@ -157,6 +157,8 @@ def mini_receipt(monkeypatch):
             "scoring": str(comparison.ROOT / "backend/src/personal_ai/evaluation/reasoning_adaptive/scoring.py"),
         },
     }
+    from backend.scripts.replay_adaptive_history import validate_conformance
+    provenance["conformance_sources"] = validate_conformance()["sources"]
     return {
         "evidence_schema": comparison.EVIDENCE_SCHEMA,
         "protocol": protocol["id"], "protocol_sha256": comparison.PROTOCOL_SHA256,
@@ -182,7 +184,58 @@ def test_offline_receipt_validator_recomputes_full_mini_grid(monkeypatch):
     assert result["summary"] == receipt["summary"]
 
 
-@pytest.mark.parametrize("mutation", ["missing", "duplicate", "status", "support", "cost", "source", "claim", "terminal", "after_pass", "receiver", "partition"])
+def test_evidence_run_refuses_dirty_checkout(monkeypatch):
+    monkeypatch.setattr(comparison.subprocess, "check_output", lambda *args, **kwargs: b" M runner.py")
+    with pytest.raises(ValueError, match="clean checkout"):
+        comparison.clean_runner_provenance()
+
+
+def test_execution_witness_reconciles_model_count_retrieval_and_verifier_events():
+    trace = {
+        "store": "FixtureStore", "receiver": "FakeLLMClient.stream_events",
+        "retrieval": "RetrievalService",
+        "attempts": [
+            {
+                "attempt_id": "event-0001", "child_event_id": "event-0002",
+                "tool_id": "reasoning.inference.v1", "state": "succeeded",
+                "resources": {
+                    "physical_attempts": 1, "count_calls": 1, "observed_count_calls": 1,
+                    "reserved_count_input_bytes": 12, "observed_count_input_bytes": 12,
+                    "reserved_input_bytes": 50, "reserved_output_bytes": 32,
+                    "input_bytes": 45, "output_bytes": 28, "verifier_calls": None,
+                },
+                "verifier": None,
+            },
+            {
+                "attempt_id": "event-0003", "child_event_id": "event-0004",
+                "tool_id": "retrieval.query.v1", "state": "succeeded",
+                "resources": {"count_calls": 0, "observed_count_calls": 0},
+                "verifier": None,
+            },
+            {
+                "attempt_id": "event-0005", "child_event_id": None,
+                "tool_id": "reasoning.verify.v1", "state": "succeeded",
+                "resources": {"verifier_calls": 1, "count_calls": 0, "observed_count_calls": 0},
+                "verifier": {
+                    "verifier_id": "arithmetic.v1", "verdict": "pass",
+                    "sufficiency_decision": "sufficient",
+                },
+            },
+        ],
+        "physical_event_ids": ["event-0002"],
+        "count_token_observations": [12],
+        "retrieval_event_ids": ["event-0004"],
+    }
+    result = comparison.ledger_from_witness(trace)
+    assert result["reconciled"] is True
+    assert result["operations"]["model"] == {"reserved": 1, "dispatched": 1, "observed": 1, "unknown": 0}
+    assert result["operations"]["retrieval"] == {"reserved": 1, "dispatched": 1, "observed": 1, "unknown": 0}
+    assert result["operations"]["verifier"] == {"reserved": 1, "dispatched": 1, "observed": 1, "unknown": 0}
+    assert result["operations"]["count"] == {"reserved": 1, "dispatched": 1, "observed": 1, "unknown": 0}
+    assert result["fake_bytes"]["unknown_reserved_generation"] == 0
+
+
+@pytest.mark.parametrize("mutation", ["missing", "duplicate", "status", "support", "cost", "source", "claim", "terminal", "after_pass", "receiver", "partition", "origin", "conformance"])
 def test_offline_receipt_validator_rejects_forged_or_incomplete_receipt(monkeypatch, mutation):
     receipt = copy.deepcopy(mini_receipt(monkeypatch))
     if mutation == "missing":
@@ -201,8 +254,13 @@ def test_offline_receipt_validator_rejects_forged_or_incomplete_receipt(monkeypa
             row["stratum"] = "forged"
         receipt["semantic_sha256"] = comparison.semantic_digest(receipt["observations"])
     else:
-        # The grounded C row carries a pinned fixture source and a synthetic claim.
-        witness = next(item for item in receipt["observation_witnesses"] if item["case_id"].startswith("grounded-") and item["arm"] == "C")
+        if mutation == "origin":
+            receipt["runner_provenance"]["origins"]["fixture"] = "/tmp/forged/fixture.py"
+        elif mutation == "conformance":
+            receipt["runner_provenance"]["conformance_sources"][next(iter(receipt["runner_provenance"]["conformance_sources"]))] = "0" * 64
+        else:
+            # The grounded C row carries a pinned fixture source and a synthetic claim.
+            witness = next(item for item in receipt["observation_witnesses"] if item["case_id"].startswith("grounded-") and item["arm"] == "C")
         if mutation == "source":
             witness["source_evidence"][0]["source_id"] = "fixture-99"
         elif mutation == "claim":

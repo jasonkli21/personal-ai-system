@@ -35,11 +35,12 @@ The [matched reasoning strategy comparison](reasoning-engine/evidence/2026-12-03
 keeps direct as the default and confirms shadow parity in the scripted
 workflow. The isolated early-exit candidate improved aggregate scripted
 completion against fixed PAS and regressed on decomposition-favorable cases.
-The independent remediation adds rescorable synthetic observation witnesses,
-full-grid receipt validation, and evaluator-byte provenance in a versioned
-successor while preserving the original v1 protocol and receipts. Adaptive
-promotion remains closed. Real-model utility, independent holdout custody, and
-fresh independent acceptance remain open. See the
+The remediation implements a versioned rescorable-witness schema, full-grid
+receipt validation, and evaluator-byte provenance while preserving the
+original v1 protocol and receipts. Fresh v2 source/wheel/sdist receipts have
+not been generated, so independent experiment acceptance remains open.
+Adaptive promotion remains closed. Real-model utility and independent holdout
+custody also remain open. See the
 [remediation report](reasoning-engine/evidence/2026-12-03-strategy-comparison-remediation.md).
 
 ## Product and safety boundary
