@@ -16,9 +16,11 @@ from hashlib import sha256
 from pathlib import Path
 from random import Random
 from statistics import median
+from urllib.parse import unquote, urlparse
 
 import personal_ai
 
+from .artifact_profile import installed_wheel_sha256
 from .driver import execute
 from .fixtures import cohort
 from .policy import ARMS, CAPS, COUNTER, RECEIVER, SEED, TOOLS
@@ -592,21 +594,16 @@ def _installed_archive_sha256():
     try:
         distribution = importlib.metadata.distribution("personal-ai-backend")
         raw = distribution.read_text("direct_url.json")
-        direct_url = json.loads(raw) if raw else None
+        direct_url = json.loads(raw) if raw is not None else None
     except (importlib.metadata.PackageNotFoundError, json.JSONDecodeError):
         return None
     if not isinstance(direct_url, dict):
         return None
-    archive = direct_url.get("archive_info", {})
-    if not isinstance(archive, dict):
+    parsed_url = urlparse(direct_url.get("url", ""))
+    if parsed_url.scheme != "file":
         return None
-    hashes = archive.get("hashes", {})
-    value = hashes.get("sha256") if isinstance(hashes, dict) else None
-    if value is None and isinstance(archive.get("hash"), str):
-        algorithm, separator, value = archive["hash"].partition("=")
-        if not separator or algorithm != "sha256":
-            return None
-    return value if _is_digest(value) else None
+    wheel = Path(unquote(parsed_url.path))
+    return installed_wheel_sha256(wheel)
 
 
 def provenance(profile_receipt_path=None):
