@@ -11,7 +11,7 @@ from pathlib import Path
 
 from release_artifacts import ROOT, checkout_state, clean_env, source
 from release_process import bounded_run
-from release_profiles import PROFILES, canonical, template, validate
+from release_profiles import CURRENT_SDK, PROFILES, SDK_VERSIONS, canonical, template, validate
 
 CANARY = [
     "backend/tests/test_inference_execution.py",
@@ -24,10 +24,11 @@ CANARY = [
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--profile", choices=sorted(PROFILES), default="offline_development")
+    parser.add_argument("--sdk", choices=SDK_VERSIONS, default=CURRENT_SDK)
     parser.add_argument("--measure-synthetic", action="store_true")
     args = parser.parse_args()
     revision = source()
-    manifest = template(revision, args.profile, platform.python_version())
+    manifest = template(revision, args.profile, platform.python_version(), sdk=args.sdk)
     result = {
         "schema": "release-preflight-v1",
         "manifest": manifest,

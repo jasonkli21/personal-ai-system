@@ -11,6 +11,15 @@ paths gives no authority in the other two.
 | Sign in with ChatGPT (SIWC) | A user-local runtime makes an explicit foreground request against included ChatGPT allowance. | Verified owner policy, narrowed exact route, current operator grant and independent included-only program and account evidence are required. Only the private mock-transport candidate is exercised. |
 | Subscription-funded developer API credit | Developer API billing draws down a separately issued organization or Cloud grant. | The eligibility witness uses an explicitly billed route and credit-only consent. The path has no executable transport or reservation entry point. |
 
+For users, show manual work as available, with AI availability reported for the
+specific lane. A connected native host uses its own allowance and runs the
+model externally. The PAS connector reads only granted fields and incurs zero
+PAS model sends. Tell users which host will receive the projection before they
+grant access. Connection removal and app consent withdrawal are independent
+controls. If an authorized planning send may have happened, show delivery as
+uncertain and recover with the original intent's status. Keep app editing
+available while the operator resolves the attempt.
+
 ## Local ChatGPT plan candidate
 
 The isolated routing coordinator offers one route after intersecting the exact
@@ -76,7 +85,7 @@ stay in the trusted boundary.
 
 | Provider | Current program and eligibility boundary | Execution status |
 | --- | --- | --- |
-| OpenAI | Eligible ChatGPT Pro and Business grants go to one API organization. Purchased balances can continue after the grant. With no remaining credits the documented API error is `credit_balance_exhausted`. Standard Responses has a separate input count operation. [Benefit](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions) · [API count](https://developers.openai.com/api/docs/guides/token-counting) | Synthetic eligibility only. An exact, authorized developer API adapter, serializer/count binding and verified credit-only account would be required. |
+| OpenAI | Eligible ChatGPT Pro and Business grants go to one API organization. Purchased balances can continue after the grant. With no remaining credits the documented API error is `credit_balance_exhausted`. The no-payment-method path is a candidate for verifying an exclusive grant-only organization. Standard Responses has a separate input count operation. [Benefit](https://help.openai.com/en/articles/20001626-api-credits-benefit-for-eligible-chatgpt-subscriptions) · [Developer credit guide](https://developers.openai.com/api/docs/guides/chatgpt-api-credits) · [API count](https://developers.openai.com/api/docs/guides/token-counting) | Synthetic eligibility only. An exact, authorized developer API adapter, serializer/count binding and verified credit-only account would be required. |
 | Anthropic | Max, Ultra and Team monthly Claude Console credits are separate from Claude usage and are shared within one linked organization. Pro is excluded. Purchased balances, reload and invoicing can continue spending. Linked billing excludes this benefit. Claude Code OAuth remains for authorized native usage. [Monthly credits](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans) · [Linked billing](https://support.claude.com/en/articles/18467148-use-your-claude-platform-account-in-a-third-party-app) · [Authentication](https://code.claude.com/docs/en/legal-and-compliance) | Synthetic eligibility only. A Messages API integration would need an approved exact count contract beyond the documented estimate and an exclusive credit-only organization. [Token counting](https://platform.claude.com/docs/en/build-with-claude/token-counting) |
 | Google | Eligible Google AI Pro and Ultra developer benefits issue Google Cloud credits. The grant follows the developer benefit activation cycle, applies to multiple services, and can fund Gemini API developer/business use. Consumer Gemini allowance confers no PAS API entitlement. [Developer benefits](https://developers.google.com/profile/help/benefits) · [Terms](https://ai.google.dev/gemini-api/terms) · [Billing](https://ai.google.dev/gemini-api/docs/billing) | Synthetic eligibility only. The current pinned count/preparation adapter is strict-free. A separate billed composition would need an exact secondary count claim, the same preparation digest at generation claim, a gross reservation and settlement on the same root, and a proved hard stop. A Cloud budget alert cannot supply that authority. |
 

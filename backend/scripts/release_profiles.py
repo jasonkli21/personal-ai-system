@@ -10,6 +10,10 @@ import sys
 from pathlib import Path
 
 SCHEMA = "release-profile-v1"
+CONSUMER_CONTRACT = "1.2.0"
+CURRENT_SDK = "0.2.0"
+LEGACY_SDK = "0.1.0"
+SDK_VERSIONS = (LEGACY_SDK, CURRENT_SDK)
 STATES = {"PASS", "FAIL", "BLOCKED", "NOT_RUN", "NOT_APPLICABLE"}
 TIERS = {f"E{i}" for i in range(6)}
 # Requirements are code-owned. Evidence cannot remove, downgrade or waive them.
@@ -117,7 +121,10 @@ def validate(manifest, *, expected, trusted, receipts, review_pin=None):
     profile = manifest["profile"]
     require(type(profile) is str and profile in PROFILES, "unknown_profile")
     topology, required = PROFILES[profile]
-    require(manifest["contract"] == "1.2.0" and manifest["sdk"] == "0.1.0", "contract_version")
+    require(
+        manifest["contract"] == CONSUMER_CONTRACT and manifest["sdk"] in SDK_VERSIONS,
+        "contract_version",
+    )
     closed(manifest["toolchain"], "python build_backend")
     for item in manifest["toolchain"].values():
         label(item)
@@ -169,17 +176,22 @@ def validate(manifest, *, expected, trusted, receipts, review_pin=None):
                 "artifact_digest",
             )
             receipt = read_json(raw)
-            closed(
-                receipt,
-                "schema source profile gate scope toolchain argv prerequisites fence exit artifacts provenance",
+            receipt_fields = (
+                "schema source profile gate scope toolchain argv prerequisites fence exit artifacts provenance"
             )
+            # Archived v1 receipts predate the SDK field and refer to 0.1.0.
+            # Current SDK evidence must bind the version explicitly.
+            if manifest["sdk"] != LEGACY_SDK or (type(receipt) is dict and "sdk" in receipt):
+                receipt_fields += " sdk"
+            closed(receipt, receipt_fields)
             require(receipt["schema"] == "release-receipt-v1", "receipt_version")
             require(
                 receipt["source"] == expected
                 and receipt["profile"] == profile
                 and receipt["gate"] == gate
                 and receipt["scope"] == scope
-                and receipt["toolchain"] == manifest["toolchain"],
+                and receipt["toolchain"] == manifest["toolchain"]
+                and receipt.get("sdk", LEGACY_SDK) == manifest["sdk"],
                 "stale_receipt",
             )
             require(receipt["provenance"] == "AUTHOR_REPORTED", "self_certified_receipt")
@@ -255,14 +267,14 @@ def canonical(value):
     return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
 
 
-def template(source, profile, python):
+def template(source, profile, python, *, sdk=CURRENT_SDK):
     topology, required = PROFILES[profile]
     return {
         "schema": SCHEMA,
         "source": source,
         "profile": profile,
-        "contract": "1.2.0",
-        "sdk": "0.1.0",
+        "contract": CONSUMER_CONTRACT,
+        "sdk": sdk,
         "toolchain": {"python": python, "build_backend": "hatchling-1.27.0"},
         "capabilities": CAPABILITIES.copy(),
         "author": "implementation-author",

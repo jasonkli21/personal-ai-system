@@ -64,6 +64,37 @@ Use short-lived credentials and reconnect if refresh is unapproved. Check
 host terms, training controls and data retention on the approved account
 before authorizing the fixture. Keep automatic registration off.
 
+For the first Claude Free candidate, evaluate a maintained Keycloak release
+with its documented MCP authorization-server support. Put a dedicated pilot
+realm and the read-only MCP resource behind operator HTTPS. Give each host its
+own preregistered authorization-code client and resource URL. Register the
+exact callback documented by that host. For Claude's preregistered option
+that is `https://claude.ai/api/mcp/auth_callback`. Load the exact allowed
+resource into the issuer policy and verify it becomes the token audience. Use
+separate credentials for the resource server's authenticated introspection
+and for Travel's private projection service. Keep both out of the host.
+[Keycloak MCP configuration](https://www.keycloak.org/securing-apps/mcp-authz-server)
+· [Claude registration](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+· [Gemini registration](https://developers.google.com/connected-apps/mcp/oauth)
+
+Record the proposed mapping before authorizing ingress.
+
+| Binding | Expected evidence |
+| --- | --- |
+| Issuer and discovery | Exact HTTPS realm issuer and protected resource metadata. Authorization-code flow with S256 PKCE, exact redirect and state validation. No client registration by the request. |
+| Client and recipient | One configured host client per PAS recipient. Token validation requires access-token kind, issuer, expiry, client, resource audience, scope and current revocation. A valid token from another host or resource must fail before Travel is called. |
+| Owner and source | A provisioned issuer/subject mapping selects one opaque owner in PAS and Travel. Travel checks that owner's current trip ACL and exact `answer-context` grant. Search emits only authorized selectors. Verify one content lookup and at most one authority recheck per eligible read. |
+| Revocation | Unlink the host connection and revoke its issuer session separately from revoking the Travel grant. A grant revoked or superseded during the read suppresses late output. Reconnect or re-grant requires a new selection. Keep an operator disconnect path after membership loss. |
+
+The proposed issuer and gateway still need an independently reviewed installed
+composition and an approved test account. Keycloak lists MCP 2025-11-25 and
+RFC 8707 resource indicators as experimental. Treat that as an open issuer
+selection gate for Claude and Gemini. Gemini's guide lists callback URL
+patterns. Obtain the actual registered callback and prove exact matching with
+the intended surface before any link. If either host cannot use the exact
+registration and revocation profile, defer that host. Sites uses the
+disconnected demo separately.
+
 Use one exact `answer-context` grant for a fabricated “Demo Harbor” trip
 with title and an approved synthetic field, a second “Demo Inland” trip with
 no grant, and a second synthetic owner with a distinct issuer/subject pair.

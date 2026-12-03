@@ -2,6 +2,13 @@
 
 Updated 2026-12-03. This page is the living implementation and release boundary. Code, executable contracts, migrations, and tests control behavior; dated reports preserve the evidence collected at their revisions. Local synthetic checks do not establish provider, cloud, deployment, or production behavior.
 
+Release preflight now selects SDK 0.2.0 for Consumer v1.2.0 and can
+verify legacy 0.1.0 evidence separately. Offline development remains the
+synthetic candidate. Native installer trust and real local utility, exact
+host/account admission, and deployed recovery are open at their respective
+profiles. Manual editing stays available when assistant features are
+unavailable. See the [subscription and release readiness packet](context-inference-integration/evidence/2026-12-03-release-readiness.md).
+
 The shared dispatch review is complete for the isolated Travel and Health test compositions. Scoped E1 results, named native stores, final R7 checks and remaining release holds are in the [five-step reconciliation](context-inference-integration/evidence/2026-11-24-dispatch-reconciliation.md).
 
 Private fixture offers now use exact owner/app narrowing, current quota or

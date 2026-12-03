@@ -2,6 +2,7 @@
 
 import ast
 import copy
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -34,6 +35,7 @@ class ProfileTest(unittest.TestCase):
             "schema": "release-receipt-v1",
             "source": SOURCE,
             "profile": self.manifest["profile"],
+            "sdk": self.manifest["sdk"],
             "gate": gate,
             "scope": self.manifest["scope"],
             "toolchain": self.manifest["toolchain"],
@@ -106,6 +108,27 @@ class ProfileTest(unittest.TestCase):
             self.assertEqual(self.check()["candidate"], "BLOCKED")
             self.assertEqual(len(self.check()["cases"]), len(GATES))
 
+    def test_current_template_matches_sdk_package_version(self):
+        project = Path(__file__).resolve().parents[2] / "sdk/python/pyproject.toml"
+        self.assertEqual(self.manifest["sdk"], tomllib.loads(project.read_text())["project"]["version"])
+
+    def test_receipts_cannot_cross_sdk_versions(self):
+        self.observe("validator")
+        self.check()
+        self.manifest["sdk"] = "0.1.0"
+        with self.assertRaisesRegex(ValueError, "stale_receipt"):
+            self.check()
+
+        legacy_receipt = read_json(self.receipts["validator"])
+        del legacy_receipt["sdk"]
+        self.receipts["validator"] = canonical(legacy_receipt)
+        self.pins["validator"] = sha(self.receipts["validator"])
+        self.check()
+
+        self.manifest["sdk"] = "0.2.0"
+        with self.assertRaisesRegex(ValueError, "schema_fields"):
+            self.check()
+
     def test_closed_inputs_and_gate_waivers(self):
         original = copy.deepcopy(self.manifest)
         mutations = [
@@ -113,6 +136,7 @@ class ProfileTest(unittest.TestCase):
             lambda m: m.update(schema="release-profile-v0"),
             lambda m: m.update(profile="unknown"),
             lambda m: m.update(contract="2.0.0"),
+            lambda m: m.update(sdk="0.3.0"),
             lambda m: m["toolchain"].update(build_backend="untrusted"),
             lambda m: m["toolchain"].update(python="3.10.0"),
             lambda m: m["source"].update(commit="c" * 40),

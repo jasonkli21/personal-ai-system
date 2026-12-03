@@ -1,8 +1,8 @@
 # Release profiles and offline operator guide
 
 This tooling produces evidence candidates, never release authority. Consumer
-contract **v1.2.0** and SDK **0.1.0** remain provisional. No artifact is published
-or stable version tagged. Start with the [capability inventory](README.md) and
+contract **v1.2.0** and SDK **0.2.0** remain provisional. SDK 0.1.0 is the legacy
+compatibility target. Start with the [capability inventory](README.md) and
 [gate registry](../platform-independence/pi-cross-phase-gate-registry.md).
 
 The single versioned `release-profile-v1` manifest comes from
@@ -79,7 +79,9 @@ exact commit/tree, profile, scope, toolchain and receipt digest, and requires al
 gate rows in fixed order. A PASS/FAIL receipt includes schema `release-receipt-v1`,
 source `{commit, tree}`, profile, gate, scope, toolchain, nonempty argv and
 prerequisites, fence, integer exit, output artifact digest map and provenance
-`AUTHOR_REPORTED`. The validator binds receipt bytes to an external receipt
+`AUTHOR_REPORTED`. Include `"sdk":"0.2.0"` for current SDK evidence. The implicit
+version in archived v1 receipts is 0.1.0. The preflight defaults to 0.2.0 and
+accepts `--sdk 0.1.0` for legacy verification. The validator binds receipt bytes to an external receipt
 digest. Values in its `artifacts` map are author-reported digest strings; the
 validator does not fetch or hash those output files, so they do not prove artifact
 identity or origin. Operators must independently inspect and pin output bytes
@@ -135,12 +137,12 @@ For native clean installation, an operator must independently approve the local
 uv executable, Python, SDK wheel and its origin. Prepare a separate pin file:
 
 ```json
-{"schema":"sdk-origin-v1","source":{"commit":"<externally verified commit>","tree":"<externally verified tree>"},"origin":"operator-reviewed immutable origin reference","filename":"personal_ai_sdk-0.1.0-py3-none-any.whl","sha256":"<independently verified wheel SHA256>","name":"personal-ai-sdk","version":"0.1.0","tools":{"uv_sha256":"<externally verified uv SHA256>","python_sha256":"<externally verified interpreter SHA256>"}}
+{"schema":"sdk-origin-v1","source":{"commit":"<externally verified commit>","tree":"<externally verified tree>"},"origin":"operator-reviewed immutable origin reference","filename":"personal_ai_sdk-0.2.0-py3-none-any.whl","sha256":"<independently verified wheel SHA256>","name":"personal-ai-sdk","version":"0.2.0","tools":{"uv_sha256":"<externally verified uv SHA256>","python_sha256":"<externally verified interpreter SHA256>"}}
 ```
 
 ```sh
 backend/.venv/bin/python -E -s backend/scripts/release_artifacts.py install \
-  --uv /operator/approved/uv --wheel /operator/wheelhouse/personal_ai_sdk-0.1.0-py3-none-any.whl \
+  --uv /operator/approved/uv --wheel /operator/wheelhouse/personal_ai_sdk-0.2.0-py3-none-any.whl \
   --pins /operator/controlled/sdk-origin.json \
   --expected-commit "$REVIEWED_COMMIT" --expected-tree "$REVIEWED_TREE" \
   --tool-digests /operator/controlled/release-tool-digests.json
@@ -165,13 +167,14 @@ modules, dependencies, `.pth`, startup hooks, entrypoints, links and metadata,
 then requires the existing native child TCP/UDP IPv4/IPv6 denial probe. Installation
 is no-index/no-deps in an unrelated pip-free venv with a credential/proxy-free
 environment. Installed files and import origins are checked. There is no editable,
-source-path or network fallback. Only dependency-free SDK 0.1.0 is supported by
-this installer. It cannot accept a backend wheelhouse with unreviewed dependencies.
+source-path or network fallback. The installer understands dependency-free SDK
+0.2.0 and 0.1.0 with separate module allowlists. Its public protocol probe and
+the private Application Plan checks cover separate operations.
 Exit 3 means BLOCKED; no degraded-success option exists.
 
 ## Support, upgrades, diagnostics and rollback
 
-Python package support is 3.11+; this run observes macOS arm64/Python 3.11 only.
+Python package support is 3.11+.
 The evidence schema admits Python 3.11–3.14 and pinned hatchling 1.27.0; admitting
 a new toolchain requires a reviewed schema/tooling change.
 Native acceptance is implemented for macOS sandbox-exec only and is BLOCKED if
@@ -198,6 +201,49 @@ operations and use the existing status endpoint rather than resend. Never
 rollback revocation/attempt authority from an old backup. This tooling does not
 deploy, migrate, publish, tag or enable flags. Optional peers stay off: downstream
 retention/deletion and provider cost cannot be controlled after disclosure.
+
+## Operator recovery drill
+
+Follow the [operations guide](../../stabilization/OPERATIONS.md) for the
+configuration schema, health checks and deploy commands. For a hosted pilot
+the operator owns HTTPS ingress, issuer and data store maintenance, monitoring,
+credential references and rotation. Quote those costs separately from inference
+before requesting approval. The user workflow needs an eligible host account
+and consent, or the existing manual app.
+
+Use a separately approved disposable topology with an independent recorder for
+source lookups, physical provider sends, recipient publications and database
+state. Inventory Travel's authoritative source and grant writer, issuer/session
+state, the PAS journal, quota/account/consent rows, protected receipts, monotonic
+fences, replicas and backups. Record the exact snapshot generations and
+retention controls. Pause admission and drain or quarantine outstanding work.
+
+1. Create a fabricated owner and source. Prepare one intent, start one send,
+   withhold its completion and capture the original key. Record one physical
+   send and an unresolved reservation. Revoke its connection and source grant.
+2. Restore an older source or receipt snapshot against the newer journal and
+   monotonic authority. Repeat with the journal older than a surviving fence.
+   Keep ingress restricted until reconciliation. Make GET-only status checks
+   with the original key and approved current identity. Require zero additional
+   sends, zero unauthorized publications and retained uncertain usage. A new
+   session or re-grant must not revive the original selector or consent.
+3. Expire or rotate the credential during a read and again before dispatch.
+   Require current authorization before publication and before a new send.
+   Verify the operator can disconnect even after loss of membership. A canary
+   mismatch stops admissions, and the duty operator retains evidence and the
+   quarantine barrier until independent clearance.
+4. Export and delete the synthetic owner's records, then check stores, derived
+   views, caches, replicas and the approved backup lifecycle. Record logical
+   suppression, physical erasure, backup expiry and any external retained
+   copies separately. Attempt mixed-age restore again and require no owner
+   visibility or revived authority. Never treat logical suppression as proof
+   of physical erasure.
+
+Use the original-key incident procedure and manual app throughout rollback.
+Reopen only after the storage and security operators reconcile every named
+store and the independent reviewer inspects the counters and custody record.
+The [cross-phase gates](../platform-independence/pi-cross-phase-gate-registry.md)
+own acceptance of this drill at deployed E4.
 
 Finite remediation queue: (1) independent exact-commit review, (2) authenticated
 build-tool/wheelhouse origins and transitive license review, (3) effective native
