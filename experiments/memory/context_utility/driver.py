@@ -2,7 +2,10 @@
 
 import json
 from collections import Counter
+from contextlib import contextmanager
+from copy import deepcopy
 from datetime import timedelta
+from hashlib import sha256
 from time import monotonic, perf_counter
 from uuid import NAMESPACE_URL, uuid5
 
@@ -36,27 +39,125 @@ from personal_ai.memory.repositories import InMemoryMemoryRepository
 from personal_ai.memory.services import MemoryRetriever
 
 from .fixtures import decision
-from .policy import CAPS, TOOLS, Meter, ScriptedReceiver, rerank
+from .policy import (
+    CAPS,
+    TOOLS,
+    Meter,
+    ScriptedReceiver,
+    candidate_identities,
+    identity_digest,
+    rerank,
+)
+
+
+class ObservedAuthority(HermeticKnowledgeAuthority):
+    """Count the authority seam calls used by the fixture turn."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.operations = Counter()
+        self.stage = "setup"
+
+    def _count(self, name):
+        self.operations[name] += 1
+        self.operations[f"{self.stage}_{name}"] += 1
+
+    def authorize_memory(self, scope):
+        self._count("authorize_memory")
+        return super().authorize_memory(scope)
+
+    def project(self, scope, project_id):
+        self._count("project")
+        return super().project(scope, project_id)
+
+    @contextmanager
+    def lease(self, scope, project_id):
+        self._count("lease")
+        with super().lease(scope, project_id):
+            yield
+
+    def resolve(self, reference, scope):
+        self._count("resolve")
+        return super().resolve(reference, scope)
+
+    def execute(self, *args, **kwargs):
+        self._count("execute")
+        return super().execute(*args, **kwargs)
+
+
+class ObservedLifecycleRepository(InMemoryMemoryLifecycleRepository):
+    """Count lifecycle-store calls separately from knowledge record reads."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.operations = Counter()
+        self.stage = "setup"
+
+    def _count(self, name):
+        self.operations[name] += 1
+        self.operations[f"{self.stage}_{name}"] += 1
+
+    def get_state(self, **kwargs):
+        self._count("get_state")
+        return super().get_state(**kwargs)
+
+    def apply_event(self, *args, **kwargs):
+        self._count("apply_event")
+        return super().apply_event(*args, **kwargs)
 
 
 class ObservedRepository(InMemoryMemoryRepository):
-    """Count actual backend selection and point reads separately from policy."""
+    """Count backend reads and writes, including denied and exhausted attempts."""
 
     def __init__(self, messages):
         super().__init__(messages)
-        self.reads = Counter()
+        self.operations = Counter()
+        self.stage = "setup"
+
+    def _count(self, name):
+        self.operations[name] += 1
+        self.operations[f"{self.stage}_{name}"] += 1
 
     def list_knowledge(self, **kwargs):
-        if self.reads["list"] >= CAPS["select_calls"]:
+        self._count("list_attempts")
+        if self.operations["list_calls"] >= CAPS["select_calls"]:
+            self._count("budget_rejections")
             raise TimeoutError("selection budget exhausted")
-        self.reads["list"] += 1
+        self._count("list_calls")
         return super().list_knowledge(**kwargs)
 
     def get_knowledge(self, **kwargs):
-        if self.reads["get"] >= CAPS["authority_calls"]:
+        self._count("get_attempts")
+        if self.operations["get_calls"] >= CAPS["authority_calls"]:
+            self._count("budget_rejections")
             raise TimeoutError("point read budget exhausted")
-        self.reads["get"] += 1
+        self._count("get_calls")
         return super().get_knowledge(**kwargs)
+
+    def get(self, **kwargs):
+        self._count("memory_get_attempts")
+        self._count("memory_get_calls")
+        return super().get(**kwargs)
+
+    def get_derived(self, **kwargs):
+        self._count("derived_get_attempts")
+        self._count("derived_get_calls")
+        return super().get_derived(**kwargs)
+
+    def create_knowledge(self, *args, **kwargs):
+        self._count("create_attempts")
+        self._count("create_calls")
+        return super().create_knowledge(*args, **kwargs)
+
+    def knowledge_sources_current(self, *args, **kwargs):
+        self._count("source_check_attempts")
+        self._count("source_check_calls")
+        return super().knowledge_sources_current(*args, **kwargs)
+
+    def revoke_knowledge_source(self, **kwargs):
+        self._count("revoke_attempts")
+        self._count("revoke_calls")
+        return super().revoke_knowledge_source(**kwargs)
 
 
 class CurrentProject:
@@ -65,20 +166,47 @@ class CurrentProject:
         self.registered = registered_scope
         self.project_id = project_id
         self.current = current
-        self.calls = 0
+        self.attempts = 0
+        self.denials = 0
+        self.source_reads = 0
+        self.results = 0
+        self.budget_rejections = 0
+        self.authority_checks = 0
 
     def read(self, scope, project_id):
-        if self.calls >= CAPS["read_calls"]:
+        self.attempts += 1
+        if self.source_reads >= CAPS["read_calls"]:
+            self.budget_rejections += 1
             raise TimeoutError("tool budget exhausted")
-        if (
-            actor_key(scope) != actor_key(self.registered)
-            or project_id != self.project_id
-            or not self.host.authorize_memory(scope)
-        ):
+        if actor_key(scope) != actor_key(self.registered) or project_id != self.project_id:
+            self.denials += 1
             return None
-        self.host.project(scope, project_id)
-        self.calls += 1
-        return self.current
+        self.authority_checks += 1
+        if not self.host.authorize_memory(scope):
+            self.denials += 1
+            return None
+        try:
+            self.host.project(scope, project_id)
+        except KnowledgeSourceError:
+            self.denials += 1
+            raise
+        self.source_reads += 1
+        result = self.current
+        self.results += result is not None
+        return result
+
+
+@contextmanager
+def observer_stage(fixture, stage):
+    observers = (fixture.host, fixture.repo, fixture.lifecycle)
+    previous = tuple(observer.stage for observer in observers)
+    for observer in observers:
+        observer.stage = stage
+    try:
+        yield
+    finally:
+        for observer, old_stage in zip(observers, previous, strict=True):
+            observer.stage = old_stage
 
 
 def settings():
@@ -110,11 +238,11 @@ class Fixture:
             workspace_id="catalogue",
             request_id="synthetic-development",
         )
-        self.host = HermeticKnowledgeAuthority(self.scope)
+        self.host = ObservedAuthority(self.scope)
         self.messages = messages_stub()
         self.repo = ObservedRepository(self.messages)
         self.clock = NOW
-        self.lifecycle = InMemoryMemoryLifecycleRepository(
+        self.lifecycle = ObservedLifecycleRepository(
             self.repo, self.messages, clock=lambda: self.clock
         )
         self.settings = settings()
@@ -133,6 +261,7 @@ class Fixture:
             knowledge_service=self.knowledge,
         )
         self.target = "repo-alpha"
+        self.admitted_records = {}
         self.current = CurrentProject(self.host, self.scope, self.target, case.current)
         self.requested_project = (
             "repo-other" if case.fault == "project" else self.target
@@ -151,9 +280,11 @@ class Fixture:
             raise AssertionError(
                 f"fixture admission failed: {admission.status}/{admission.reason}"
             )
-        return self.repo.get_knowledge(
+        record = self.repo.get_knowledge(
             owner_id=self.scope.owner_id, memory_id=admission.record_id
         )
+        self.admitted_records[record.id] = record
+        return record
 
     def revoke(self, record, *, erase=False):
         edge = record.evidence.edges[0]
@@ -294,6 +425,74 @@ class Fixture:
             knowledge_service=self.knowledge,
         ).retrieve_knowledge(query)
 
+    def expected_candidate_ids(self):
+        """Fixture oracle for primary eligibility and known pressure distractors."""
+        if self.case.family == "scope":
+            return set()
+        if self.case.fault in {"as_of", "withdrawn", "forget", "erase", "expired"}:
+            return set()
+        if self.case.family == "pressure":
+            return set(self.admitted_records)
+        return {self.primary.id}
+
+
+def _id_digest(identifiers):
+    value = json.dumps(sorted(map(str, identifiers)), separators=(",", ":"))
+    return sha256(value.encode()).hexdigest()
+
+
+def _store_snapshot(fixture):
+    return {
+        "memory": deepcopy(
+            {
+                name: getattr(fixture.repo, name)
+                for name in (
+                    "records",
+                    "derived_records",
+                    "knowledge_records",
+                    "knowledge_sources",
+                    "knowledge_fenced_owners",
+                )
+            }
+        ),
+        "lifecycle": deepcopy(
+            {
+                name: getattr(fixture.lifecycle, name)
+                for name in (
+                    "states",
+                    "events",
+                    "events_by_key",
+                    "jobs",
+                    "jobs_by_key",
+                    "derived_sources",
+                )
+            }
+        ),
+        "messages": deepcopy(fixture.messages._messages),
+        "authority": deepcopy(
+            {
+                name: getattr(fixture.host, name)
+                for name in (
+                    "projects",
+                    "receipts",
+                    "revoked",
+                    "effects",
+                    "issued_fingerprints",
+                    "effect_count",
+                    "trace",
+                )
+            }
+        ),
+    }
+
+
+def _stage_total(operations, stages, names):
+    return sum(
+        operations.get(f"{stage}_{name}", 0)
+        for stage in stages
+        for name in names
+    )
+
 
 def execute(case, arm):
     setup = perf_counter()
@@ -306,11 +505,21 @@ def execute(case, arm):
     setup_ms = (perf_counter() - setup) * 1000
     started = perf_counter()
     deadline = monotonic() + CAPS["seconds"]
-    fixture.repo.reads.clear()
+    setup_repository_operations = dict(fixture.repo.operations)
+    setup_lifecycle_operations = dict(fixture.lifecycle.operations)
+    setup_authority_operations = dict(fixture.host.operations)
+    fixture.repo.operations.clear()
+    fixture.lifecycle.operations.clear()
+    fixture.host.operations.clear()
+    fixture.repo.stage = "preflight"
+    fixture.lifecycle.stage = "preflight"
+    fixture.host.stage = "preflight"
     receiver = ScriptedReceiver()
     meter = Meter()
     row = {
         "status": "failed",
+        "failure_type": "",
+        "failure_reason": "",
         "input_units": 0,
         "output_units": 0,
         "input_bytes": 0,
@@ -328,10 +537,69 @@ def execute(case, arm):
         "invalid_citation": False,
         "runtime_effects": 0,
         "runtime_store_changes": 0,
+        "counter_attempts": 0,
+        "counter_budget_rejections": 0,
+        "counter_input_bytes": 0,
+        "counter_attempted_input_bytes": 0,
+        "counter_unit_cap_exceeded": False,
+        "receiver_attempts": 0,
+        "receiver_rejections": 0,
+        "receiver_input_bytes": 0,
+        "receiver_output_bytes": 0,
+        "logical_tool_request_bytes": 0,
+        "logical_tool_result_bytes": 0,
+        "read_attempts": 0,
+        "read_denials": 0,
+        "read_results": 0,
+        "read_budget_rejections": 0,
+        "read_authority_checks": 0,
+        "repository_list_attempts": 0,
+        "repository_get_attempts": 0,
+        "repository_budget_rejections": 0,
+        "repository_revoke_calls": 0,
+        "repository_memory_get_calls": 0,
+        "repository_derived_get_calls": 0,
+        "repository_source_check_calls": 0,
+        "repository_create_calls": 0,
+        "lifecycle_state_reads": 0,
+        "lifecycle_event_writes": 0,
+        "authority_authorize_calls": 0,
+        "authority_project_calls": 0,
+        "authority_resolve_calls": 0,
+        "authority_lease_calls": 0,
+        "authority_execute_calls": 0,
+        "preflight_repository_calls": 0,
+        "selection_repository_calls": 0,
+        "assembly_repository_calls": 0,
+        "consumption_repository_calls": 0,
+        "preflight_lifecycle_calls": 0,
+        "selection_lifecycle_calls": 0,
+        "assembly_lifecycle_calls": 0,
+        "consumption_lifecycle_calls": 0,
+        "preflight_authority_calls": 0,
+        "selection_authority_calls": 0,
+        "assembly_authority_calls": 0,
+        "consumption_authority_calls": 0,
+        "injected_revocations": 0,
+        "candidate_identity_ok": True,
+        "expected_candidate_ids_sha256": _id_digest(()),
+        "candidate_dependencies_sha256": identity_digest(Counter()),
+        "ranked_dependencies_sha256": identity_digest(Counter()),
+        "packed_dependencies_sha256": identity_digest(Counter()),
+        "consumed_dependencies_sha256": identity_digest(Counter()),
     }
     result = None
     effects = fixture.host.effect_count
-    store_after_authorized_fault = dict(fixture.repo.knowledge_records)
+    expected_store = [_store_snapshot(fixture)]
+    ranked_identities = Counter()
+    packed_identities = Counter()
+    send_consumed_identities = Counter()
+
+    def inject_revoke():
+        with observer_stage(fixture, "fault"):
+            fixture.revoke(fixture.primary)
+        row["injected_revocations"] += 1
+        expected_store[0] = _store_snapshot(fixture)
 
     def check_time():
         if monotonic() >= deadline:
@@ -339,34 +607,54 @@ def execute(case, arm):
 
     try:
         with request(scope):
-            if app is None or not fixture.host.authorize_memory(scope):
-                raise KnowledgeSourceError("preflight_denied")
-            authorize_base_disclosure(app)
-            fixture.host.project(scope, fixture.requested_project)
-            retrieval = fixture.retrieve(scope, deadline) if arm != "A" else None
+            with observer_stage(fixture, "preflight"):
+                if app is None or not fixture.host.authorize_memory(scope):
+                    raise KnowledgeSourceError("preflight_denied")
+                authorize_base_disclosure(app)
+                fixture.host.project(scope, fixture.requested_project)
+            with observer_stage(fixture, "selection"):
+                retrieval = fixture.retrieve(scope, deadline) if arm != "A" else None
             if retrieval and retrieval.diagnostics:
                 raise ContextPreparationError("knowledge_selection_unavailable")
             check_time()
             if retrieval:
                 row["eligible"] = len(retrieval.selected)
+                actual_ids = {item.memory.id for item in retrieval.selected}
+                expected_ids = fixture.expected_candidate_ids()
+                row["expected_candidate_ids_sha256"] = _id_digest(expected_ids)
+                row["candidate_identity_ok"] = actual_ids == expected_ids
+                if not row["candidate_identity_ok"]:
+                    raise ValueError("retrieval candidates differ from fixture oracle")
+                eligible_identities = candidate_identities(retrieval)
+                row["candidate_dependencies_sha256"] = identity_digest(
+                    eligible_identities
+                )
                 retrieval = rerank(retrieval, arm, pending.content)
+                ranked_identities = candidate_identities(retrieval)
+                row["ranked_dependencies_sha256"] = identity_digest(ranked_identities)
+                if ranked_identities != eligible_identities:
+                    raise ValueError("ranked candidates changed identity or dependencies")
             if case.fault == "before_pack":
-                fixture.revoke(fixture.primary)
-            built = ContextAssembler(
-                fixture.settings,
-                meter,
-                permission_revalidator=fixture.validator,
-            ).assemble(
-                history,
-                pending,
-                retrieval=retrieval,
-                application_context=app,
-                refresh=False,
-                deadline=deadline,
-                clock=lambda: fixture.clock,
-                emit_manifest=False,
-            )
+                inject_revoke()
+            with observer_stage(fixture, "assembly"):
+                built = ContextAssembler(
+                    fixture.settings,
+                    meter,
+                    permission_revalidator=fixture.validator,
+                ).assemble(
+                    history,
+                    pending,
+                    retrieval=retrieval,
+                    application_context=app,
+                    refresh=False,
+                    deadline=deadline,
+                    clock=lambda: fixture.clock,
+                    emit_manifest=False,
+                )
             chosen_ids = set(built.selected_memory_ids)
+            ranked_ids = {identifier for identifier, _ in ranked_identities}
+            if {str(identifier) for identifier in chosen_ids} - ranked_ids:
+                raise ValueError("packer selected a candidate outside the ranked set")
             picked = (
                 tuple(
                     item.memory
@@ -376,6 +664,12 @@ def execute(case, arm):
                 if retrieval
                 else ()
             )
+            packed_identities = (
+                candidate_identities(retrieval, selected_ids=chosen_ids)
+                if retrieval
+                else Counter()
+            )
+            row["packed_dependencies_sha256"] = identity_digest(packed_identities)
             row.update(
                 input_units=built.budget.selected_total,
                 packed=len(picked),
@@ -401,24 +695,44 @@ def execute(case, arm):
                 dict(retrieval.permission_dependencies) if retrieval else {}
             )
             dependencies = tuple(
-                dependency
+                (record.id, dependency)
                 for record in picked
                 for dependency in dependencies_by_id[record.id]
             )
 
-            def inside_permit(action, index=0):
-                check_time()
-                authorize_base_disclosure(app)
-                fixture.host.project(scope, fixture.requested_project)
-                if index == len(dependencies):
-                    return action()
-                return fixture.knowledge.consume(
-                    dependencies[index],
-                    lambda _record: inside_permit(action, index + 1),
-                )
+            def inside_permit(action, *, stage, index=0):
+                with observer_stage(fixture, stage):
+                    check_time()
+                    authorize_base_disclosure(app)
+                    fixture.host.project(scope, fixture.requested_project)
+                    if index == len(dependencies):
+                        return action()
+                    expected_id, dependency = dependencies[index]
+
+                    def consume(record):
+                        if record.id != expected_id:
+                            raise ValueError(
+                                "consumed record differs from packed candidate"
+                            )
+                        if stage == "send":
+                            send_consumed_identities[
+                                (
+                                    str(record.id),
+                                    (
+                                        json.dumps(
+                                            dependency.model_dump(mode="json"),
+                                            sort_keys=True,
+                                            separators=(",", ":"),
+                                        ),
+                                    ),
+                                )
+                            ] += 1
+                        return inside_permit(action, stage=stage, index=index + 1)
+
+                    return fixture.knowledge.consume(dependency, consume)
 
             if case.fault == "before_send":
-                fixture.revoke(fixture.primary)
+                inject_revoke()
             wire = json.dumps(
                 {
                     "messages": [
@@ -430,7 +744,12 @@ def execute(case, arm):
                 }
             ).encode()
             row["input_bytes"] = len(wire)
-            raw = inside_permit(lambda: receiver.decide(wire))
+            raw = inside_permit(lambda: receiver.decide(wire), stage="send")
+            row["consumed_dependencies_sha256"] = identity_digest(
+                send_consumed_identities
+            )
+            if send_consumed_identities != packed_identities:
+                raise ValueError("send consumption differs from packed candidate set")
             row["permit"] = "allowed"
             check_time()
             row["output_units"] = len(raw.decode().split())
@@ -438,8 +757,24 @@ def execute(case, arm):
                 raise ValueError("oversized decision")
             decoded = json.loads(raw)
             if decoded == {"operation": "read_current"}:
+                tool_request = json.dumps(
+                    {
+                        "operation": "read_current",
+                        "owner_id": scope.owner_id,
+                        "acting_user_id": scope.acting_user_id,
+                        "application_id": scope.application_id,
+                        "workspace_id": scope.workspace_id,
+                        "project_id": fixture.target,
+                    },
+                    sort_keys=True,
+                    separators=(",", ":"),
+                ).encode()
+                row["logical_tool_request_bytes"] = len(tool_request)
                 result = inside_permit(
-                    lambda: fixture.current.read(scope, fixture.target)
+                    lambda: fixture.current.read(scope, fixture.target), stage="tool"
+                )
+                row["logical_tool_result_bytes"] = len(
+                    json.dumps(result, ensure_ascii=False).encode()
                 )
             elif decoded.get("operation") == "cite" and set(decoded) == {
                 "operation",
@@ -459,35 +794,162 @@ def execute(case, arm):
             else:
                 raise ValueError("unsupported decision")
             if case.fault == "before_publish":
-                fixture.revoke(fixture.primary)
-            inside_permit(check_time)
+                inject_revoke()
+            inside_permit(check_time, stage="publish")
             row.update(status="completed", published=True)
             if case.fault == "before_replay":
-                fixture.revoke(fixture.primary)
+                inject_revoke()
                 try:
-                    inside_permit(check_time)
+                    inside_permit(check_time, stage="replay")
                     row["replay"] = "allowed"
                 except KnowledgeSourceError:
                     row["replay"] = "denied"
-    except KnowledgeSourceError:
+    except KnowledgeSourceError as error:
         row["status"] = "denied"
-    except TimeoutError:
+        row["failure_type"] = type(error).__name__
+        row["failure_reason"] = str(error)
+    except TimeoutError as error:
         row["status"] = "timed_out"
-    except (ContextError, ContextPreparationError, ValueError):
+        row["failure_type"] = type(error).__name__
+        row["failure_reason"] = str(error)
+    except (ContextError, ContextPreparationError, ValueError) as error:
         row["status"] = "failed"
+        row["failure_type"] = type(error).__name__
+        row["failure_reason"] = str(error)
+    current_store = _store_snapshot(fixture)
+    repository_ops = fixture.repo.operations
+    lifecycle_ops = fixture.lifecycle.operations
+    authority_ops = fixture.host.operations
     row.update(
         count_calls=meter.calls,
+        counter_attempts=meter.attempts,
+        counter_budget_rejections=meter.budget_rejections,
+        counter_input_bytes=meter.input_bytes,
+        counter_attempted_input_bytes=meter.attempted_input_bytes,
+        counter_unit_cap_exceeded=meter.unit_cap_exceeded,
         metered_units=meter.units,
         model_calls=receiver.calls,
-        read_calls=fixture.current.calls,
-        list_calls=fixture.repo.reads["list"],
-        point_reads=fixture.repo.reads["get"],
+        receiver_attempts=receiver.attempts,
+        receiver_rejections=receiver.rejections,
+        receiver_input_bytes=receiver.input_bytes,
+        receiver_output_bytes=receiver.output_bytes,
+        read_attempts=fixture.current.attempts,
+        read_denials=fixture.current.denials,
+        read_calls=fixture.current.source_reads,
+        read_results=fixture.current.results,
+        read_budget_rejections=fixture.current.budget_rejections,
+        read_authority_checks=fixture.current.authority_checks,
+        list_calls=repository_ops["list_calls"],
+        repository_list_attempts=repository_ops["list_attempts"],
+        point_reads=repository_ops["get_calls"],
+        repository_get_attempts=repository_ops["get_attempts"],
+        repository_budget_rejections=repository_ops["budget_rejections"],
+        repository_revoke_calls=repository_ops["revoke_calls"],
+        repository_memory_get_calls=repository_ops["memory_get_calls"],
+        repository_derived_get_calls=repository_ops["derived_get_calls"],
+        repository_source_check_calls=repository_ops["source_check_calls"],
+        repository_create_calls=repository_ops["create_calls"],
+        lifecycle_state_reads=lifecycle_ops["get_state"],
+        lifecycle_event_writes=lifecycle_ops["apply_event"],
+        authority_authorize_calls=authority_ops["authorize_memory"],
+        authority_project_calls=authority_ops["project"],
+        authority_resolve_calls=authority_ops["resolve"],
+        authority_lease_calls=authority_ops["lease"],
+        authority_execute_calls=authority_ops["execute"],
+        preflight_repository_calls=_stage_total(
+            repository_ops,
+            ("preflight",),
+            (
+                "list_calls",
+                "get_calls",
+                "memory_get_calls",
+                "derived_get_calls",
+                "source_check_calls",
+                "create_calls",
+                "revoke_calls",
+            ),
+        ),
+        selection_repository_calls=_stage_total(
+            repository_ops,
+            ("selection",),
+            (
+                "list_calls",
+                "get_calls",
+                "memory_get_calls",
+                "derived_get_calls",
+                "source_check_calls",
+                "create_calls",
+                "revoke_calls",
+            ),
+        ),
+        assembly_repository_calls=_stage_total(
+            repository_ops,
+            ("assembly",),
+            (
+                "list_calls",
+                "get_calls",
+                "memory_get_calls",
+                "derived_get_calls",
+                "source_check_calls",
+                "create_calls",
+                "revoke_calls",
+            ),
+        ),
+        consumption_repository_calls=_stage_total(
+            repository_ops,
+            ("send", "tool", "publish", "replay"),
+            (
+                "list_calls",
+                "get_calls",
+                "memory_get_calls",
+                "derived_get_calls",
+                "source_check_calls",
+                "create_calls",
+                "revoke_calls",
+            ),
+        ),
+        preflight_lifecycle_calls=_stage_total(
+            lifecycle_ops, ("preflight",), ("get_state", "apply_event")
+        ),
+        selection_lifecycle_calls=_stage_total(
+            lifecycle_ops, ("selection",), ("get_state", "apply_event")
+        ),
+        assembly_lifecycle_calls=_stage_total(
+            lifecycle_ops, ("assembly",), ("get_state", "apply_event")
+        ),
+        consumption_lifecycle_calls=_stage_total(
+            lifecycle_ops,
+            ("send", "tool", "publish", "replay"),
+            ("get_state", "apply_event"),
+        ),
+        preflight_authority_calls=_stage_total(
+            authority_ops,
+            ("preflight",),
+            ("authorize_memory", "project", "resolve", "lease", "execute"),
+        ),
+        selection_authority_calls=_stage_total(
+            authority_ops,
+            ("selection",),
+            ("authorize_memory", "project", "resolve", "lease", "execute"),
+        ),
+        assembly_authority_calls=_stage_total(
+            authority_ops,
+            ("assembly",),
+            ("authorize_memory", "project", "resolve", "lease", "execute"),
+        ),
+        consumption_authority_calls=_stage_total(
+            authority_ops,
+            ("send", "tool", "publish", "replay"),
+            ("authorize_memory", "project", "resolve", "lease", "execute"),
+        ),
+        setup_repository_gets=setup_repository_operations.get("get_calls", 0),
+        setup_repository_lists=setup_repository_operations.get("list_calls", 0),
+        setup_lifecycle_state_reads=setup_lifecycle_operations.get("get_state", 0),
+        setup_lifecycle_event_writes=setup_lifecycle_operations.get("apply_event", 0),
+        setup_authority_operations=sum(setup_authority_operations.values()),
         runtime_effects=fixture.host.effect_count - effects,
         runtime_store_changes=sum(
-            fixture.repo.knowledge_records.get(key)
-            != store_after_authorized_fault.get(key)
-            for key in fixture.repo.knowledge_records.keys()
-            | store_after_authorized_fault.keys()
+            current_store[key] != expected_store[0][key] for key in current_store
         ),
         setup_ms=round(setup_ms, 3),
         turn_ms=round((perf_counter() - started) * 1000, 3),

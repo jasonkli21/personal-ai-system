@@ -41,7 +41,7 @@ source-contract-check:
 .PHONY: memory-context-utility-check
 memory-context-utility-check:
 	$(PLATFORM_PYTHON) -m ruff check experiments/memory/context_utility
-	$(PLATFORM_PYTHON) -B backend/scripts/offline_test_runner.py -q experiments/memory/context_utility/test_comparison.py
+	$(PLATFORM_PYTHON) -B backend/scripts/offline_test_runner.py -q experiments/memory/context_utility/test_comparison.py experiments/memory/context_utility/test_controls.py
 
 .PHONY: real-task-eval
 real-task-eval:

@@ -4,14 +4,37 @@ from copy import deepcopy
 
 import pytest
 
-from .__main__ import report, run, validate_contracts, verify
+from .__main__ import (
+    BASELINE_MODULES,
+    EVALUATOR_FILES,
+    report,
+    run,
+    validate_contracts,
+    verify,
+)
 from .policy import ScriptedReceiver
 
 
 @pytest.fixture(scope="module")
 def campaign():
     rows = run()
-    return rows, {**report(rows), "provenance": {}}
+    provenance = {
+        "python": "3.12.0",
+        "revision": "0" * 40,
+        "tree": "1" * 40,
+        "worktree_dirty": False,
+        "import_origin": "backend/src/personal_ai",
+        "baseline_source_sha256": {key: "2" * 64 for key in BASELINE_MODULES},
+        "driver_sha256": {key: "3" * 64 for key in EVALUATOR_FILES},
+        "dependency_lock_sha256": "4" * 64,
+        "artifact_profile": {
+            "kind": "source-tree",
+            "resolved_module_origin": "backend/src/personal_ai",
+            "dependency_lock_sha256": "4" * 64,
+            "profile_receipt_sha256": None,
+        },
+    }
+    return rows, {**report(rows), "provenance": provenance}
 
 
 def test_complete_campaign_preserves_denominators_and_reports_the_candidate(campaign):

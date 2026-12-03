@@ -71,6 +71,8 @@ historical architecture decision and implementation report in the archive.
 ## Matched context comparison
 
 Run `make memory-context-utility-check` with the locked backend environment.
+It runs the immutable 48-scenario comparison and the separate supplemental
+receipt, identity, and resource-counter controls in `test_controls.py`.
 The comparison is a repository-side evaluator that runs against the source
 checkout or a separately installed PAS core wheel. It has no provider or
 production entry point.
@@ -80,6 +82,50 @@ export LITELLM_LOCAL_MODEL_COST_MAP=True
 backend/.venv/bin/python -m experiments.memory.context_utility --output /tmp/memory-context.json
 backend/.venv/bin/python -m experiments.memory.context_utility --verify /tmp/memory-context.json
 ```
+
+`observations.json` is the frozen v1 receipt. Its published SHA-256 is checked
+before replay; replay loads the evaluator from its recorded Git revision and
+checks the recorded tree and source digests. Current replay provenance is
+reported separately, so a valid source, direct-wheel, or sdist-rebuilt-wheel
+environment does not need to match the historical import path.
+
+New runs use the additive v2 schema and a clean committed evaluator revision.
+The v2 ledger records prepared and received bytes, counter attempts and work,
+current-read denials and successful reads, repository and lifecycle calls,
+authority operations by stage, fixture tool-envelope bytes, and candidate,
+packed, and consumed identity digests. Tool-envelope bytes describe canonical
+in-process JSON; no network transport occurred. Deadlines remain cooperative.
+Timing is unverified unless the receipt bytes match a published SHA-256
+sidecar. The repository v1 receipt and the original 48-case cohort remain
+unchanged.
+
+```sh
+backend/.venv/bin/python -m experiments.memory.context_utility \
+  --output docs/memory/evidence/context-utility/observations-v2.json
+backend/.venv/bin/python -m experiments.memory.context_utility \
+  --verify docs/memory/evidence/context-utility/observations-v2.json
+```
+
+For an installed replay, first run `make backend-build`. In the isolated
+environment that installed the selected core wheel, record its archive, lock, PEP 610 installed
+wheel hash, resolved module origin, imported baseline module hashes, and Python
+version:
+
+```sh
+python -m experiments.memory.context_utility.artifact_profile \
+  --profile direct-wheel \
+  --wheel backend/dist/personal_ai_backend-0.1.0-py3-none-any.whl \
+  --output /tmp/context-utility-direct.profile.json
+python -m experiments.memory.context_utility \
+  --verify docs/memory/evidence/context-utility/observations-v2.json \
+  --profile-receipt /tmp/context-utility-direct.profile.json \
+  --verification-output /tmp/context-utility-direct.replay.json
+```
+
+Use `--profile sdist-rebuilt-wheel --wheel PATH --sdist PATH` for the rebuilt
+profile. The profile recorder rebuilds the wheel from that sdist and checks it
+against the wheel installed in the active environment. The separate
+verification receipt captures the replay profile and the artifact hashes.
 
 A omits durable memory and can read the same current project source as the
 other arms. B ranks current eligible records by single-token overlap with the
@@ -96,9 +142,10 @@ The receiver only receives serialized role/content messages and a one-read
 tool declaration. The scorer checks typed results and disclosure controls
 outside the receiver. Replay recalculates every deterministic observation from
 the fixture, including supported denials and failures. It checks timing fields
-for format and internal consistency. Raw timings require a fresh run to
-compare. The retained receipt contains counters and digests. It omits source
-text, model requests and raw source identifiers.
+for format and internal consistency, while a published byte digest is required
+to authenticate recorded timing. Candidate and dependency identifiers are
+hashed in receipts; source text, model requests and raw source identifiers are
+omitted.
 
 D exists solely in this harness. Select C or stop running the experiment to
 revert it. The experiment does not change durable records, permission epochs

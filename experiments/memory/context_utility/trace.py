@@ -183,12 +183,27 @@ def installed_logbook():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--installed-logbook", action="store_true")
+    parser.add_argument("--profile-receipt", type=Path)
     args = parser.parse_args()
     builtin = default_application_registry().registration("personal_ai").definition
     rows = [asyncio.run(run_trace(builtin))]
     if args.installed_logbook:
         rows.append(installed_logbook())
-    print(json.dumps({"provenance": provenance(), "traces": rows}, sort_keys=True))
+    profile = (
+        json.loads(args.profile_receipt.read_bytes())
+        if args.profile_receipt is not None
+        else None
+    )
+    print(
+        json.dumps(
+            {
+                "provenance": provenance(args.profile_receipt),
+                "artifact_profile_receipt": profile,
+                "traces": rows,
+            },
+            sort_keys=True,
+        )
+    )
 
 
 if __name__ == "__main__":
