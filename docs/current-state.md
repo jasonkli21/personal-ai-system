@@ -31,6 +31,13 @@ verification remain open. See the December 1 review remediation in the
 
 See the [synthetic Travel integration demo](context-inference-integration/application-integration-demo.md) for the native reads, browser preview and original-key recovery. The [dated acceptance matrix](context-inference-integration/evidence/2026-12-02-application-integration.md) records the exact tested scope and release holds. The [MCP follow-up](context-inference-integration/evidence/2026-12-02-mcp-grant-restore.md) covers the three wires, timeout and named grant-store restore.
 
+The [matched reasoning strategy comparison](reasoning-engine/evidence/2026-12-03-strategy-comparison.md)
+keeps direct as the default and confirms shadow parity in the scripted
+workflow. The isolated early-exit candidate improved aggregate scripted
+completion against fixed PAS and regressed on decomposition-favorable cases.
+Adaptive promotion remains closed. Real-model utility and independent
+holdout custody remain open.
+
 ## Product and safety boundary
 
 PAS is a reusable AI platform with optional reference applications. Routes and user interfaces remain thin; domain modules own authoritative application records and rules. Shared services own context assembly, provider-neutral inference, routing, evidence, memory, and evaluation contracts.

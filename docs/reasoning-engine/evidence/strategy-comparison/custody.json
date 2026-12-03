@@ -1,0 +1,46 @@
+{
+  "artifacts": {
+    "direct_wheel": {
+      "file": "personal_ai_backend-0.1.0-py3-none-any.whl",
+      "sha256": "86f84528b42816dc21f1c0843753989eeaaca14adae447f16190ff6ca01778bd"
+    },
+    "rebuilt_wheel": {
+      "file": "personal_ai_backend-0.1.0-py3-none-any.whl",
+      "sha256": "86f84528b42816dc21f1c0843753989eeaaca14adae447f16190ff6ca01778bd"
+    },
+    "sdist": {
+      "file": "personal_ai_backend-0.1.0.tar.gz",
+      "sha256": "eba815b2df5281fb984138de35967506f80fbdc363e1cf7730391d1b36b8d629"
+    }
+  },
+  "backend_lock_sha256": "7bc115a1e68002f0ce490450de5eb75daac1fba9271b32251ba6ff8229c6dc67",
+  "profiles": {
+    "sdist": {
+      "import_profile": "installed",
+      "receipt": "sdist.json.gz",
+      "semantic_sha256": "215af5bd7fda6eba90127fcf636e665c747044e89207c5e57acdc071c1332a0a",
+      "sha256": "37910b5854eded1085874b020d42dbac167914e23f0a6e2b33084e7cc79071ad",
+      "uncompressed_sha256": "53cdc29f766056d6f9801c93d4d19da5ed2976f8b83c1cb5d74f369770573647"
+    },
+    "source": {
+      "import_profile": "source",
+      "receipt": "source.json.gz",
+      "semantic_sha256": "215af5bd7fda6eba90127fcf636e665c747044e89207c5e57acdc071c1332a0a",
+      "sha256": "1983d352ecc32625ea5715f64d1909f3576c015326794b9125c13e95a90a1e49",
+      "uncompressed_sha256": "54dc6b7ae3ff31fce40b457372a49ea764cc856e1dfed50e0c06c1c9ad06b8cf"
+    },
+    "wheel": {
+      "import_profile": "installed",
+      "receipt": "wheel.json.gz",
+      "semantic_sha256": "215af5bd7fda6eba90127fcf636e665c747044e89207c5e57acdc071c1332a0a",
+      "sha256": "64f63af8a3cb3e17c4c5388064598cfca780495e392b3c66ef04007effdeb599",
+      "uncompressed_sha256": "d15f7ae478131f1c2e7c4ed7381508f7e7bb9e73d4cf1e71628c3210fe95ac01"
+    }
+  },
+  "protocol_sha256": "c373e1eb3e2d1f2b13698aafbac3099adc381e1beda1bde187096908a8235eee",
+  "python": "3.12.14",
+  "schema": "reasoning-strategy-comparison-custody-v1",
+  "source_revision": "717616e65c5d97454a738f584237e8869c7156e2",
+  "source_tree": "0cd97d30d866355f07c246796c70b6cc64a58f9a",
+  "topology": "Linux x86_64 Docker isolated loopback namespace"
+}
