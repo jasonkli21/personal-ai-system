@@ -8,7 +8,10 @@ and links.
 ## December 3 planning and evidence snapshot
 
 The [pre-cleanup documentation tree](https://github.com/jasonkli21/personal-ai-system/tree/5cb442fd162c0d878adb0b0c15fb9f30c80d9377/docs)
-contains the complete archived collections.
+contains the main archived collections. The [preceding review tree](https://github.com/jasonkli21/personal-ai-system/tree/5b8fd6ebed04141cb064c7dae40d9d1a527784df/docs)
+also holds the Phase 3 implementation plan, Phase 16 independent review and
+MEM-0 independent review, plus the earlier versions of the MEM-0 entry
+reverification and Phase 3 simple memory release report.
 
 | Collection | Maintained entry point |
 | --- | --- |
