@@ -27,6 +27,7 @@ tests = [
 contracts = [
   "docs/context-inference-integration/README.md",
   "docs/context-inference-integration/shared-application-service.md",
+  "docs/context-inference-integration/application-integration-demo.md",
   "docs/platform-independence/private-source-dispatch-v1.md",
   "docs/platform-independence/private-application-inference-v1.md",
   "docs/decisions/0023-external-consumer-and-execution-authority.md",
@@ -85,8 +86,8 @@ invariant = "Edits and retries use the active branch for model context and prese
 summary = "Source selection, revalidation, canonical token budget and rendered context."
 entrypoints = [
   "backend/src/personal_ai/context/assembler.py::ContextAssembler",
-  "backend/src/personal_ai/context/planner.py",
-  "backend/src/personal_ai/context/builder.py",
+  "backend/src/personal_ai/context/planner.py::ContextPlanner",
+  "backend/src/personal_ai/context/builder.py::ContextBuilder.build",
   "backend/src/personal_ai/context/authorization.py::authorize_context_selection",
 ]
 paths = [
@@ -144,7 +145,7 @@ invariant = "Browser calls use the same-origin proxy and retain existing scope a
 
 [capabilities.inbound-mcp]
 summary = "Read from explicitly registered read-only MCP source tools."
-entrypoints = ["adapters/mcp_source/README.md", "backend/src/personal_ai/context/runtime.py"]
+entrypoints = ["adapters/mcp_source/README.md", "backend/src/personal_ai/context/runtime.py::compose_context_runtime"]
 paths = ["adapters/mcp_source/", "backend/src/personal_ai/context/runtime.py"]
 tests = ["adapters/mcp_source/tests/", "backend/tests/test_context_runtime_composition.py"]
 contracts = ["docs/decisions/0024-read-only-mcp-source-adapter.md"]
@@ -155,8 +156,8 @@ invariant = "Resolve registered tools and current grants; keep tool input and so
 [capabilities.inference]
 summary = "Provider-neutral contracts, endpoint selection, routing and physical usage."
 entrypoints = [
-  "backend/src/personal_ai/llm/client.py",
-  "backend/src/personal_ai/llm/execution.py",
+  "backend/src/personal_ai/llm/client.py::GenerationClient",
+  "backend/src/personal_ai/llm/execution.py::compose_pair",
   "backend/src/personal_ai/routing/service.py::RoutingDecisionService",
   "backend/src/personal_ai/routing/capability_status.py::FixtureCapabilityStatus",
   "backend/src/personal_ai/persistence/postgres/usage/accounting.py::PostgresProviderUsageAccounting",
@@ -225,7 +226,7 @@ entrypoints = [
   "backend/src/personal_ai/memory/services.py::MemoryRetriever",
   "backend/src/personal_ai/memory/episode_service.py::EpisodeService",
   "backend/src/personal_ai/worker.py::receive_memory_task",
-  "backend/src/personal_ai/persistence/postgres/memory.py",
+  "backend/src/personal_ai/persistence/postgres/memory.py::PostgresMemoryRepository",
 ]
 paths = [
   "backend/src/personal_ai/memory/", "backend/src/personal_ai/worker.py",
@@ -285,8 +286,8 @@ entrypoints = [
   "adapters/mcp_context/src/personal_ai_mcp_context/server.py::context_mcp_app",
   "adapters/mcp_context/src/personal_ai_mcp_context/travel.py::TravelAnswerContextReader",
   "adapters/mcp_context/src/personal_ai_mcp_context/native_wire.py",
-  "adapters/mcp_context/src/personal_ai_mcp_context/contracts.py",
-  "backend/src/personal_ai/federation/broker.py",
+  "adapters/mcp_context/src/personal_ai_mcp_context/contracts.py::ContextMCPProfile",
+  "backend/src/personal_ai/federation/broker.py::FederationProvider",
 ]
 paths = ["adapters/mcp_context/", "backend/src/personal_ai/federation/", "integrations/chatgpt_sites/"]
 tests = [
@@ -312,7 +313,7 @@ summary = "Core, optional wheels, installed consumers and dependency isolation."
 entrypoints = [
   "backend/pyproject.toml", "reference-apps/pyproject.toml", "backend/scripts/package_isolation_checks.py",
   "backend/scripts/source_contract_check.py::check", "backend/scripts/consumer_artifact_checks.py",
-  "backend/scripts/installed_offline_benchmark_checks.py",
+  "backend/scripts/installed_offline_benchmark_checks.py::main",
 ]
 paths = [
   "*/pyproject.toml", "backend/uv.lock", "*/pnpm-lock.yaml", "backend/Dockerfile",
@@ -329,7 +330,7 @@ invariant = "Retain core-only imports, default-off optional contributions and in
 summary = "Storage adapters, durable transactions, migrations, replay and restoration."
 entrypoints = [
   "backend/src/personal_ai/persistence/factory.py::persistence_factory",
-  "backend/src/personal_ai/persistence/postgres/migrations.py",
+  "backend/src/personal_ai/persistence/postgres/migrations.py::apply_migrations",
 ]
 paths = ["backend/src/personal_ai/persistence/", "backend/src/personal_ai/storage/"]
 tests = ["backend/tests/persistence/"]
@@ -384,7 +385,7 @@ invariant = "Enforce source rights, hard constraints, freshness and provenance b
 [capabilities.sdk]
 summary = "Python SDK, consumer schema, reference apps and standalone examples."
 entrypoints = [
-  "sdk/python/src/personal_ai_sdk/client.py", "backend/src/personal_ai/api/consumer_contract.py::serialized_contract",
+  "sdk/python/src/personal_ai_sdk/client.py::Client", "backend/src/personal_ai/api/consumer_contract.py::serialized_contract",
   "reference-apps/pyproject.toml",
 ]
 paths = ["sdk/", "examples/", "reference-apps/", "backend/src/personal_ai/api/consumer_contract.py"]
@@ -402,6 +403,7 @@ summary = "Receipt-bound scorecards, offline preflight and installed SDK capabil
 entrypoints = [
   "backend/scripts/release_profiles.py::validate", "backend/scripts/release_preflight.py::main",
   "backend/scripts/source_free_sdk_probe.py",
+  "backend/scripts/release_artifacts.py::inspect_wheel",
   "sdk/python/src/personal_ai_sdk/application_plan.py::ApplicationPlan",
 ]
 paths = ["backend/scripts/release_artifacts.py", "backend/scripts/release_evidence_check.py"]

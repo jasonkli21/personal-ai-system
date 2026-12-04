@@ -101,6 +101,14 @@ class ContextMapTests(unittest.TestCase):
                 "worker.py::Other.handle (declaration missing)",
             )
 
+    def test_show_locations_keeps_related_authority_and_adds_its_range(self):
+        command = ["python3", "stabilization/scripts/context_map.py", "show", "chat"]
+        plain = subprocess.check_output(command, cwd=ROOT, text=True)
+        located = subprocess.check_output([*command, "--locations"], cwd=ROOT, text=True)
+        authority = "Also inspect auth: backend/src/personal_ai/auth/scope.py::RequestScope"
+        self.assertIn(f"{authority} — ", plain)
+        self.assertIn(f"{authority} (lines ", located)
+
     def test_focused_backend_check_requires_a_runnable_test_path(self):
         capability = {**self.registry["auth"], "tests": ["backend/tests/conftest.py"]}
         self.assertEqual(validate(ROOT, {"auth": {**capability, "depends_on": []}}), [

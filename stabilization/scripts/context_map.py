@@ -323,9 +323,10 @@ def print_route(route, locations=False):
         print(f"Start tests: make backend-test-focused BACKEND_TEST_ARGS={args[0]}")
     print(f"Invariant: {route['invariant']}")
     for dependency in route["related"]:
-        print(
-            f"Also inspect {dependency['id']}: {dependency['entrypoint']} — {dependency['summary']}"
-        )
+        target = dependency["entrypoint"]
+        if locations:
+            target = entrypoint_location(ROOT, target)
+        print(f"Also inspect {dependency['id']}: {target} — {dependency['summary']}")
 
 
 def print_impact(result, expanded=False):

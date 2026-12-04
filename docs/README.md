@@ -1,7 +1,7 @@
 # Documentation router
 
-Run `python3 stabilization/scripts/context_map.py show ID` from the repository
-root for source symbols, contracts and tests. Run `make context-map` to browse
+Run `python3 stabilization/scripts/context_map.py show ID --locations` from the
+repository root for source ranges, contracts and tests. Run `make context-map` to browse
 IDs, or use the [code map](codemap.md) for search and impact commands.
 
 [Current state](current-state.md) owns status and gates. The [root README](../README.md)
