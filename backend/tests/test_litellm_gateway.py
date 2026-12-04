@@ -467,11 +467,36 @@ async def _collect_stream(adapter, *, max_output_tokens=20, timeout_seconds=3):
         event
         async for event in adapter.stream_events(
             [ChatMessage("user", "hello")],
-            max_output_tokens=20,
+            max_output_tokens=max_output_tokens,
             timeout_seconds=timeout_seconds,
             inference_context=_context(),
         )
     ]
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        ({}, (20, 3)),
+        ({"max_output_tokens": 10, "timeout_seconds": 2}, (10, 2)),
+        ({"timeout_seconds": 0.1}, (20, 0.1)),
+    ],
+)
+def test_collect_stream_forwards_token_budget_and_timeout(options, expected):
+    calls = []
+    events = [object(), object()]
+
+    class SpyAdapter:
+        async def stream_events(
+            self, messages, *, max_output_tokens, timeout_seconds, inference_context
+        ):
+            calls.append((max_output_tokens, timeout_seconds))
+            for event in events:
+                yield event
+
+    assert asyncio.run(_collect_stream(SpyAdapter(), **options)) == events
+    assert calls == [expected]
+
 
 @pytest.mark.parametrize("provider", ["gemini", "groq", "cloudflare_workers_ai"])
 def test_streaming_uses_sdk_and_preserves_terminal_and_usage(provider):

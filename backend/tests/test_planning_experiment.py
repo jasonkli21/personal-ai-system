@@ -455,15 +455,12 @@ def test_historical_planning_rebind_preserves_corpus_and_non_promotion(version, 
         "corpus_digest",
         "fixture_dependency_digest",
         "promotion_decision",
+        "evaluator_version",
+        "counter_identity",
+        "runtime_dependency_digest",
+        "runtime_distribution_count",
+        "source_revision_binding",
     )
-    if version <= 15:
-        invariant_fields += (
-            "evaluator_version",
-            "counter_identity",
-            "runtime_dependency_digest",
-            "runtime_distribution_count",
-            "source_revision_binding",
-        )
     for key in invariant_fields:
         assert current[key] == previous[key], key
     assert current["source_identity_digest"] != previous["source_identity_digest"]
