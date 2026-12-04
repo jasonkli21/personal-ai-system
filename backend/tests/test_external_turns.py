@@ -925,6 +925,36 @@ def test_repository_rejects_failed_execution_with_retained_output(setup, mode):
         transition_message(current, invalid)
 
 
+def _reserved_attribution(reservation, *, mode, fact_source, execution_origin):
+    return TurnAttribution(
+        mode=mode,
+        fact_source=fact_source,
+        execution_origin=execution_origin,
+        provider_id=reservation.provider_id,
+        model_id=reservation.model_id,
+        recorded_at=datetime.now(UTC),
+        package_fingerprint=reservation.package_fingerprint,
+        connection_id=reservation.connection_id,
+        connection_revision=reservation.connection_revision,
+        source_message_ids=reservation.source_message_ids,
+        source_snapshots=reservation.source_snapshots,
+    )
+
+
+def _completed_message(current, attribution, content):
+    return current.model_copy(
+        update={
+            "status": MessageStatus.COMPLETED,
+            "content": content,
+            "model": attribution.model_id,
+            "attribution": attribution,
+            "execution": current.execution.model_copy(
+                update={"state": "completed", "completion_digest": "c" * 64}
+            ),
+        }
+    )
+
+
 @pytest.mark.parametrize("mode", ["manual_external", "connected_provider"])
 def test_canonical_completion_rejects_mismatched_reserved_provenance(setup, mode):
     from personal_ai.entities.turn_execution import transition_message
@@ -935,18 +965,11 @@ def test_canonical_completion_rejects_mismatched_reserved_provenance(setup, mode
         service.dispatch(cid, prepared, selected)
     current = service.chat.get_message(cid, prepared.message_id)
     reservation = current.execution
-    attribution = TurnAttribution(
+    attribution = _reserved_attribution(
+        reservation,
         mode=mode,
         fact_source="user_declared" if mode == "manual_external" else "client_reported",
         execution_origin="manual_import" if mode == "manual_external" else "connected_local",
-        provider_id=reservation.provider_id,
-        model_id=reservation.model_id,
-        recorded_at=datetime.now(UTC),
-        package_fingerprint=reservation.package_fingerprint,
-        connection_id=reservation.connection_id,
-        connection_revision=reservation.connection_revision,
-        source_message_ids=reservation.source_message_ids,
-        source_snapshots=reservation.source_snapshots,
     )
     invalid_attribution = attribution.model_copy(
         update={
@@ -958,17 +981,7 @@ def test_canonical_completion_rejects_mismatched_reserved_provenance(setup, mode
             else attribution.provider_id,
         }
     )
-    invalid = current.model_copy(
-        update={
-            "status": MessageStatus.COMPLETED,
-            "content": "A canonical answer",
-            "model": invalid_attribution.model_id,
-            "attribution": invalid_attribution,
-            "execution": reservation.model_copy(
-                update={"state": "completed", "completion_digest": "c" * 64}
-            ),
-        }
-    )
+    invalid = _completed_message(current, invalid_attribution, "A canonical answer")
     with pytest.raises(ValueError, match="completion_attribution_mismatches_reservation"):
         transition_message(current, invalid)
     with pytest.raises(ValueError, match="completion_attribution_mismatches_reservation"):
@@ -991,30 +1004,13 @@ def test_canonical_connected_completion_rejects_server_observed_client_facts(set
     service.dispatch(cid, prepared, selected)
     current = service.chat.get_message(cid, prepared.message_id)
     reservation = current.execution
-    attribution = TurnAttribution(
+    attribution = _reserved_attribution(
+        reservation,
         mode="connected_provider",
         fact_source="server_observed",
         execution_origin="connected_local",
-        provider_id=reservation.provider_id,
-        model_id=reservation.model_id,
-        recorded_at=datetime.now(UTC),
-        package_fingerprint=reservation.package_fingerprint,
-        connection_id=reservation.connection_id,
-        connection_revision=reservation.connection_revision,
-        source_message_ids=reservation.source_message_ids,
-        source_snapshots=reservation.source_snapshots,
     )
-    invalid = current.model_copy(
-        update={
-            "status": MessageStatus.COMPLETED,
-            "content": "A client-reported answer",
-            "model": attribution.model_id,
-            "attribution": attribution,
-            "execution": reservation.model_copy(
-                update={"state": "completed", "completion_digest": "c" * 64}
-            ),
-        }
-    )
+    invalid = _completed_message(current, attribution, "A client-reported answer")
     with pytest.raises(ValueError, match="completion_attribution_mismatches_reservation"):
         transition_message(current, invalid)
     with pytest.raises(ValueError, match="completion_attribution_mismatches_reservation"):

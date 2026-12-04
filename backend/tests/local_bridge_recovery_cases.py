@@ -55,17 +55,29 @@ def test_unknown_send_outcome_remains_fenced_across_runtime_restart_and_resigned
     assert len(provider.sends()) == 1
 
 
-def test_rooted_v1_grant_keeps_fence_after_receipt_snapshot_restore(tmp_path):
+def _rooted_grant_fixture(tmp_path):
     bridge, provider, session, package, initial_proof, private = bridge_fixture(tmp_path)
-    root_id = uuid4()
-    current_time = initial_proof.claims.issued_at
-    bridge.clock = lambda: current_time
 
     class CurrentRoot:
         def authorize(self, **_kwargs):
             return True
 
     bridge.root_authority = CurrentRoot()
+    current_time = initial_proof.claims.issued_at
+    bridge.clock = lambda: current_time
+    return bridge, provider, session, package, private, uuid4(), current_time
+
+
+def _assert_dispatch_stays_claimed(bridge, provider, session, package, private, root_id, now):
+    bridge.clock = lambda: now
+    resigned = sign_for_bridge(bridge, session, package, private, routing_root=root_id, now=now)
+    with pytest.raises(LocalStoreError, match="dispatch_already_claimed"):
+        run_bridge(bridge, session, package, resigned)
+    assert len(provider.sends()) == 1
+
+
+def test_rooted_v1_grant_keeps_fence_after_receipt_snapshot_restore(tmp_path):
+    bridge, provider, session, package, private, root_id, current_time = _rooted_grant_fixture(tmp_path)
     proof = sign_for_bridge(
         bridge, session, package, private, routing_root=root_id, now=current_time
     )
@@ -77,29 +89,12 @@ def test_rooted_v1_grant_keeps_fence_after_receipt_snapshot_restore(tmp_path):
 
     # Model restoring only replaceable receipt state; the independent fence stays.
     state_path.write_bytes(receipt_snapshot)
-    store = ProtectedLocalStore(store.directory)
-    bridge.lifecycle.store = store
-    current_time += 1
-    resigned = sign_for_bridge(
-        bridge, session, package, private, routing_root=root_id,
-        now=current_time,
-    )
-    with pytest.raises(LocalStoreError, match="dispatch_already_claimed"):
-        run_bridge(bridge, session, package, resigned)
-    assert len(provider.sends()) == 1
+    bridge.lifecycle.store = ProtectedLocalStore(store.directory)
+    _assert_dispatch_stays_claimed(bridge, provider, session, package, private, root_id, current_time + 1)
 
 
 def test_rooted_v1_grant_keeps_fence_after_receipt_only_rollback(tmp_path):
-    bridge, provider, session, package, initial_proof, private = bridge_fixture(tmp_path)
-    root_id = uuid4()
-    current_time = initial_proof.claims.issued_at
-    bridge.clock = lambda: current_time
-
-    class CurrentRoot:
-        def authorize(self, **_kwargs):
-            return True
-
-    bridge.root_authority = CurrentRoot()
+    bridge, provider, session, package, private, root_id, current_time = _rooted_grant_fixture(tmp_path)
     proof = sign_for_bridge(bridge, session, package, private, routing_root=root_id)
     assert run_bridge(bridge, session, package, proof)[-1].metadata.status == "success"
     assert len(provider.sends()) == 1
@@ -107,14 +102,7 @@ def test_rooted_v1_grant_keeps_fence_after_receipt_only_rollback(tmp_path):
     # Roll back only the replaceable receipt; registration and clock remain intact.
     with bridge.lifecycle.store.transaction() as tx:
         del tx.state.receipts[package.dispatch_identity]
-    current_time += 1
-    resigned = sign_for_bridge(
-        bridge, session, package, private, routing_root=root_id,
-        now=current_time,
-    )
-    with pytest.raises(LocalStoreError, match="dispatch_already_claimed"):
-        run_bridge(bridge, session, package, resigned)
-    assert len(provider.sends()) == 1
+    _assert_dispatch_stays_claimed(bridge, provider, session, package, private, root_id, current_time + 1)
 
 
 def test_simultaneous_dispatch_has_one_provider_effect(tmp_path):
