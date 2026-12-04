@@ -6,7 +6,6 @@ import asyncio
 import json
 import time
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 from uuid import UUID
 
 import pytest
@@ -17,6 +16,7 @@ from personal_ai_reference_apps.api.itinerary_proposals import (
 from personal_ai_reference_apps.applications import (
     reference_application_registry as default_application_registry,
 )
+from personal_ai_reference_apps.evaluation.itinerary_proposals import FIXTURE
 from personal_ai_reference_apps.evaluation.itinerary_proposals import (
     evaluate as evaluate_itinerary_proposals,
 )
@@ -48,7 +48,6 @@ from personal_ai.settings import Settings
 from personal_ai.storage.errors import StorageUnavailableError
 
 NOW = datetime(2026, 10, 3, 12, tzinfo=UTC)
-FIXTURE = Path(__file__).parent / "fixtures" / "itinerary-proposal-example.json"
 
 
 @pytest.mark.anyio

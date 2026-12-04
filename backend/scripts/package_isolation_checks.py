@@ -235,11 +235,6 @@ for name in (
     "test_reference_persistence.py",
 ):
     shutil.copyfile(ROOT / "backend/tests" / name, tests / name)
-(tests / "fixtures").mkdir()
-shutil.copyfile(
-    ROOT / "backend/tests/fixtures/itinerary-proposal-example.json",
-    tests / "fixtures/itinerary-proposal-example.json",
-)
 runner = workspace / "offline_checks.py"
 shutil.copyfile(ROOT / "backend/scripts/offline_test_runner.py", runner)
 subprocess.run([str(python), str(runner), "-q", str(tests)], cwd=workspace, env=env, check=True)

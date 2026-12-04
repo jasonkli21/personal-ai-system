@@ -438,17 +438,16 @@ def test_postgres_decision_snapshot_and_evidence_lookup_contract(postgres_databa
 
 def test_postgres_proposal_replay_and_terminal_write_contract(postgres_database):
     import json
-    from pathlib import Path
 
+    from personal_ai_reference_apps.evaluation.itinerary_proposals import FIXTURE
     from personal_ai_reference_apps.itinerary_proposals.contracts import (
+        ItineraryProposalRequest,
         ItineraryProposalResult,
         ProposalError,
     )
     from personal_ai_reference_apps.itinerary_proposals.repositories import proposal_id_for
 
-    fixture_path = Path(__file__).parent.parent / "fixtures" / "itinerary-proposal-example.json"
-    payload = json.loads(fixture_path.read_text())
-    from personal_ai_reference_apps.itinerary_proposals.contracts import ItineraryProposalRequest
+    payload = json.loads(FIXTURE.read_text())
 
     request = ItineraryProposalRequest.model_validate(payload["request"])
     repo = PostgresItineraryProposalRepository(postgres_database)
